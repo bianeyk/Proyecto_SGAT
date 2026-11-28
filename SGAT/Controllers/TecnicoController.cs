@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace SGAT.Web.Controllers
 {
-    [Authorize(Roles = "Gerente,Tecnico")]
+    [Authorize(Roles = "Administrador,Gerente,Tecnico")]
     [ApiController]
     [Route("api/[controller]")]
     public class TecnicoController : Controller
