@@ -7,20 +7,23 @@
         <label asp-for="Nombre" class="sg-label">
             Nombre <span class="sg-req">*</span>
         </label>
-        <input asp-for="Nombre" class="form-control" maxlength="100"
+        <input asp-for="Nombre"
+               class="form-control"
+               maxlength="100"
                placeholder="Ej. Samsung, HP, 3M"
-               onkeydown="if(event.key === '*' || event.code === 'NumpadMultiply') event.preventDefault();"
-               oninput="this.value = this.value.replace(/\*/g, '').replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ\s\-.,()/&'+]/g, '')" />
+               data-validacion="texto-comercial" />
         <span asp-validation-for="Nombre" class="text-danger small"></span>
         <span class="sg-hint">Máximo 100 caracteres. Solo letras, números y los símbolos - . , ( ) / & ' +</span>
     </div>
 
     <div class="sg-form-group">
         <label asp-for="Descripcion" class="sg-label">Descripción</label>
-        <textarea asp-for="Descripcion" class="form-control" rows="3" maxlength="255"
+        <textarea asp-for="Descripcion"
+                  class="form-control"
+                  rows="3"
+                  maxlength="255"
                   placeholder="Descripción opcional de la marca"
-                  onkeydown="if(event.key === '*' || event.code === 'NumpadMultiply') event.preventDefault();"
-                  oninput="this.value = this.value.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ\s\-.,()/&'+]/g, '')"></textarea>
+                  data-validacion="texto-comercial"></textarea>
         <span asp-validation-for="Descripcion" class="text-danger small"></span>
         <span class="sg-hint">Opcional. Máximo 255 caracteres.</span>
     </div>

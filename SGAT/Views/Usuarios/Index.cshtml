@@ -202,7 +202,7 @@
                             <td class="fw-semibold">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="avatar-inicial rounded-circle bg-secondary-subtle text-secondary d-inline-flex align-items-center justify-content-center">
-                                        @(item.NombreCompleto.Length > 0 ? item.NombreCompleto.Substring(0, 1).ToUpper() : "?")
+                                        @(!string.IsNullOrWhiteSpace(item.NombreCompleto) ? item.NombreCompleto.Trim()[0].ToString().ToUpper() : "?")
                                     </span>
                                     @item.NombreCompleto
                                 </div>
@@ -269,20 +269,10 @@
                                     }
                                     else
                                     {
-                                        <form asp-action="Activar"
-                                              asp-route-id="@item.Id"
-                                              asp-antiforgery="true"
-                                              method="post"
-                                              class="m-0"
-                                              data-confirmacion="¿Desea activar este usuario?">
-
-                                            <button type="submit"
-                                                    class="btn btn-outline-success btn-sm"
-                                                    title="Activar"
-                                                    data-bs-toggle="tooltip">
-
+                                        <form asp-action="Activar" asp-route-id="@item.Id" asp-antiforgery="true" method="post"
+                                              class="m-0" data-confirmacion="¿Desea activar este usuario?">
+                                            <button type="submit" class="btn btn-outline-success btn-sm" title="Activar" data-bs-toggle="tooltip">
                                                 <i class="bi bi-check-circle"></i>
-
                                             </button>
                                         </form>
                                     }
@@ -369,5 +359,11 @@
 
             </nav>
         </div>
+
     }
 </div>
+
+    @section Scripts {
+        <script src="~/js/usuarios/index.js"
+                asp-append-version="true"></script>
+    }
