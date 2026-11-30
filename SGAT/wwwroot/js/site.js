@@ -62,3 +62,19 @@
         }, 4000);
     }
 })();
+
+// Confirmación de operaciones mediante formularios.
+document.addEventListener("submit", function (evento) {
+
+    const formulario = evento.target;
+
+    if (!(formulario instanceof HTMLFormElement)) {
+        return;
+    }
+
+    const mensaje = formulario.dataset.confirmacion;
+
+    if (mensaje && !window.confirm(mensaje)) {
+        evento.preventDefault();
+    }
+});

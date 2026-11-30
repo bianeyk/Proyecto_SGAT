@@ -174,7 +174,7 @@
                     <th scope="col">Correo</th>
                     <th scope="col" class="text-center">Estado</th>
                     <th scope="col">Roles</th>
-                    <th scope="col" class="text-center" style="width: 220px;">Acciones</th>
+                    <th scope="col" class="text-center columna-acciones">Acciones</th>
                 </tr>
             </thead>
             <tbody>
@@ -250,19 +250,39 @@
                                     <!-- Cambiar Estado -->
                                     @if (item.Activo)
                                     {
-                                        <form asp-action="Inactivar" asp-route-id="@item.Id" method="post" class="m-0">
-                                            @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-outline-danger btn-sm" title="Inactivar" data-bs-toggle="tooltip" onclick="return confirm('¿Desea inactivar este usuario?')">
+                                        <form asp-action="Inactivar"
+                                              asp-route-id="@item.Id"
+                                              asp-antiforgery="true"
+                                              method="post"
+                                              class="m-0"
+                                              data-confirmacion="¿Desea inactivar este usuario?">
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-danger btn-sm"
+                                                    title="Inactivar"
+                                                    data-bs-toggle="tooltip">
+
                                                 <i class="bi bi-dash-circle"></i>
+
                                             </button>
                                         </form>
                                     }
                                     else
                                     {
-                                        <form asp-action="Activar" asp-route-id="@item.Id" method="post" class="m-0">
-                                            @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-outline-success btn-sm" title="Activar" data-bs-toggle="tooltip" onclick="return confirm('¿Desea activar este usuario?')">
+                                        <form asp-action="Activar"
+                                              asp-route-id="@item.Id"
+                                              asp-antiforgery="true"
+                                              method="post"
+                                              class="m-0"
+                                              data-confirmacion="¿Desea activar este usuario?">
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-success btn-sm"
+                                                    title="Activar"
+                                                    data-bs-toggle="tooltip">
+
                                                 <i class="bi bi-check-circle"></i>
+
                                             </button>
                                         </form>
                                     }
@@ -351,29 +371,3 @@
         </div>
     }
 </div>
-
-<style>
-    .avatar-inicial {
-        width: 32px;
-        height: 32px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        flex-shrink: 0;
-    }
-</style>
-
-@section Scripts {
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-
-            const tooltipTriggerList =
-                document.querySelectorAll('[data-bs-toggle="tooltip"]');
-
-            tooltipTriggerList.forEach(function (el) {
-                new bootstrap.Tooltip(el);
-            });
-
-        });
-    </script>
-}
-

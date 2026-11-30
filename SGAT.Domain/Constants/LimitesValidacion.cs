@@ -12,6 +12,9 @@
         // Identificadores de Identity
         public const int IdentityIdMaximo = 450;
 
+        // Tokens de recuperación
+        public const int TokenRecuperacionMaximo = 2048;
+
         // Contraseñas
         public const int PasswordMinimo = 8;
         public const int PasswordMaximo = 100;

@@ -42,3 +42,23 @@ input[type="number"] {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+
+/* =========================================
+   Administración de usuarios
+   ========================================= */
+
+#tablaUsuarios .avatar-inicial {
+    width: 32px;
+    height: 32px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+#tablaUsuarios .columna-acciones {
+    width: 220px;
+}
+/* Mensaje vacío de los filtros de estado. */
+.sg-vacio.sg-vacio-filtro {
+    padding: 2.5rem 1.5rem;
+}

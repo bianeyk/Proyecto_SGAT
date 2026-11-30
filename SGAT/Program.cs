@@ -63,12 +63,16 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(
     {
         options.TokenLifespan = TimeSpan.FromHours(1);
     });
-//controla la frecuencia de las solicitudes HTTP
+// Controla la frecuencia de las solicitudes HTTP.
 builder.Services.AddRateLimiter(options =>
 {
-    options.RejectionStatusCode =StatusCodes.Status429TooManyRequests;
-    options.OnRejected =RateLimitRejectionHandler.HandleAsync;
+    options.RejectionStatusCode =
+        StatusCodes.Status429TooManyRequests;
 
+    options.OnRejected =
+        RateLimitRejectionHandler.HandleAsync;
+
+    // Login: 5 solicitudes por minuto por IP.
     options.AddPolicy(RateLimitPolicies.Login, context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey:
@@ -82,43 +86,62 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
-    //regla mas estricta para el restablecimiento de contraseña, solo 3 intentos cada 10 minutos
+
+    // Recuperación: 3 solicitudes cada 10 minutos por IP.
     options.AddPolicy(RateLimitPolicies.ForgotPassword, context =>
-    RateLimitPartition.GetFixedWindowLimiter(
-        partitionKey:
-            context.Connection.RemoteIpAddress?.ToString()
-            ?? "unknown",
-        factory: _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 3,
-            Window = TimeSpan.FromMinutes(10),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey:
+                context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
 
-    // Limita el consumo de tokens de restablecimiento de contraseña.
-    // 5 intentos cada 10 minutos por IP.
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 3,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Restablecimiento: 5 solicitudes cada 10 minutos por IP.
     options.AddPolicy(RateLimitPolicies.ResetPassword, context =>
-     RateLimitPartition.GetFixedWindowLimiter(
-        partitionKey:
-            context.Connection.RemoteIpAddress?.ToString()
-            ?? "unknown",
-        factory: _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 5,
-            Window = TimeSpan.FromMinutes(10),
-            QueueLimit = 0,
-            AutoReplenishment = true
-             }));
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey:
+                context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
 
-    // Limita las búsquedas de los módulos de clientes, marcas, categorías y productos.
-    // Se particiona por usuario autenticado para no bloquear a todos los usuarios.
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Cambio de contraseña: 5 solicitudes cada 10 minutos
+    // por usuario autenticado.
+    options.AddPolicy(RateLimitPolicies.CambiarPassword, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey:
+                context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Búsquedas: 30 solicitudes por minuto por usuario.
     options.AddPolicy(RateLimitPolicies.Search, context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey:
                 context.User.FindFirstValue(ClaimTypes.NameIdentifier)
                 ?? context.Connection.RemoteIpAddress?.ToString()
                 ?? "unknown",
+
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 30,
@@ -212,35 +235,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-// Cabeceras de seguridad HTTP
-app.Use(async (context, next) =>
-{
-    var headers = context.Response.Headers;
-
-    // Evita que el navegador adivine el tipo MIME (protege contra Content-Type sniffing).
-    headers["X-Content-Type-Options"] = "nosniff";
-
-    // Impide que la aplicación sea embebida en un iframe de otro origen (clickjacking).
-    headers["X-Frame-Options"] = "SAMEORIGIN";
-
-    // Restringe la información del Referer al mismo origen.
-    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-
-    // Deshabilita características del navegador que no se usan.
-    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-
-    // Content Security Policy básica: solo recursos del propio origen + Bootstrap/jQuery CDN.
-    // Ajusta 'unsafe-inline' para scripts para migrar a nonces en el futuro.
-    headers["Content-Security-Policy"] =
-        "default-src 'self'; " +
-        "script-src 'self' 'unsafe-inline'; " +
-        "style-src 'self' 'unsafe-inline'; " +
-        "img-src 'self' data:; " +
-        "font-src 'self'; " +
-        "frame-ancestors 'none';";
-
-    await next();
-});
+app.UseMiddleware<SecurityHeadersMiddleware>();
 
 app.UseStaticFiles();
 app.UseRouting();

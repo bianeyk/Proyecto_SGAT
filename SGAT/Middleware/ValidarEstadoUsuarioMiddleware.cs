@@ -1,4 +1,4 @@
-﻿
+﻿using SGAT.Domain.Constants;
 using Microsoft.AspNetCore.Identity;
 using SGAT.Domain.Entities;
 
@@ -60,9 +60,24 @@ namespace SGAT.Web.Middleware
 
                     return;
                 }
+                // Comprobar que el rol esté permitido en el sistema.
+                var nombreRol = roles[0];
 
+                if (!RolesSistema.EsRolPermitido(nombreRol))
+                {
+                    _logger.LogWarning(
+                        "El usuario {UsuarioId} tiene un rol no permitido.",
+                        usuario.Id);
+
+                    await signInManager.SignOutAsync();
+
+                    context.Response.Redirect(
+                        "/Account/Login?permisos=true");
+
+                    return;
+                }
                 // Comprobar que el rol exista y esté activo.
-                var rol = await roleManager.FindByNameAsync(roles[0]);
+                var rol = await roleManager.FindByNameAsync(nombreRol);
 
                 if (rol == null || !rol.Activo)
                 {
@@ -80,10 +95,22 @@ namespace SGAT.Web.Middleware
 
                 // Comprobar que el rol de la sesión coincida
                 // con el rol actual de la base de datos.
-                if (!context.User.IsInRole(roles[0]))
+                var rolesSesion = context.User.Identities
+                    .Where(identity => identity.IsAuthenticated)
+                    .SelectMany(identity => identity.Claims
+                    .Where(claim => claim.Type == identity.RoleClaimType))
+                    .Select(claim => claim.Value)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+
+                if (rolesSesion.Count != 1 ||
+                    !string.Equals(
+                        rolesSesion[0],
+                        nombreRol,
+                        StringComparison.Ordinal))
                 {
                     _logger.LogWarning(
-                        "Se rechazó una solicitud del usuario {UsuarioId} por discrepancia entre el rol de la sesión y el rol actual.",
+                        "El usuario {UsuarioId} tiene permisos inconsistentes.",
                         usuario.Id);
 
                     await signInManager.SignOutAsync();

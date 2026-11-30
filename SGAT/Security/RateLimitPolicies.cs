@@ -10,6 +10,9 @@
         public const string ResetPassword =
             "ResetPasswordPolicy";
 
+        public const string CambiarPassword =
+            "CambiarPasswordPolicy";
+
         public const string Search = "SearchPolicy";
     }
 }
