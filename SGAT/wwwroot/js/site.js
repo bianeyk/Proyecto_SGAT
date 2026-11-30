@@ -39,24 +39,45 @@
     });
 
     function mostrarAvisoBusqueda(mensaje) {
-        const avisoAnterior = document.getElementById("avisoBusqueda");
+
+        const avisoAnterior =
+            document.getElementById("avisoBusqueda");
+
         avisoAnterior?.remove();
 
         const aviso = document.createElement("div");
-        aviso.id = "avisoBusqueda";
-        aviso.className =
-            "alert alert-warning alert-dismissible fade show position-fixed top-0 end-0 m-3 shadow";
-        aviso.setAttribute("role", "alert");
-        aviso.style.zIndex = "1090";
-        aviso.innerHTML =
-            `<i class="bi bi-exclamation-triangle me-2"></i>${mensaje}` +
-            '<button type="button" class="btn-close" aria-label="Cerrar"></button>';
 
-        aviso.querySelector(".btn-close").addEventListener("click", function () {
+        aviso.id = "avisoBusqueda";
+
+        aviso.className =
+            "alert alert-warning alert-dismissible fade show " +
+            "position-fixed top-0 end-0 m-3 shadow sg-aviso-busqueda";
+
+        aviso.setAttribute("role", "alert");
+
+        const icono = document.createElement("i");
+
+        icono.className = "bi bi-exclamation-triangle me-2";
+        icono.setAttribute("aria-hidden", "true");
+
+        const texto = document.createElement("span");
+
+        texto.textContent = mensaje;
+
+        const boton = document.createElement("button");
+
+        boton.type = "button";
+        boton.className = "btn-close";
+        boton.setAttribute("aria-label", "Cerrar");
+
+        boton.addEventListener("click", function () {
             aviso.remove();
         });
 
+        aviso.append(icono, texto, boton);
+
         document.body.appendChild(aviso);
+
         window.setTimeout(function () {
             aviso.remove();
         }, 4000);

@@ -182,10 +182,9 @@
                                                 @if (p.Activo)
                                                 {
                                                     <li>
-                                                        <form asp-action="ActivarDesactivar" asp-route-id="@p.IdProducto" method="post" class="d-inline">
+                                                        <form asp-action="ActivarDesactivar" asp-route-id="@p.IdProducto" method="post" class="d-inline" data-confirmacion="¿Dar de baja este producto?">
                                                             @Html.AntiForgeryToken()
-                                                            <button type="submit" class="dropdown-item peligro"
-                                                                    onclick="return confirm('¿Dar de baja este producto?');">
+                                                            <button type="submit" class="dropdown-item peligro">
                                                                 <i class="bi bi-slash-circle"></i> Dar de baja
                                                             </button>
                                                         </form>
@@ -212,7 +211,7 @@
                 </table>
             </div>
 
-            <div class="sg-vacio d-none" id="sinFiltro" style="padding: 2.5rem 1.5rem;">
+            <div class="sg-vacio sg-vacio-filtro d-none" id="sinFiltro">
                 <h2>No hay productos en este estado</h2>
                 <p class="mb-0">Cambia el filtro para ver el resto.</p>
             </div>

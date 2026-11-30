@@ -1,9 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Application.Services;
-using System;
-using System.Collections.Generic;
-using System.Text;
+
 
 namespace SGAT.Application.DependencyInjection
 {

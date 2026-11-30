@@ -33,44 +33,80 @@
 </div>
 
 @* ── Sección: Identificación ── *@
+
 <div class="sg-section">
+
     <p class="sg-section-title">Identificación</p>
 
     <div class="row g-3">
+
         <div class="col-md-4">
             <div class="sg-form-group">
-                <label asp-for="Codigo" class="sg-label">Código</label>
-                <input asp-for="Codigo" class="form-control" maxlength="100"
+
+                <label asp-for="Codigo" class="sg-label">
+                    Código
+                </label>
+
+                <input asp-for="Codigo"
+                       class="form-control"
+                       maxlength="100"
                        placeholder="Ej. PROD-001"
-                       onkeydown="if(event.key === '*' || event.code === 'NumpadMultiply') event.preventDefault();"
-                       oninput="this.value = this.value.replace(/\*/g, '').replace(/[^A-Za-z0-9\-_.]/g, '');" />
-                <span asp-validation-for="Codigo" class="text-danger small"></span>
-                <span class="sg-hint">Opcional. Solo letras, números, - . _</span>
+                       data-validacion="codigo-producto" />
+
+                <span asp-validation-for="Codigo"
+                      class="text-danger small"></span>
+
+                <span class="sg-hint">
+                    Opcional. Solo letras, números, - . _
+                </span>
+
             </div>
         </div>
+
         <div class="col-md-8">
             <div class="sg-form-group">
+
                 <label asp-for="Nombre" class="sg-label">
                     Nombre <span class="sg-req">*</span>
                 </label>
-                <input asp-for="Nombre" class="form-control" maxlength="150"
+
+                <input asp-for="Nombre"
+                       class="form-control"
+                       maxlength="150"
                        placeholder="Nombre descriptivo del producto"
-                       onkeydown="if(event.key === '*' || event.code === 'NumpadMultiply') event.preventDefault();"
-                       oninput="this.value = this.value.replace(/\*/g, '').replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ\s\-.,()/]/g, '');" />
-                <span asp-validation-for="Nombre" class="text-danger small"></span>
+                       data-validacion="nombre-producto" />
+
+                <span asp-validation-for="Nombre"
+                      class="text-danger small"></span>
+
             </div>
         </div>
+
     </div>
 
     <div class="sg-form-group">
-        <label asp-for="Descripcion" class="sg-label">Descripción</label>
-        <textarea asp-for="Descripcion" class="form-control" rows="3" maxlength="500"
+
+        <label asp-for="Descripcion" class="sg-label">
+            Descripción
+        </label>
+
+        <textarea asp-for="Descripcion"
+                  class="form-control"
+                  rows="3"
+                  maxlength="500"
                   placeholder="Descripción opcional del producto"
-                  onkeydown="if(event.key === '*' || event.code === 'NumpadMultiply') event.preventDefault();"
-                  oninput="this.value = this.value.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ\s\-.,()/&'+]/g, '')"></textarea>
-        <span asp-validation-for="Descripcion" class="text-danger small"></span>
-        <span class="sg-hint">Opcional. Máximo 500 caracteres.</span>
+                  data-validacion="descripcion-producto"></textarea>
+
+        <span asp-validation-for="Descripcion"
+              class="text-danger small"></span>
+
+        <span class="sg-hint">
+            Opcional. Máximo 500 caracteres.
+        </span>
+
     </div>
+
+</div>
 
     <div class="sg-form-group">
         <label asp-for="Condicion" class="sg-label">Condición</label>
@@ -92,7 +128,7 @@
                     Precio de venta <span class="sg-req">*</span>
                 </label>
                 <div class="input-group">
-                    <span class="input-group-text" style="border-color: var(--sg-line); background: var(--sg-canvas); color: var(--sg-muted);">$</span>
+                    <span class="input-group-text sg-prefijo-moneda">$</span>
                     <input asp-for="PrecioVenta" class="form-control" type="number" step="0.01"
                            placeholder="0.00" />
                 </div>
@@ -103,7 +139,7 @@
             <div class="sg-form-group">
                 <label asp-for="PrecioDescuento" class="sg-label">Precio con descuento</label>
                 <div class="input-group">
-                    <span class="input-group-text" style="border-color: var(--sg-line); background: var(--sg-canvas); color: var(--sg-muted);">$</span>
+                    <span class="input-group-text sg-prefijo-moneda">$</span>
                     <input asp-for="PrecioDescuento" class="form-control" type="number" step="0.01"
                            placeholder="0.00" />
                 </div>

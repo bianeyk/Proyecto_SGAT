@@ -223,7 +223,7 @@
                     <!-- Formulario para agregar nota rápida -->
                     <div class="input-group mb-4">
                         <input type="text" id="nuevaNotaInput" class="form-control" placeholder="Escribir una nota rápida de avance para esta orden..." />
-                        <button class="btn btn-info text-white fw-semibold" type="button" onclick="agregarNotaRapida(@Model.Id)">
+                        <button type="button" id="btnGuardarNota" class="btn btn-info text-white fw-semibold" data-orden-id="@Model.Id">
                             <i class="bi bi-send me-1"></i> Guardar Nota
                         </button>
                     </div>
@@ -239,8 +239,9 @@
                             @foreach (var nota in Model.HistorialNotas)
                             {
                                 <div class="mb-3 position-relative ps-3">
-                                    <span class="position-absolute start-0 top-0 translate-middle-x bg-info rounded-circle" 
-                                          style="width: 10px; height: 10px; margin-left: -1px; margin-top: 6px;"></span>
+                                    <span class="position-absolute start-0 top-0 translate-middle-x bg-info rounded-circle
+                                        sg-indicador-bitacora">
+                                    </span>
                                     <div class="small text-muted">@nota.FechaRegistro.ToString("dd/MM/yyyy HH:mm")</div>
                                     <div class="p-2 bg-light rounded-3 mt-1 text-secondary">
                                         @nota.Nota
@@ -257,35 +258,7 @@
 </div>
 
 @section Scripts {
-<script>
-    async function agregarNotaRapida(ordenId) {
-        const input = document.getElementById('nuevaNotaInput');
-        const nota = input.value.trim();
-
-        if (!nota) {
-            alert('Por favor escribe el contenido de la nota.');
-            return;
-        }
-
-        try {
-            const resp = await fetch('/api/tecnico/bitacora', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ordenId: ordenId,
-                    nota: nota
-                })
-            });
-
-            if (resp.ok) {
-                location.reload();
-            } else {
-                const error = await resp.text();
-                alert('Error al agregar nota: ' + error);
-            }
-        } catch (e) {
-            alert('Error de conexión: ' + e);
-        }
-    }
-</script>
+    <script src="~/js/tecnico/detalle.js"
+            asp-append-version="true">
+    </script>
 }
