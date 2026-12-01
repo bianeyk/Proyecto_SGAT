@@ -18,5 +18,13 @@
         // Contraseñas
         public const int PasswordMinimo = 8;
         public const int PasswordMaximo = 100;
+
+        // Límites del módulo Proveedores.
+        public const int NombreProveedorMaximo = 150;
+        public const int NitProveedorMaximo = 50;
+        public const int ContactoProveedorMaximo = 150;
+        public const int TelefonoProveedorMaximo = 20;
+        public const int EmailProveedorMaximo = 150;
+        public const int DireccionProveedorMaximo = 255;
     }
 }

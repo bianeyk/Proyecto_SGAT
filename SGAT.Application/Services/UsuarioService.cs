@@ -563,9 +563,6 @@ public class UsuarioService : IUsuarioService
         }
     }
 
-
-
-
     public async Task<IdentityResult> ActivarAsync(string id)
     {
         // 1. Validar el identificador.
@@ -580,8 +577,7 @@ public class UsuarioService : IUsuarioService
         }
 
         // 2. Iniciar la transacción.
-        await using var transaction =
-            await _transactionManager.BeginTransactionAsync();
+        await using var transaction = await _transactionManager.BeginTransactionAsync();
 
         try
         {
@@ -669,8 +665,7 @@ public class UsuarioService : IUsuarioService
             }
 
             // 11. Actualizar el Security Stamp.
-            var resultadoStamp =
-                await _userManager.UpdateSecurityStampAsync(usuario);
+            var resultadoStamp = await _userManager.UpdateSecurityStampAsync(usuario);
 
             if (!resultadoStamp.Succeeded)
             {
@@ -692,10 +687,7 @@ public class UsuarioService : IUsuarioService
         {
             await transaction.RollbackAsync();
 
-            _logger.LogError(
-                ex,
-                "Error al activar el usuario con identificador {UsuarioId}.",
-                id);
+            _logger.LogError(ex,"Error al activar el usuario con identificador {UsuarioId}.",id);
 
             throw;
         }
@@ -715,14 +707,12 @@ public class UsuarioService : IUsuarioService
         }
 
         // 2. Iniciar la transacción.
-        await using var transaction =
-            await _transactionManager.BeginTransactionAsync();
+        await using var transaction = await _transactionManager.BeginTransactionAsync();
 
         try
         {
             // 3. Adquirir el bloqueo exclusivo.
-            await _appLockManager.AcquireLockAsync(
-                RecursoBloqueoAdministradores);
+            await _appLockManager.AcquireLockAsync(RecursoBloqueoAdministradores);
 
             // 4. Buscar el usuario.
             var usuario = await _userManager.FindByIdAsync(id);
@@ -747,8 +737,7 @@ public class UsuarioService : IUsuarioService
             }
 
             // 6. Obtener los roles actuales.
-            var rolesActuales =
-                await _userManager.GetRolesAsync(usuario);
+            var rolesActuales = await _userManager.GetRolesAsync(usuario);
 
             // 7. Comprobar que tenga exactamente un rol.
             if (rolesActuales.Count != 1)
@@ -794,10 +783,7 @@ public class UsuarioService : IUsuarioService
             }
 
             // 10. Proteger al último administrador activo.
-            if (string.Equals(
-                nombreRol,
-                RolesSistema.Administrador,
-                StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(nombreRol,RolesSistema.Administrador,StringComparison.OrdinalIgnoreCase))
             {
                 var administradores = await _userManager
                     .GetUsersInRoleAsync(RolesSistema.Administrador);
@@ -830,8 +816,7 @@ public class UsuarioService : IUsuarioService
             }
 
             // 12. Actualizar el Security Stamp.
-            var resultadoStamp =
-                await _userManager.UpdateSecurityStampAsync(usuario);
+            var resultadoStamp = await _userManager.UpdateSecurityStampAsync(usuario);
 
             if (!resultadoStamp.Succeeded)
             {
@@ -851,10 +836,7 @@ public class UsuarioService : IUsuarioService
         {
             await transaction.RollbackAsync();
 
-            _logger.LogError(
-                ex,
-                "Error al inactivar el usuario con identificador {UsuarioId}.",
-                id);
+            _logger.LogError(ex,"Error al inactivar el usuario con identificador {UsuarioId}.",id);
 
             throw;
         }
@@ -884,8 +866,7 @@ public class UsuarioService : IUsuarioService
                 });
         }
 
-        if (!NombreValido.IsMatch(nombreCompleto) ||
-            !nombreCompleto.Any(char.IsLetter))
+        if (!NombreValido.IsMatch(nombreCompleto) || !nombreCompleto.Any(char.IsLetter))
         {
             return IdentityResult.Failed(
                 new IdentityError
@@ -897,9 +878,7 @@ public class UsuarioService : IUsuarioService
 
         return IdentityResult.Success;
     }
-    private static IdentityResult ValidarDatos(
-    string? nombre,
-    string? nombreRol)
+    private static IdentityResult ValidarDatos(string? nombre,string? nombreRol)
     {
         // Validar nombre completo.
         if (string.IsNullOrWhiteSpace(nombre))
@@ -921,8 +900,7 @@ public class UsuarioService : IUsuarioService
             });
         }
 
-        if (!NombreValido.IsMatch(nombre) ||
-            !nombre.Any(char.IsLetter))
+        if (!NombreValido.IsMatch(nombre) || !nombre.Any(char.IsLetter))
         {
             return IdentityResult.Failed(new IdentityError
             {
@@ -975,8 +953,7 @@ public class UsuarioService : IUsuarioService
             });
         }
 
-        if (email.Any(char.IsWhiteSpace) ||
-            !new EmailAddressAttribute().IsValid(email))
+        if (email.Any(char.IsWhiteSpace) || !new EmailAddressAttribute().IsValid(email))
         {
             return IdentityResult.Failed(new IdentityError
             {
@@ -988,9 +965,7 @@ public class UsuarioService : IUsuarioService
         return IdentityResult.Success;
     }
 
-    private static IdentityResult ValidarPassword(
-    string? password,
-    string? confirmPassword)
+    private static IdentityResult ValidarPassword(string? password,string? confirmPassword)
     {
         if (string.IsNullOrWhiteSpace(password))
         {
@@ -1011,10 +986,7 @@ public class UsuarioService : IUsuarioService
             });
         }
 
-        if (!string.Equals(
-            password,
-            confirmPassword,
-            StringComparison.Ordinal))
+        if (!string.Equals(password,confirmPassword,StringComparison.Ordinal))
         {
             return IdentityResult.Failed(new IdentityError
             {
