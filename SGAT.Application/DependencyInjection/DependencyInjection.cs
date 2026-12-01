@@ -12,7 +12,7 @@ namespace SGAT.Application.DependencyInjection
             services.AddScoped<IUsuarioService, UsuarioService>();
             services.AddScoped<IRolService, RolService>();
             services.AddScoped<IClienteService, ClienteService>();
-            services.AddScoped<IEquipoService, EquipoService>();
+            IServiceCollection serviceCollection = services.AddScoped<IEquipoService, EquipoService>();
             services.AddScoped<ICategoriaDispositivoService, CategoriaDispositivoService>();
             services.AddScoped<IProductoService, ProductoService>();
             services.AddScoped<IMarcaService, MarcaService>();
