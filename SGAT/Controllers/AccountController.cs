@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Logging;
-using SGAT.Application.DTOs.Login;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Domain.Entities;
 using SGAT.Web.ViewModels.Account;
+using SGAT.Web.Security;
+using SGAT.Web.ModelBinding;
+using SGAT.Domain.Constants;
 
 
 namespace SGAT.Web.Controllers
@@ -18,23 +20,26 @@ namespace SGAT.Web.Controllers
         private readonly RoleManager<ApplicationRole> _roleManager;
         private readonly IEmailService _emailService;
         private readonly ILogger<AccountController> _logger;
+        private readonly IConfiguration _configuration;
 
         public AccountController(
             SignInManager<ApplicationUser> signInManager,
             UserManager<ApplicationUser> userManager,
             RoleManager<ApplicationRole> roleManager,
             IEmailService emailService,
-            ILogger<AccountController> logger)
+            ILogger<AccountController> logger,
+            IConfiguration configuration)
         {
             _signInManager = signInManager;
             _userManager = userManager;
             _roleManager = roleManager;
             _emailService = emailService;
             _logger = logger;
+            _configuration = configuration;
         }
-
+        // GET: /Account/Login
         [HttpGet]
-        public IActionResult Login(bool inactiva = false, bool permisos = false)
+        public IActionResult Login(bool inactiva = false,bool permisos = false)
         {
             if (inactiva)
             {
@@ -49,110 +54,109 @@ namespace SGAT.Web.Controllers
                     "Tus permisos han cambiado. Inicia sesión nuevamente.");
             }
 
-            return View();
+            return View(new LoginViewModel());
         }
-
-        //consultar si el rol está activo
-
+        // POST: /Account/Login
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [EnableRateLimiting("LoginPolicy")]
-        public async Task<IActionResult> Login(LoginDto model)
+        [EnableRateLimiting(RateLimitPolicies.Login)]
+        public async Task<IActionResult> Login([FromForm] LoginViewModel model)
         {
+            // 1. Validar los datos del formulario.
             if (!ModelState.IsValid)
-                return View(model);
-            // 1. Buscar al usuario antes de iniciar sesión.
-            var user = await _userManager.FindByNameAsync(model.UserName);
-            // validar Si no existe.
-            if (user == null)
-                return LoginInvalido(model);
-
-            // Validar contraseña sin iniciar sesión.
-            var resultado = await _signInManager.CheckPasswordSignInAsync(
-                user,
-                model.Password,
-                lockoutOnFailure: true);
-            // Validar si el usuario está bloqueado.
-            if (resultado.IsLockedOut)
-            {
-                return LoginInvalido(model);
-            }
-            // Validar si la contraseña es incorrecta.
-            // Comprobar si Identity bloqueó temporalmente la cuenta.
-            if (resultado.IsLockedOut)
             {
                 model.Password = string.Empty;
 
-                ModelState.AddModelError(
-                    string.Empty,
-                    "Demasiados intentos de inicio de sesión. " +
-                    "Por seguridad, el acceso se ha limitado temporalmente. " +
-                    "Espera unos minutos antes de volver a intentarlo.");
-
-                return View("Login", model);
+                return View(model);
             }
 
-            // Mantener el mensaje genérico para los demás errores.
+            // 2. Buscar al usuario.
+            var usuario = await _userManager.FindByNameAsync(
+                model.UserName);
+
+            if (usuario is null)
+            {
+                return LoginInvalido(model);
+            }
+
+            // 3. Verificar la contraseña sin iniciar sesión.
+            var resultado = await _signInManager
+                .CheckPasswordSignInAsync(
+                    usuario,
+                    model.Password,
+                    lockoutOnFailure: true);
+
+            // 4. Comprobar el resultado de autenticación.
             if (!resultado.Succeeded)
             {
                 return LoginInvalido(model);
             }
 
-            // 2. Comprobar si el usuario está activo.
-            if (!user.Activo)
+            // 5. Comprobar que el usuario esté activo.
+            if (!usuario.Activo)
+            {
                 return LoginInvalido(model);
+            }
 
-            // 3. Comprobar que tenga exactamente un rol.
-            var roles = await _userManager.GetRolesAsync(user);
-            // El sistema espera que cada usuario tenga un único rol.
+            // 6. Obtener los roles asignados.
+            var roles = await _userManager.GetRolesAsync(usuario);
+
             if (roles.Count != 1)
+            {
                 return LoginInvalido(model);
+            }
 
-            // 4. Buscar el rol y comprobar si está activo.
-            var rol = await _roleManager.FindByNameAsync(roles[0]);
+            var nombreRol = roles[0];
 
-            if (rol == null || !rol.Activo)
+            // 7. Comprobar que el rol esté permitido.
+            if (!RolesSistema.EsRolPermitido(nombreRol))
+            {
                 return LoginInvalido(model);
-            // 5. Comprobar si el rol es uno de los permitidos.
-            var esRolPermitido =
-                roles[0] == "Administrador" ||
-                roles[0] == "Gerente" ||
-                roles[0] == "Tecnico";
+            }
 
-            if (!esRolPermitido)
+            // 8. Comprobar que el rol exista y esté activo.
+            var rol = await _roleManager.FindByNameAsync(nombreRol);
+
+            if (rol is null || !rol.Activo)
+            {
                 return LoginInvalido(model);
+            }
 
-            // 5. Todas las validaciones fueron satisfactorias.
+            // 9. Iniciar sesión.
             await _signInManager.SignInAsync(
-                user,
+                usuario,
                 model.RememberMe);
 
-            // 6. Redireccionar según el rol.
-            if (roles[0] == "Administrador")
-                return RedirectToAction("Index", "Usuarios");
+            // 10. Redireccionar según el rol.
+            return nombreRol switch
+            {
+                RolesSistema.Administrador =>
+                    RedirectToAction("Index", "Usuarios"),
 
-            if (roles[0] == "Gerente")
-                return RedirectToAction("Index", "Clientes");
+                RolesSistema.Gerente =>
+                    RedirectToAction("Index", "Clientes"),
 
-            if (roles[0] == "Tecnico")
-                return RedirectToAction("Index", "Clientes");
+                RolesSistema.Tecnico =>
+                    RedirectToAction("Index", "Clientes"),
 
-            return RedirectToAction("AccessDenied", "Account");
+                _ => RedirectToAction(nameof(AccessDenied))
+            };
         }
 
-
-        private IActionResult LoginInvalido(LoginDto model)
+        private IActionResult LoginInvalido(LoginViewModel model)
         {
-            // 1. Limpiar la contraseña.
+            // Limpiar la contraseña del ViewModel.
             model.Password = string.Empty;
 
-            // 2. Mostrar un mensaje genérico.
+            // Eliminar el valor recibido de ModelState.
+            ModelState.Remove(nameof(LoginViewModel.Password));
+
+            // Mostrar un mensaje genérico.
             ModelState.AddModelError(
                 string.Empty,
                 "Usuario o contraseña incorrectos.");
 
-            // 3. Volver al formulario.
-            return View("Login", model);
+            return View(nameof(Login), model);
         }
 
 
@@ -172,87 +176,93 @@ namespace SGAT.Web.Controllers
             return View();
         }
 
+        // GET: /Account/ForgotPassword
         [HttpGet]
         public IActionResult ForgotPassword()
         {
             return View();
         }
 
+        // Post: /Account/ForgotPassword
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [EnableRateLimiting("ForgotPasswordPolicy")]
-        public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+        [EnableRateLimiting(RateLimitPolicies.ForgotPassword)]
+        public async Task<IActionResult> ForgotPassword([FromForm] ForgotPasswordViewModel model)
         {
+            // 1. Validar el formulario.
             if (!ModelState.IsValid)
             {
                 return View(model);
             }
-            // Buscar al usuario por correo electrónico.
-            var usuario = await _userManager.FindByEmailAsync(
-                model.Email.Trim());
 
-            if (usuario == null || !usuario.Activo)
-            {
-                return RedirectToAction(
-                    nameof(ForgotPasswordConfirmation));
-            }
-            // Generar un token de restablecimiento de contraseña.
-            var token = await _userManager.GeneratePasswordResetTokenAsync(
-                usuario);
-            // Crear un enlace de restablecimiento de contraseña.
-            var enlace = Url.Action(
-                nameof(ResetPassword),
-                "Account",
-                new
-                {
-                    email = usuario.Email,
-                    token = token
-                },
-                //permite generar el enlace con el protocolo de la solicitud
-                Request.Scheme);
-            //Comprobar que el usuario tenga un correo válido
-            if (string.IsNullOrWhiteSpace(enlace))
-            {
-                _logger.LogError(
-                    "No fue posible generar el enlace de recuperación.");
+            // 2. Buscar al usuario por correo.
+            var email = model.Email.Trim();
 
+            var usuario = await _userManager.FindByEmailAsync(email);
+
+            // 3. Comprobar el estado del usuario.
+            if (usuario is null ||
+                !usuario.Activo ||
+                string.IsNullOrWhiteSpace(usuario.Email))
+            {
                 return RedirectToAction(
                     nameof(ForgotPasswordConfirmation));
             }
 
             try
             {
+                // 4. Generar el token mediante Identity.
+                var token = await _userManager
+                    .GeneratePasswordResetTokenAsync(usuario);
+
+                // 5. Generar el enlace seguro.
+                var enlace = GenerarEnlaceRecuperacion(
+                    usuario.Email,
+                    token);
+
+                if (string.IsNullOrWhiteSpace(enlace))
+                {
+                    return RedirectToAction(
+                        nameof(ForgotPasswordConfirmation));
+                }
+
+                // 6. Construir el mensaje.
                 var mensaje = $"""
-                    Hola {usuario.NombreCompleto},
+            Hola {usuario.NombreCompleto},
 
-                    Hemos recibido una solicitud para restablecer
-                    tu contraseña de SGAT.
-                    Para establecer una nueva contraseña, ingresa al
-                    siguiente enlace:
+            Hemos recibido una solicitud para restablecer
+            tu contraseña de SGAT.
 
-                    {enlace}
-                    
-                    Si no solicitaste este cambio, puedes ignorar
-                    este mensaje.
-                    Saludos,
-                    Equipo SGAT
-                    """;
+            Para establecer una nueva contraseña,
+            ingresa al siguiente enlace:
 
+            {enlace}
+
+            Si no solicitaste este cambio,
+            puedes ignorar este mensaje.
+
+            Saludos,
+            Equipo SGAT
+            """;
+
+                // 7. Enviar el correo.
                 await _emailService.EnviarCorreoAsync(
-                usuario.Email!,
-                "Restablecer contraseña - SGAT",
-                mensaje);
+                    usuario.Email,
+                    "Restablecer contraseña - SGAT",
+                    mensaje);
             }
             catch (Exception ex)
             {
                 _logger.LogError(
                     ex,
-                    "Error al enviar el correo de recuperación de contraseña.");
+                    "Error al procesar la recuperación de contraseña.");
             }
 
+            // 8. Mostrar siempre una confirmación genérica.
             return RedirectToAction(
                 nameof(ForgotPasswordConfirmation));
         }
+
         //confirma que se procesó la solicitud de recuperación
         [HttpGet]
         public IActionResult ForgotPasswordConfirmation()
@@ -260,15 +270,52 @@ namespace SGAT.Web.Controllers
             return View();
         }
 
+        // GET: /Account/ResetPassword
         [HttpGet]
-        public IActionResult ResetPassword(string email, string token)
+        [ResponseCache( Duration = 0,Location = ResponseCacheLocation.None,NoStore = true)]
+        [EnableRateLimiting(RateLimitPolicies.ResetPassword)]
+        public async Task<IActionResult> ResetPassword([FromQuery] string? email,[FromQuery, PreserveString] string? token)
         {
+            // Evitar compartir la URL de recuperación.
+            Response.Headers["Referrer-Policy"] = "no-referrer";
+
+            // 1. Validar los parámetros recibidos.
             if (string.IsNullOrWhiteSpace(email) ||
                 string.IsNullOrWhiteSpace(token))
             {
-                return RedirectToAction(nameof(Login));
+                return EnlaceRecuperacionInvalido();
             }
 
+            // 2. Validar longitud y formato.
+            if (email.Length > LimitesValidacion.EmailMaximo ||
+                token.Length > LimitesValidacion.TokenRecuperacionMaximo ||
+                !new EmailAddressAttribute().IsValid(email))
+            {
+                return EnlaceRecuperacionInvalido();
+            }
+
+            // 3. Buscar al usuario.
+            var usuario = await _userManager.FindByEmailAsync(email);
+
+            // 4. Verificar el estado del usuario.
+            if (usuario is null || !usuario.Activo)
+            {
+                return EnlaceRecuperacionInvalido();
+            }
+
+            // 5. Verificar el token mediante Identity.
+            var tokenValido = await _userManager.VerifyUserTokenAsync(
+                usuario,
+                _userManager.Options.Tokens.PasswordResetTokenProvider,
+                UserManager<ApplicationUser>.ResetPasswordTokenPurpose,
+                token);
+
+            if (!tokenValido)
+            {
+                return EnlaceRecuperacionInvalido();
+            }
+
+            // 6. Construir el ViewModel.
             var model = new ResetPasswordViewModel
             {
                 Email = email,
@@ -277,6 +324,7 @@ namespace SGAT.Web.Controllers
 
             return View(model);
         }
+
         //confirma que se procesó la solicitud de restablecimiento de contraseña
         [HttpGet]
         public IActionResult ResetPasswordConfirmation()
@@ -284,69 +332,53 @@ namespace SGAT.Web.Controllers
             return View();
         }
 
-
+        // POST: /Account/ResetPassword
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [EnableRateLimiting("ResetPasswordPolicy")]
-        public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+        [EnableRateLimiting(RateLimitPolicies.ResetPassword)]
+        [ResponseCache(Duration = 0,Location = ResponseCacheLocation.None,NoStore = true)]
+        public async Task<IActionResult> ResetPassword([FromForm] ResetPasswordViewModel model)
         {
+            Response.Headers["Referrer-Policy"] = "no-referrer";
+
             // 1. Validar los datos recibidos.
             if (!ModelState.IsValid)
             {
-                model.NewPassword = string.Empty;
-                model.ConfirmPassword = string.Empty;
-
-                return View(model);
+                return VistaResetPasswordConErrores(model);
             }
 
-            // 2. Buscar al usuario por correo electrónico.
+            // 2. Buscar al usuario.
             var usuario = await _userManager.FindByEmailAsync(
                 model.Email.Trim());
 
-            // 3. Comprobar que el usuario exista y esté activo.
-            if (usuario == null || !usuario.Activo)
+            // 3. Verificar el estado del usuario.
+            if (usuario is null || !usuario.Activo)
             {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "El enlace de recuperación no es válido o ha expirado.");
-
-                model.NewPassword = string.Empty;
-                model.ConfirmPassword = string.Empty;
-
-                return View(model);
+                return EnlaceRecuperacionInvalido();
             }
 
-            // 4. Restablecer la contraseña.
-            // Identity valida el token y actualiza el Security Stamp.
+            // 4. Restablecer la contraseña mediante Identity.
             var resultado = await _userManager.ResetPasswordAsync(
                 usuario,
                 model.Token,
                 model.NewPassword);
 
-            // 5. Procesar los errores de Identity.
+            // 5. Procesar los errores.
             if (!resultado.Succeeded)
             {
-                foreach (var error in resultado.Errors)
+                if (resultado.Errors.Any(e => e.Code == "InvalidToken"))
                 {
-                    if (error.Code == "InvalidToken")
-                    {
-                        ModelState.AddModelError(
-                            string.Empty,
-                            "El enlace de restablecimiento no es válido, ha expirado o ya fue utilizado. Solicita uno nuevo.");
-                    }
-                    else
-                    {
-                        ModelState.AddModelError(
-                            string.Empty,
-                            error.Description);
-                    }
+                    return EnlaceRecuperacionInvalido();
                 }
 
-                // Limpiar las contraseñas antes de devolver la vista.
-                model.NewPassword = string.Empty;
-                model.ConfirmPassword = string.Empty;
+                foreach (var error in resultado.Errors)
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        ObtenerMensajeErrorPassword(error.Code));
+                }
 
-                return View(model);
+                return VistaResetPasswordConErrores(model);
             }
 
             // 6. Mostrar la confirmación.
@@ -357,26 +389,31 @@ namespace SGAT.Web.Controllers
         // GET: /Account/CambiarPassword desde la cuenta del usuario.
         [HttpGet]
         [Authorize]
+        [ResponseCache(Duration = 0,Location = ResponseCacheLocation.None,NoStore = true)]
         public IActionResult CambiarPassword()
         {
-            return View();
+            return View(new CambiarPasswordViewModel());
         }
 
+        // POST: /Account/CambiarPassword desde la cuenta del usuario.
         [HttpPost]
         [Authorize]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CambiarPassword(CambiarPasswordViewModel model)
+        [EnableRateLimiting(RateLimitPolicies.CambiarPassword)]
+        [ResponseCache(Duration = 0,Location = ResponseCacheLocation.None,NoStore = true)]
+        public async Task<IActionResult> CambiarPassword([FromForm] CambiarPasswordViewModel model)
         {
             if (!ModelState.IsValid)
             {
-                return View(model);
+                return VistaCambiarPasswordConErrores(model);
             }
-            // Obtener el usuario actual.
+
             var usuario = await _userManager.GetUserAsync(User);
 
-            if (usuario == null || !usuario.Activo)
+            if (usuario is null || !usuario.Activo)
             {
                 await _signInManager.SignOutAsync();
+
                 return RedirectToAction(nameof(Login));
             }
 
@@ -389,34 +426,131 @@ namespace SGAT.Web.Controllers
             {
                 foreach (var error in resultado.Errors)
                 {
-                    ModelState.AddModelError(string.Empty, error.Code switch
-                    {
-                        "PasswordMismatch" => "La contraseña actual es incorrecta.",
-                        "PasswordTooShort" => "La contraseña debe tener al menos 8 caracteres.",
-                        "PasswordRequiresDigit" => "Debe contener al menos un número.",
-                        "PasswordRequiresUpper" => "Debe contener al menos una mayúscula.",
-                        "PasswordRequiresLower" => "Debe contener al menos una minúscula.",
-                        "PasswordRequiresNonAlphanumeric" => "Debe contener al menos un carácter especial.",
-                        "PasswordRequiresUniqueChars" => "Debe contener al menos 4 caracteres diferentes.",
-                        _ => "No fue posible cambiar la contraseña."
-                    });
+                    ModelState.AddModelError(
+                        string.Empty,
+                        ObtenerMensajeErrorPassword(error.Code));
                 }
 
-                return View(model);
+                return VistaCambiarPasswordConErrores(model);
             }
-            // Actualizar el Security Stamp para forzar la revalidación de la sesión del usuario.
 
-            // Cerrar la sesión después de cambiar la contraseña.
             await _signInManager.SignOutAsync();
 
-            // Mostrar un mensaje de confirmación en Login.
             TempData["Success"] =
-                "Tu contraseña se cambió correctamente. Inicia sesión con tu nueva contraseña.";
+                "Tu contraseña se cambió correctamente. " +
+                "Inicia sesión con tu nueva contraseña.";
 
-            // Redirigir al inicio de sesión.
             return RedirectToAction(nameof(Login));
-
         }
 
+        // Genera un enlace de recuperación de contraseña válido y seguro.
+        private string? GenerarEnlaceRecuperacion(string email,string token)
+        {
+            var baseUrl = _configuration["AppSettings:BaseUrl"];
+
+            if (!Uri.TryCreate(
+                    baseUrl,
+                    UriKind.Absolute,
+                    out var uri) ||
+                uri.Scheme != Uri.UriSchemeHttps ||
+                !string.IsNullOrEmpty(uri.UserInfo) ||
+                !string.IsNullOrEmpty(uri.Query) ||
+                !string.IsNullOrEmpty(uri.Fragment) ||
+                uri.AbsolutePath != "/")
+            {
+                _logger.LogError(
+                    "La configuración AppSettings:BaseUrl no es válida.");
+
+                return null;
+            }
+
+            return Url.Action(
+                action: nameof(ResetPassword),
+                controller: "Account",
+                values: new
+                {
+                    email,
+                    token
+                },
+                protocol: uri.Scheme,
+                host: uri.Authority);
+        }
+
+        // Muestra un mensaje de error cuando el enlace de recuperación no es válido o ha expirado.
+        private IActionResult EnlaceRecuperacionInvalido()
+        {
+            TempData["Error"] =
+                "El enlace de recuperación no es válido o ha expirado.";
+
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        // Muestra la vista de restablecimiento de contraseña con los campos de contraseña vacíos y los errores de validación.
+        private IActionResult VistaResetPasswordConErrores(ResetPasswordViewModel model)
+        {
+            model.NewPassword = string.Empty;
+            model.ConfirmPassword = string.Empty;
+
+            ModelState.SetModelValue(
+                nameof(ResetPasswordViewModel.NewPassword),
+                string.Empty,
+                string.Empty);
+
+            ModelState.SetModelValue(
+                nameof(ResetPasswordViewModel.ConfirmPassword),
+                string.Empty,
+                string.Empty);
+
+            return View(nameof(ResetPassword), model);
+        }
+        private string ObtenerMensajeErrorPassword(string codigo)
+        {
+            return codigo switch
+            {
+                "PasswordMismatch" =>"La contraseña actual es incorrecta.",
+
+                "PasswordTooShort" =>$"La contraseña debe tener al menos " +$"{_userManager.Options.Password.RequiredLength} caracteres.",
+
+                "PasswordRequiresDigit" =>"La contraseña debe contener al menos un número.",
+
+                "PasswordRequiresUpper" =>"La contraseña debe contener al menos una mayúscula.",
+
+                "PasswordRequiresLower" =>"La contraseña debe contener al menos una minúscula.",
+
+                "PasswordRequiresNonAlphanumeric" =>"La contraseña debe contener al menos un carácter especial.",
+
+                "PasswordRequiresUniqueChars" =>
+                    $"La contraseña debe contener al menos " + $"{_userManager.Options.Password.RequiredUniqueChars} caracteres diferentes.",
+
+                "ConcurrencyFailure" =>"La información fue modificada. Intenta nuevamente.",
+
+                _ =>"No fue posible actualizar la contraseña."
+            };
+        }
+
+        // Muestra la vista de cambio de contraseña con los campos de contraseña vacíos y los errores de validación.
+        private IActionResult VistaCambiarPasswordConErrores(CambiarPasswordViewModel model)
+        {
+            model.PasswordActual = string.Empty;
+            model.NuevaPassword = string.Empty;
+            model.ConfirmarPassword = string.Empty;
+
+            ModelState.SetModelValue(
+                nameof(CambiarPasswordViewModel.PasswordActual),
+                string.Empty,
+                string.Empty);
+
+            ModelState.SetModelValue(
+                nameof(CambiarPasswordViewModel.NuevaPassword),
+                string.Empty,
+                string.Empty);
+
+            ModelState.SetModelValue(
+                nameof(CambiarPasswordViewModel.ConfirmarPassword),
+                string.Empty,
+                string.Empty);
+
+            return View(nameof(CambiarPassword), model);
+        }
     }
 }

@@ -91,7 +91,7 @@
 
         @if (Model.Total > 0)
         {
-            <div class="sg-segmentos" role="group" aria-label="Filtrar por estado" id="filtroEstado">
+            <div class="sg-segmentos" role="group" aria-label="Filtrar por estado" id="filtroEstado" data-tabla="tablaMarcas">
                 <button type="button" data-filtro="todos" aria-pressed="true">
                     Todas <span class="sg-cuenta">@Model.Total</span>
                 </button>
@@ -167,20 +167,36 @@
 
                                         @if (marca.Activo)
                                         {
-                                            <form asp-action="ActivarDesactivar" asp-route-id="@marca.IdMarca" method="post" class="sg-accion-form">
-                                                @Html.AntiForgeryToken()
-                                                <button type="submit" class="sg-accion sg-accion-baja"
-                                                        onclick="return confirm('¿Dar de baja esta marca? Los productos que la usan conservarán el dato, pero no aparecerá en los desplegables.');">
-                                                    <i class="bi bi-slash-circle"></i> <span>Dar de baja</span>
+                                            <form asp-action="ActivarDesactivar"
+                                                  asp-route-id="@marca.IdMarca"
+                                                  asp-antiforgery="true"
+                                                  method="post"
+                                                  class="sg-accion-form"
+                                                  data-confirmacion="¿Dar de baja esta marca? Los productos que la usan conservarán el dato, pero no aparecerá en los desplegables.">
+
+                                                <button type="submit"
+                                                        class="sg-accion sg-accion-baja">
+
+                                                    <i class="bi bi-slash-circle"></i>
+                                                    <span>Dar de baja</span>
+
                                                 </button>
                                             </form>
                                         }
                                         else
                                         {
-                                            <form asp-action="ActivarDesactivar" asp-route-id="@marca.IdMarca" method="post" class="sg-accion-form">
-                                                @Html.AntiForgeryToken()
-                                                <button type="submit" class="sg-accion sg-accion-reactivar">
-                                                    <i class="bi bi-arrow-counterclockwise"></i> <span>Reactivar</span>
+                                            <form asp-action="ActivarDesactivar"
+                                                  asp-route-id="@marca.IdMarca"
+                                                  asp-antiforgery="true"
+                                                  method="post"
+                                                  class="sg-accion-form">
+
+                                                <button type="submit"
+                                                        class="sg-accion sg-accion-reactivar">
+
+                                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                                    <span>Reactivar</span>
+
                                                 </button>
                                             </form>
                                         }
@@ -192,7 +208,7 @@
                 </table>
             </div>
 
-            <div class="sg-vacio d-none" id="sinFiltro" style="padding: 2.5rem 1.5rem;">
+            <div class="sg-vacio sg-vacio-filtro d-none" id="sinFiltro">
                 <h2>No hay marcas en este estado</h2>
                 <p class="mb-0">Cambia el filtro para ver el resto.</p>
             </div>
@@ -226,36 +242,8 @@
 </div>
 
 @section Scripts {
-    <script>
-        (function () {
-            var grupo = document.getElementById('filtroEstado');
-            var tabla = document.getElementById('tablaMarcas');
-            if (!grupo || !tabla) return;
-
-            var filas = tabla.querySelectorAll('tbody tr');
-            var contador = document.getElementById('visibles');
-            var sinFiltro = document.getElementById('sinFiltro');
-            var contenedorTabla = tabla.closest('.table-responsive');
-
-            grupo.addEventListener('click', function (e) {
-                var boton = e.target.closest('button[data-filtro]');
-                if (!boton) return;
-
-                grupo.querySelectorAll('button').forEach(function (b) {
-                    b.setAttribute('aria-pressed', b === boton ? 'true' : 'false');
-                });
-
-                var filtro = boton.dataset.filtro, visibles = 0;
-                filas.forEach(function (fila) {
-                    var mostrar = filtro === 'todos' || fila.dataset.estado === filtro;
-                    fila.hidden = !mostrar;
-                    if (mostrar) visibles++;
-                });
-
-                contador.textContent = visibles;
-                contenedorTabla.classList.toggle('d-none', visibles === 0);
-                sinFiltro.classList.toggle('d-none', visibles !== 0);
-            });
-        })();
+    <script src="~/js/shared/filtro-estado.js"
+            asp-append-version="true">
     </script>
 }
+

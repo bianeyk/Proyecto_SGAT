@@ -1,9 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Application.Services;
-using System;
-using System.Collections.Generic;
-using System.Text;
+
 
 namespace SGAT.Application.DependencyInjection
 {
@@ -14,15 +12,15 @@ namespace SGAT.Application.DependencyInjection
             services.AddScoped<IUsuarioService, UsuarioService>();
             services.AddScoped<IRolService, RolService>();
             services.AddScoped<IClienteService, ClienteService>();
-            services.AddScoped<IEquipoService, EquipoService>();
+            IServiceCollection serviceCollection = services.AddScoped<IEquipoService, EquipoService>();
             services.AddScoped<ICategoriaDispositivoService, CategoriaDispositivoService>();
             services.AddScoped<IProductoService, ProductoService>();
             services.AddScoped<IMarcaService, MarcaService>();
             services.AddScoped<ICategoriaProductoService, CategoriaProductoService>();
             services.AddScoped<ITecnicoService, TecnicoService>();
+            services.AddScoped<IProveedorService, ProveedorService>();
             //services.AddScoped<IOrdenServicioService, OrdenServicioService>();// Falta implementación
             // services.AddScoped<IFacturaService, FacturaService>(); // Falta implementación
-            // services.AddScoped<IAuthService, AuthService>(); // Falta implementación
             // services.AddScoped<IPasswordHasher, PasswordHasher>(); // Falta implementación
 
             return services;

@@ -23,7 +23,7 @@
             <p class="text-muted m-0 small">Control de diagnósticos, reparaciones y bitácora técnica de equipos.</p>
         </div>
         <div class="col-md-6 text-md-end">
-            <button class="btn btn-outline-primary btn-sm me-2" onclick="location.reload()">
+            <button type="button" id="btnActualizarOrdenes" class="btn btn-outline-primary btn-sm me-2">
                 <i class="bi bi-arrow-clockwise me-1"></i> Actualizar
             </button>
         </div>
@@ -98,11 +98,11 @@
                             <i class="bi bi-search"></i>
                         </span>
                         <input type="text" id="filtroTexto" class="form-control bg-light border-start-0 ps-0" 
-                               placeholder="Buscar por código de orden, dispositivo, marca o modelo..." onkeyup="filtrarTabla()" />
+                               placeholder="Buscar por código de orden, dispositivo, marca o modelo..."/>
                     </div>
                 </div>
                 <div class="col-md-5">
-                    <select id="filtroEstadoSelect" class="form-select bg-light" onchange="filtrarTabla()">
+                    <select id="filtroEstadoSelect" class="form-select bg-light">
                         <option value="">Todos los Estados</option>
                         <option value="PendienteRevision">Pendiente de Revisión</option>
                         <option value="EnDiagnostico">En Diagnóstico</option>
@@ -159,7 +159,7 @@
                                 <td>
                                     <span class="badge bg-light text-dark border">@o.Modelo</span>
                                 </td>
-                                <td class="small text-muted" style="max-width: 250px;">
+                                <td class="small text-muted columna-falla">
                                     <div class="text-truncate" title="@o.FallaReportada">
                                         @(string.IsNullOrWhiteSpace(o.FallaReportada) ? "Sin detalles" : o.FallaReportada)
                                     </div>
@@ -198,20 +198,20 @@
                                         </a>
 
                                         <!-- Diagnosticar -->
-                                        <button class="btn btn-light border text-warning" title="Registrar Diagnóstico"
-                                                onclick="abrirModalDiagnostico(@o.Id, '@o.NumeroOrden', '@o.FallaReportada')">
+                                        <button type="button" class="btn btn-light border text-warning" title="Registrar Diagnóstico" 
+                                                data-accion="diagnostico" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
                                             <i class="bi bi-search"></i>
                                         </button>
 
                                         <!-- Bitácora -->
                                         <button class="btn btn-light border text-info" title="Agregar Nota a Bitácora"
-                                                onclick="abrirModalBitacora(@o.Id, '@o.NumeroOrden')">
+                                                data-accion="bitacora" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
                                             <i class="bi bi-journal-text"></i>
                                         </button>
 
                                         <!-- Finalizar Reparación -->
                                         <button class="btn btn-light border text-success" title="Finalizar Reparación"
-                                                onclick="abrirModalFinalizar(@o.Id, '@o.NumeroOrden')">
+                                                data-accion="finalizar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
                                             <i class="bi bi-check2-circle"></i>
                                         </button>
                                     </div>
@@ -248,7 +248,7 @@
                     <textarea id="diagDetallado" class="form-control" rows="3" placeholder="Describe los hallazgos técnicos..."></textarea>
                 </div>
                 <div class="form-check form-switch mb-3">
-                    <input class="form-check-input" type="checkbox" id="diagRequiereRepuestos" onchange="toggleRepuestosSugeridos()">
+                    <input class="form-check-input" type="checkbox" id="diagRequiereRepuestos">
                     <label class="form-check-label fw-semibold" for="diagRequiereRepuestos">¿Requiere Repuestos?</label>
                 </div>
                 <div class="mb-3 d-none" id="divRepuestosSugeridos">
@@ -271,7 +271,7 @@
             </div>
             <div class="modal-footer border-0 p-4 pt-0">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-warning fw-bold px-4" onclick="guardarDiagnostico()">
+                <button type="button" id="btnGuardarDiagnostico" class="btn btn-warning fw-bold px-4">
                     Guardar Diagnóstico
                 </button>
             </div>
@@ -304,7 +304,7 @@
             </div>
             <div class="modal-footer border-0 p-4 pt-0">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-info text-white fw-bold px-4" onclick="guardarBitacora()">
+                <button type="button" id="btnGuardarBitacora" class="btn btn-info text-white fw-bold px-4">
                     Agregar Nota
                 </button>
             </div>
@@ -341,7 +341,7 @@
             </div>
             <div class="modal-footer border-0 p-4 pt-0">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-success fw-bold px-4" onclick="guardarFinalizacion()">
+                <button type="button" id="btnGuardarFinalizacion" class="btn btn-success fw-bold px-4">
                     Completar Reparación
                 </button>
             </div>
@@ -350,168 +350,7 @@
 </div>
 
 @section Scripts {
-<script>
-    // Filtro en tiempo real de la tabla
-    function filtrarTabla() {
-        const texto = document.getElementById('filtroTexto').value.toLowerCase();
-        const estado = document.getElementById('filtroEstadoSelect').value;
-        const filas = document.querySelectorAll('#tablaOrdenes tbody tr.fila-orden');
-
-        filas.forEach(fila => {
-            const contenido = fila.innerText.toLowerCase();
-            const filaEstado = fila.getAttribute('data-estado');
-
-            const coincideTexto = texto === '' || contenido.includes(texto);
-            const coincideEstado = estado === '' || filaEstado === estado;
-
-            if (coincideTexto && coincideEstado) {
-                fila.style.display = '';
-            } else {
-                fila.style.display = 'none';
-            }
-        });
-    }
-
-    function toggleRepuestosSugeridos() {
-        const check = document.getElementById('diagRequiereRepuestos').checked;
-        const div = document.getElementById('divRepuestosSugeridos');
-        if (check) {
-            div.classList.remove('d-none');
-        } else {
-            div.classList.add('d-none');
-        }
-    }
-
-    // Modal Diagnostico
-    function abrirModalDiagnostico(id, numOrden, falla) {
-        document.getElementById('diagOrdenId').value = id;
-        document.getElementById('diagNumOrden').value = numOrden;
-        document.getElementById('diagDetallado').value = '';
-        document.getElementById('diagManoObra').value = '0.00';
-        document.getElementById('diagRequiereRepuestos').checked = false;
-        toggleRepuestosSugeridos();
-        new bootstrap.Modal(document.getElementById('modalDiagnostico')).show();
-    }
-
-    async function guardarDiagnostico() {
-        const ordenId = parseInt(document.getElementById('diagOrdenId').value);
-        const detallado = document.getElementById('diagDetallado').value.trim();
-        const requiereRep = document.getElementById('diagRequiereRepuestos').checked;
-        const repuestos = document.getElementById('diagRepuestosSugeridos').value.trim();
-        const manoObra = parseFloat(document.getElementById('diagManoObra').value) || 0;
-        const nuevoEstado = parseInt(document.getElementById('diagNuevoEstado').value);
-
-        if (!detallado) {
-            alert('Por favor, ingresa el diagnóstico detallado.');
-            return;
-        }
-
-        try {
-            const resp = await fetch('/api/tecnico/diagnostico', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ordenId: ordenId,
-                    diagnosticoDetallado: detallado,
-                    requiereRepuestos: requiereRep,
-                    repuestosSugeridos: repuestos,
-                    costoManoDeObra: manoObra,
-                    nuevoEstado: nuevoEstado
-                })
-            });
-
-            if (resp.ok) {
-                location.reload();
-            } else {
-                const error = await resp.text();
-                alert('Error al registrar diagnóstico: ' + error);
-            }
-        } catch (e) {
-            alert('Error de conexión: ' + e);
-        }
-    }
-
-    // Modal Bitácora
-    function abrirModalBitacora(id, numOrden) {
-        document.getElementById('bitacoraOrdenId').value = id;
-        document.getElementById('bitacoraNumOrden').value = numOrden;
-        document.getElementById('bitacoraNota').value = '';
-        new bootstrap.Modal(document.getElementById('modalBitacora')).show();
-    }
-
-    async function guardarBitacora() {
-        const ordenId = parseInt(document.getElementById('bitacoraOrdenId').value);
-        const nota = document.getElementById('bitacoraNota').value.trim();
-
-        if (!nota) {
-            alert('Por favor, ingresa la nota de la bitácora.');
-            return;
-        }
-
-        try {
-            const resp = await fetch('/api/tecnico/bitacora', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ordenId: ordenId,
-                    nota: nota
-                })
-            });
-
-            if (resp.ok) {
-                location.reload();
-            } else {
-                const error = await resp.text();
-                alert('Error al registrar nota: ' + error);
-            }
-        } catch (e) {
-            alert('Error de conexión: ' + e);
-        }
-    }
-
-    // Modal Finalizar
-    function abrirModalFinalizar(id, numOrden) {
-        document.getElementById('finOrdenId').value = id;
-        document.getElementById('finNumOrden').value = numOrden;
-        document.getElementById('finSolucion').value = '';
-        document.getElementById('finCosto').value = '';
-        new bootstrap.Modal(document.getElementById('modalFinalizar')).show();
-    }
-
-    async function guardarFinalizacion() {
-        const ordenId = parseInt(document.getElementById('finOrdenId').value);
-        const solucion = document.getElementById('finSolucion').value.trim();
-        const costo = parseFloat(document.getElementById('finCosto').value);
-
-        if (!solucion) {
-            alert('Por favor, describe la solución aplicada.');
-            return;
-        }
-        if (isNaN(costo) || costo < 0) {
-            alert('Por favor, ingresa un costo final válido.');
-            return;
-        }
-
-        try {
-            const resp = await fetch('/api/tecnico/finalizar', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ordenId: ordenId,
-                    solucionAplicada: solucion,
-                    costoFinal: costo
-                })
-            });
-
-            if (resp.ok) {
-                location.reload();
-            } else {
-                const error = await resp.text();
-                alert('Error al finalizar reparación: ' + error);
-            }
-        } catch (e) {
-            alert('Error de conexión: ' + e);
-        }
-    }
-</script>
+    <script src="~/js/tecnico/index.js"
+            asp-append-version="true">
+    </script>
 }

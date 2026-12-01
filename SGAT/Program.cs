@@ -11,7 +11,7 @@ using SGAT.Infrastructure.Identity;
 using SGAT.Web.ModelBinding;
 using System.Threading.RateLimiting;
 using System.Security.Claims;
-
+using SGAT.Web.Security;
 
 
 var currentDir = Directory.GetCurrentDirectory();
@@ -37,7 +37,14 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     ContentRootPath = contentRoot,
     WebRootPath = "wwwroot"
 });
-
+// Cargar configuración privada únicamente en desarrollo.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration
+        .AddJsonFile("appsettings.Local.json",optional: true,reloadOnChange: false)
+        .AddEnvironmentVariables()
+        .AddCommandLine(args);
+}
 // Cultura de FORMATO: punto (.) como separador decimal, sin importar la
 // configuración regional del sistema. Evita el error de parseo en [Range]
 // (por ejemplo "0.01") y en el binding de decimales desde <input type="number">.
@@ -63,26 +70,17 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(
     {
         options.TokenLifespan = TimeSpan.FromHours(1);
     });
-//controla la frecuencia de las solicitudes HTTP
+// Controla la frecuencia de las solicitudes HTTP.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode =
         StatusCodes.Status429TooManyRequests;
-    //funcion personalizada para manejar solicitudes rechazadas por límite de velocidad
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        context.HttpContext.Response.StatusCode =
-            StatusCodes.Status429TooManyRequests;
-        //texto plano para la respuesta
-        context.HttpContext.Response.ContentType =
-            "text/plain; charset=utf-8";
 
-        await context.HttpContext.Response.WriteAsync(
-            "Demasiados intentos. Espera unos minutos antes de volver a intentarlo.",
-            cancellationToken);
-    };
-    
-    options.AddPolicy("LoginPolicy", context =>
+    options.OnRejected =
+        RateLimitRejectionHandler.HandleAsync;
+
+    // Login: 5 solicitudes por minuto por IP.
+    options.AddPolicy(RateLimitPolicies.Login, context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey:
                 context.Connection.RemoteIpAddress?.ToString()
@@ -95,43 +93,62 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
-    //regla mas estricta para el restablecimiento de contraseña, solo 3 intentos cada 10 minutos
-    options.AddPolicy("ForgotPasswordPolicy", context =>
-    RateLimitPartition.GetFixedWindowLimiter(
-        partitionKey:
-            context.Connection.RemoteIpAddress?.ToString()
-            ?? "unknown",
-        factory: _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 3,
-            Window = TimeSpan.FromMinutes(10),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
 
-    // Limita el consumo de tokens de restablecimiento de contraseña.
-    // 5 intentos cada 10 minutos por IP.
-    options.AddPolicy("ResetPasswordPolicy", context =>
-    RateLimitPartition.GetFixedWindowLimiter(
-        partitionKey:
-            context.Connection.RemoteIpAddress?.ToString()
-            ?? "unknown",
-        factory: _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 5,
-            Window = TimeSpan.FromMinutes(10),
-            QueueLimit = 0,
-            AutoReplenishment = true
-             }));
+    // Recuperación: 3 solicitudes cada 10 minutos por IP.
+    options.AddPolicy(RateLimitPolicies.ForgotPassword, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey:
+                context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
 
-    // Limita las búsquedas de los módulos de clientes, marcas, categorías y productos.
-    // Se particiona por usuario autenticado para no bloquear a todos los usuarios.
-    options.AddPolicy("SearchPolicy", context =>
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 3,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Restablecimiento: 5 solicitudes cada 10 minutos por IP.
+    options.AddPolicy(RateLimitPolicies.ResetPassword, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey:
+                context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Cambio de contraseña: 5 solicitudes cada 10 minutos
+    // por usuario autenticado.
+    options.AddPolicy(RateLimitPolicies.CambiarPassword, context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey:
                 context.User.FindFirstValue(ClaimTypes.NameIdentifier)
                 ?? context.Connection.RemoteIpAddress?.ToString()
                 ?? "unknown",
+
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Búsquedas: 30 solicitudes por minuto por usuario.
+    options.AddPolicy(RateLimitPolicies.Search, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey:
+                context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 30,
@@ -173,18 +190,10 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/AccessDenied";
 
-    // Seguridad de la cookie xss
-    //Impide que JavaScript acceda directamente a la cookie.
     options.Cookie.HttpOnly = true;
-    //Solo envía la cookie mediante HTTPS.
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-    //Ayuda a reducir ataques CSRF mediante solicitudes entre sitios.
     options.Cookie.SameSite = SameSiteMode.Lax;
-
-    // Duración de la sesión
-    //	Establece una duración de 30 minutos para el ticket de autenticación.
     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
-    //Renueva la expiración cuando el usuario sigue utilizando la aplicación.
     options.SlidingExpiration = true;
 });
 
@@ -194,7 +203,6 @@ builder.Services.AddControllersWithViews(options =>
     options.ModelBinderProviders.Insert(0, new StringTrimmingModelBinderProvider());
 
     // El runtime de .NET no incluye los mensajes del framework en español,
-    // así que los definimos explícitamente (errores de binding, números, etc.).
     var mensajes = options.ModelBindingMessageProvider;
 
     mensajes.SetAttemptedValueIsInvalidAccessor(
@@ -234,35 +242,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-// Cabeceras de seguridad HTTP
-app.Use(async (context, next) =>
-{
-    var headers = context.Response.Headers;
-
-    // Evita que el navegador adivine el tipo MIME (protege contra Content-Type sniffing).
-    headers["X-Content-Type-Options"] = "nosniff";
-
-    // Impide que la aplicación sea embebida en un iframe de otro origen (clickjacking).
-    headers["X-Frame-Options"] = "SAMEORIGIN";
-
-    // Restringe la información del Referer al mismo origen.
-    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-
-    // Deshabilita características del navegador que no se usan.
-    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-
-    // Content Security Policy básica: solo recursos del propio origen + Bootstrap/jQuery CDN.
-    // Ajusta 'unsafe-inline' para scripts para migrar a nonces en el futuro.
-    headers["Content-Security-Policy"] =
-        "default-src 'self'; " +
-        "script-src 'self' 'unsafe-inline'; " +
-        "style-src 'self' 'unsafe-inline'; " +
-        "img-src 'self' data:; " +
-        "font-src 'self'; " +
-        "frame-ancestors 'none';";
-
-    await next();
-});
+app.UseMiddleware<SecurityHeadersMiddleware>();
 
 app.UseStaticFiles();
 app.UseRouting();

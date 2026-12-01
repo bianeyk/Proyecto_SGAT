@@ -42,3 +42,49 @@ input[type="number"] {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+
+/* =========================================
+   Administración de usuarios
+   ========================================= */
+
+#tablaUsuarios .avatar-inicial {
+    width: 32px;
+    height: 32px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+#tablaUsuarios .columna-acciones {
+    width: 220px;
+}
+/* Mensaje vacío de los filtros de estado. */
+.sg-vacio.sg-vacio-filtro {
+    padding: 2.5rem 1.5rem;
+}
+/* Listado de órdenes del técnico. */
+#tablaOrdenes .columna-falla {
+    max-width: 250px;
+}
+/* Indicador de seguimiento de la bitácora técnica. */
+.sg-indicador-bitacora {
+    width: 10px;
+    height: 10px;
+    margin-left: -1px;
+    margin-top: 6px;
+}
+/* Notificación de validación de búsquedas. */
+.sg-aviso-busqueda {
+    z-index: 1090;
+}
+/* Icono de inicio de sesión. */
+.sg-login-icono {
+    width: 60px;
+    height: 60px;
+}
+/* Prefijo monetario de los formularios de productos. */
+.input-group-text.sg-prefijo-moneda {
+    border-color: var(--sg-line);
+    background: var(--sg-canvas);
+    color: var(--sg-muted);
+}

@@ -1,0 +1,52 @@
+﻿@model SGAT.Web.ViewModels.Proveedor.ProveedorEstadoViewModel
+
+@{
+    var accion = Model.Activo
+        ? "Inactivar"
+        : "Activar";
+
+    var texto = Model.Activo
+        ? "Inactivar"
+        : "Reactivar";
+
+    var icono = Model.Activo
+        ? "bi-slash-circle"
+        : "bi-check-circle";
+
+    var claseEstado = Model.Activo
+        ? "btn-outline-danger"
+        : "btn-outline-success";
+
+    var claseTamano = Model.SoloIcono
+        ? "btn-sm"
+        : string.Empty;
+
+    var confirmacion = Model.Activo
+        ? "¿Desea inactivar este proveedor?"
+        : "¿Desea reactivar este proveedor?";
+}
+
+<form asp-controller="Proveedores"
+      asp-action="@accion"
+      asp-route-id="@Model.IdProveedor"
+      asp-antiforgery="true"
+      method="post"
+      class="m-0"
+      data-confirmacion="@confirmacion">
+
+    <button type="submit"
+            class="btn @claseEstado @claseTamano"
+            title="@texto proveedor"
+            aria-label="@texto proveedor @Model.Nombre">
+
+        <i class="bi @icono"
+           aria-hidden="true"></i>
+
+        @if (!Model.SoloIcono)
+        {
+            @texto
+        }
+
+    </button>
+
+</form>

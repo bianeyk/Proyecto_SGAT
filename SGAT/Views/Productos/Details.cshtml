@@ -67,10 +67,28 @@
                         <p class="sg-detail-section-title">Información general</p>
                         <dl class="sg-dl">
                             <dt>Categoría</dt>
-                            <dd>@(string.IsNullOrWhiteSpace(Model.Categoria) ? "<span class=\"sg-empty-val\">—</span>" : Model.Categoria)</dd>
+                            <dd>
+                                @if (string.IsNullOrWhiteSpace(Model.Categoria))
+                                {
+                                    <span class="sg-empty-val">—</span>
+                                }
+                                else
+                                {
+                                    @Model.Categoria
+                                }
+                            </dd>
 
                             <dt>Marca</dt>
-                            <dd>@(string.IsNullOrWhiteSpace(Model.Marca) ? "<span class=\"sg-empty-val\">—</span>" : Model.Marca)</dd>
+                            <dd>
+                                @if (string.IsNullOrWhiteSpace(Model.Marca))
+                                {
+                                    <span class="sg-empty-val">—</span>
+                                }
+                                else
+                                {
+                                    @Model.Marca
+                                }
+                            </dd>
 
                             <dt>Condición</dt>
                             <dd><span class="sg-chip">@Model.Condicion</span></dd>
@@ -162,10 +180,15 @@
 
             @if (Model.Activo)
             {
-                <form asp-action="ActivarDesactivar" asp-route-id="@Model.IdProducto" method="post" class="d-inline">
+                <form asp-action="ActivarDesactivar"
+                      asp-route-id="@Model.IdProducto"
+                      method="post"
+                      class="d-inline"
+                      data-confirmacion="¿Dar de baja este producto?">
+
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="sg-btn-danger"
-                            onclick="return confirm('¿Dar de baja este producto?');">
+
+                    <button type="submit" class="sg-btn-danger">
                         <i class="bi bi-slash-circle"></i> Dar de baja
                     </button>
                 </form>
@@ -180,7 +203,7 @@
                 </form>
             }
 
-            <a asp-action="Index" class="sg-btn-secondary" style="margin-left: auto;">
+            <a asp-action="Index" class="sg-btn-secondary ms-auto">
                 <i class="bi bi-arrow-left"></i> Volver
             </a>
         </div>
