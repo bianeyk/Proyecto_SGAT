@@ -4,11 +4,12 @@ using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Domain.Enums;
 using System.Security.Claims;
-using System.Threading.Tasks;
+using SGAT.Application.Validators;
+using SGAT.Domain.Constants;
 
 namespace SGAT.Web.Controllers
 {
-    [Authorize(Roles = "Gerente,Tecnico")]
+    [Authorize(Roles = RolesSistema.ModuloTecnico)]
     [ApiController]
     [Route("api/[controller]")]
     public class TecnicoController : Controller
@@ -65,9 +66,7 @@ namespace SGAT.Web.Controllers
         public async Task<IActionResult> ObtenerOrdenes([FromQuery] EstadoOrden? estado, [FromQuery] string? tecnicoId)
         {
             // Un técnico no puede consultar órdenes de otro técnico.
-            var esTecnico = User.IsInRole("Tecnico") &&
-                            !User.IsInRole("Administrador") &&
-                            !User.IsInRole("Gerente");
+            var esTecnico = User.IsInRole(RolesSistema.Tecnico);
 
             if (esTecnico)
             {
@@ -114,22 +113,23 @@ namespace SGAT.Web.Controllers
 
             // Los técnicos solo pueden asignarse a sí mismos.
             // Administradores y Gerentes pueden especificar cualquier técnico.
-            var esTecnico = User.IsInRole("Tecnico") &&
-                            !User.IsInRole("Administrador") &&
-                            !User.IsInRole("Gerente");
+            var esTecnico = User.IsInRole(RolesSistema.Tecnico);
 
-            var tecnicoIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                                 ?? string.Empty;
+            var usuarioId = ObtenerUsuarioId();
+
+            if (usuarioId is null)
+            {
+                return Unauthorized();
+            }
 
             if (esTecnico)
             {
-                // Ignorar cualquier TecnicoId enviado y forzar el del token.
-                dto.TecnicoId = tecnicoIdClaim;
+                dto.TecnicoId = usuarioId;
             }
             else if (string.IsNullOrWhiteSpace(dto.TecnicoId))
             {
-                // Administrador/Gerente: si no especificaron técnico, usar el suyo propio.
-                dto.TecnicoId = tecnicoIdClaim;
+                return BadRequest(
+                    "Debe seleccionar un técnico responsable.");
             }
 
             var exito = await _tecnicoService.IniciarDiagnosticoAsync(dto);
@@ -212,6 +212,15 @@ namespace SGAT.Web.Controllers
                 ordenId = dto.OrdenId,
                 costoFinal = dto.CostoFinal
             });
+        }
+        private string? ObtenerUsuarioId()
+        {
+            var usuarioId = User.FindFirstValue(
+                ClaimTypes.NameIdentifier);
+
+            return IdentityIdValidator.EsValido(usuarioId)
+                ? usuarioId
+                : null;
         }
     }
 }

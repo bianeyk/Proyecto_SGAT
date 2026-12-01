@@ -8,7 +8,7 @@
 
         public const string Todos =
             Administrador + "," + Gerente + "," + Tecnico;
-
+        public const string ModuloTecnico = Gerente + "," + Tecnico;
         public static IReadOnlyList<string> Nombres { get; } =
             Array.AsReadOnly(new[]
             {

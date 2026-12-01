@@ -37,7 +37,14 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     ContentRootPath = contentRoot,
     WebRootPath = "wwwroot"
 });
-
+// Cargar configuración privada únicamente en desarrollo.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration
+        .AddJsonFile("appsettings.Local.json",optional: true,reloadOnChange: false)
+        .AddEnvironmentVariables()
+        .AddCommandLine(args);
+}
 // Cultura de FORMATO: punto (.) como separador decimal, sin importar la
 // configuración regional del sistema. Evita el error de parseo en [Range]
 // (por ejemplo "0.01") y en el binding de decimales desde <input type="number">.
