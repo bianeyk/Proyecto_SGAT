@@ -1,0 +1,17 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=TU_SERVIDOR\\SQLEXPRESS;Database=ProyectoSGAT;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True;Encrypt=False"
+  },
+  "SGAT": {
+    "Admin": {
+      "Email": "admin@tudominio.com",
+      "Password": "TuPasswordSegura123!"
+    }
+  }
+}

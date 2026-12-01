@@ -9,7 +9,7 @@ using SGAT.Domain.Constants;
 
 namespace SGAT.Web.Controllers
 {
-    [Authorize(Roles = RolesSistema.ModuloTecnico)]
+    [Authorize(Roles = "Gerente,Tecnico")]
     [ApiController]
     [Route("api/[controller]")]
     public class TecnicoController : Controller

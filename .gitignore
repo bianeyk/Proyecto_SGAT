@@ -35,6 +35,13 @@ Thumbs.db
 *.msm
 *.msp
 
+# Configuración local de cada desarrollador (cada uno tiene su propia instancia de DB)
+# Copiar appsettings.Development.json.example y renombrarlo para configurar el entorno local
+**/appsettings.Development.json
+
+# Secretos de usuario de .NET
+**/secrets.json
+
 # Logs y temporales
 *.log
 *.swp
