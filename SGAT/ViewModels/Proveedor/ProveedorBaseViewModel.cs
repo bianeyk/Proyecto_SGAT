@@ -19,11 +19,11 @@ namespace SGAT.Web.ViewModels.Proveedor
 
         [Required(ErrorMessage = "El teléfono es obligatorio.")]
         [StringLength(LimitesValidacion.TelefonoProveedorMaximo,ErrorMessage = "El teléfono no puede superar los {1} caracteres.")]
-        [RegularExpression(@"^\+?[0-9]+(?:[ -][0-9]+)*$",ErrorMessage = "El teléfono contiene caracteres no permitidos.")]
+        [RegularExpression(PatronesValidacionProveedor.Telefono,ErrorMessage = "El teléfono debe contener entre 7 y 15 dígitos y un formato válido.")]
         [DataType(DataType.PhoneNumber)]
         [Display(Name = "Teléfono")]
-        public string Telefono { get; set; } = string.Empty;
 
+        public string Telefono { get; set; } = string.Empty;
 
         [StringLength(LimitesValidacion.EmailProveedorMaximo,ErrorMessage = "El correo no puede superar los {1} caracteres.")]
         [EmailAddress(ErrorMessage = "El correo electrónico no tiene un formato válido.")]

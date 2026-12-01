@@ -1,3 +1,5 @@
+@using SGAT.Domain.Constants
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -55,6 +57,21 @@
                                 <i class="bi bi-people me-1"></i> Clientes
                             </a>
                         </li>
+                        
+                        @if (User.Identity?.IsAuthenticated == true && User.IsInRole(RolesSistema.Administrador))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-dark"
+                                   asp-area=""
+                                   asp-controller="Proveedores"
+                                   asp-action="Index">
+
+                                    <i class="bi bi-truck me-1"
+                                       aria-hidden="true"></i> Proveedores
+
+                                </a>
+                            </li>
+                        }
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Productos" asp-action="Index">
                                 <i class="bi bi-box-seam me-1"></i> Productos

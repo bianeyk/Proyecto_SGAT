@@ -14,25 +14,37 @@
         }
     }, { passive: false });
 
-    const formulariosBusqueda = document.querySelectorAll("form.sg-buscador");
+    const formulariosBusqueda = document.querySelectorAll(
+            'form.sg-buscador, form[data-validar-busqueda="true"]'
+        );
     if (!formulariosBusqueda.length) return;
 
     formulariosBusqueda.forEach(function (formulario) {
         formulario.addEventListener("submit", function (evento) {
-            const entrada = formulario.querySelector('input[name="termino"]');
+            const entrada = formulario.querySelector('input[name="termino" i]');
             if (!entrada) return;
 
             const termino = entrada.value.trim();
-            if (termino.length === 0 || (termino.length >= 2 && termino.length <= 100)) {
+
+            const minimo = entrada.minLength > 0
+                ? entrada.minLength
+                : 2;
+
+            const maximo = entrada.maxLength > 0
+                ? entrada.maxLength
+                : 100;
+
+            if (termino.length === 0 ||
+                (termino.length >= minimo &&
+                    termino.length <= maximo)) {
                 return;
             }
 
             evento.preventDefault();
 
-            const mensaje = termino.length < 2
-                ? "El término de búsqueda debe tener al menos 2 caracteres."
-                : "El término de búsqueda no puede superar los 100 caracteres.";
-
+            const mensaje = termino.length < minimo
+                ? `El término de búsqueda debe tener al menos ${minimo} caracteres.`
+                : `El término de búsqueda no puede superar los ${maximo} caracteres.`;
             mostrarAvisoBusqueda(mensaje);
             entrada.focus();
         });

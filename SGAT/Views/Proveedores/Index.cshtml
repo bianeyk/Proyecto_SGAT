@@ -1,0 +1,525 @@
+﻿@model SGAT.Web.ViewModels.Proveedor.ProveedorIndexViewModel
+@using SGAT.Application.Constants
+@using SGAT.Web.ViewModels.Proveedor
+
+@{
+    ViewData["Title"] = "Proveedores";
+
+    var filtro = Model.Filtro;
+    var resultado = Model.Resultado;
+
+    var hayBusqueda =
+        !string.IsNullOrWhiteSpace(filtro.Termino);
+
+    var hayFiltros =
+        hayBusqueda || filtro.Activo.HasValue;
+
+    var mensajeExito = TempData["Success"] as string;
+    var mensajeError = TempData["Error"] as string;
+}
+
+@section Styles {
+    <link rel="stylesheet"
+          href="~/css/proveedores/index.css"
+          asp-append-version="true" />
+}
+
+<div class="container sg-proveedores mt-4 mb-5">
+
+    @* Encabezado *@
+    <div class="d-flex flex-wrap justify-content-between
+        align-items-start gap-3">
+
+        <div>
+            <h1 class="sg-titulo">Proveedores</h1>
+
+            <p class="sg-sub">
+                Consulta, edita y administra los
+                proveedores del taller.
+            </p>
+        </div>
+
+        <a asp-action="Create"
+           class="btn sg-btn-primario
+            d-inline-flex align-items-center gap-2">
+
+            <i class="bi bi-plus-lg"
+               aria-hidden="true"></i>
+
+            Crear proveedor
+
+        </a>
+
+    </div>
+
+    @* Notificación de éxito *@
+    @if (!string.IsNullOrWhiteSpace(mensajeExito))
+    {
+        <div class="alert alert-success sg-alerta
+            alert-dismissible fade show mt-3"
+             role="alert">
+
+            <i class="bi bi-check-circle-fill"
+               aria-hidden="true"></i>
+
+            @mensajeExito
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Cerrar">
+            </button>
+
+        </div>
+    }
+
+    @* Notificación de error *@
+    @if (!string.IsNullOrWhiteSpace(mensajeError))
+    {
+        <div class="alert alert-danger sg-alerta
+            alert-dismissible fade show mt-3"
+             role="alert">
+
+            <i class="bi bi-exclamation-triangle-fill"
+               aria-hidden="true"></i>
+
+            @mensajeError
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Cerrar">
+            </button>
+
+        </div>
+    }
+
+    @* Indicadores generales *@
+    <div class="row g-3 mt-3">
+
+        @* Total de proveedores *@
+        <div class="col-12 col-md-4">
+
+            <div class="sg-panel p-3 h-100">
+
+                <div class="text-secondary">
+
+                    <i class="bi bi-buildings"
+                       aria-hidden="true"></i>
+
+                    Total proveedores
+
+                </div>
+
+                <div class="fs-3 fw-semibold">
+                    @Model.TotalProveedores
+                </div>
+
+            </div>
+
+        </div>
+
+        @* Proveedores activos *@
+        <div class="col-6 col-md-4">
+
+            <div class="sg-panel p-3 h-100">
+
+                <div class="text-success">
+
+                    <i class="bi bi-check-circle"
+                       aria-hidden="true"></i>
+
+                    Activos
+
+                </div>
+
+                <div class="fs-3 fw-semibold">
+                    @resultado.ActiveCount
+                </div>
+
+            </div>
+
+        </div>
+
+        @* Proveedores inactivos *@
+        <div class="col-6 col-md-4">
+
+            <div class="sg-panel p-3 h-100">
+
+                <div class="text-secondary">
+
+                    <i class="bi bi-dash-circle"
+                       aria-hidden="true"></i>
+
+                    Inactivos
+
+                </div>
+
+                <div class="fs-3 fw-semibold">
+                    @resultado.InactiveCount
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    @* Búsqueda y filtros *@
+    <form asp-action="Index"
+          method="get"
+          role="search"
+          class="sg-toolbar"
+          data-validar-busqueda="true">
+
+        @* Buscador *@
+        <div class="sg-buscador">
+
+            <i class="bi bi-search"
+               aria-hidden="true"></i>
+
+            <input type="search"
+                   name="Termino"
+                   value="@filtro.Termino"
+                   minlength="@PaginacionProveedor.MinLongitudBusqueda"
+                   maxlength="@PaginacionProveedor.MaxLongitudBusqueda"
+                   placeholder="Buscar por nombre o NIT"
+                   aria-label="Buscar proveedores" />
+
+            <button type="submit"
+                    class="sg-buscar">
+
+                Buscar
+
+            </button>
+
+        </div>
+
+        @* Filtro por estado *@
+        <div>
+
+            <label for="filtroActivo"
+                   class="visually-hidden">
+
+                Estado
+
+            </label>
+
+            <select id="filtroActivo"
+                    name="Activo"
+                    class="form-select">
+
+                <option value=""
+                        selected="@(!filtro.Activo.HasValue)">
+
+                    Todos
+
+                </option>
+
+                <option value="true"
+                        selected="@(filtro.Activo == true)">
+
+                    Activos
+
+                </option>
+
+                <option value="false"
+                        selected="@(filtro.Activo == false)">
+
+                    Inactivos
+
+                </option>
+
+            </select>
+
+        </div>
+
+        @* Tamaño de página *@
+        <div>
+
+            <label for="tamanoPagina"
+                   class="visually-hidden">
+
+                Registros por página
+
+            </label>
+
+            <select id="tamanoPagina"
+                    name="TamanoPagina"
+                    class="form-select">
+
+                @foreach (var tamano in
+                    PaginacionProveedor.TamanosPermitidos)
+                {
+                    <option value="@tamano"
+                            selected="@(filtro.TamanoPagina == tamano)">
+
+                        @tamano registros
+
+                    </option>
+                }
+
+            </select>
+
+        </div>
+
+        @* Limpiar filtros *@
+        @if (hayFiltros ||
+             filtro.TamanoPagina !=
+             PaginacionProveedor.TamanoPredeterminado)
+        {
+            <a asp-action="Index"
+               class="btn btn-outline-secondary">
+
+                <i class="bi bi-x-circle"
+                   aria-hidden="true"></i>
+
+                Limpiar
+
+            </a>
+        }
+
+    </form>
+
+    @* Estado vacío *@
+    @if (resultado.Items.Count == 0)
+    {
+        <div class="sg-panel sg-vacio">
+
+            <div class="sg-vacio-ico">
+
+                <i class="bi @(hayFiltros
+                    ? "bi-search"
+                    : "bi-buildings")"
+                   aria-hidden="true"></i>
+
+            </div>
+
+            @if (hayFiltros)
+            {
+                <h2>No se encontraron proveedores</h2>
+
+                <p>
+                    No existen proveedores que coincidan
+                    con los filtros seleccionados.
+                </p>
+
+                <a asp-action="Index"
+                   class="btn btn-outline-secondary">
+
+                    Ver todos los proveedores
+
+                </a>
+            }
+            else
+            {
+                <h2>Aún no hay proveedores</h2>
+
+                <p>
+                    Registra un proveedor para administrar
+                    sus datos y futuras compras.
+                </p>
+
+                <a asp-action="Create"
+                   class="btn sg-btn-primario">
+
+                    Crear proveedor
+
+                </a>
+            }
+
+        </div>
+    }
+    else
+    {
+        @* Tabla de proveedores *@
+        <div class="sg-panel">
+
+            <div class="table-responsive">
+
+                <table class="sg-tabla"
+                       id="tablaProveedores">
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">
+                                Proveedor
+                            </th>
+
+                            <th scope="col"
+                                class="d-none d-md-table-cell">
+
+                                Contacto
+
+                            </th>
+
+                            <th scope="col">
+                                Teléfono
+                            </th>
+
+                            <th scope="col"
+                                class="d-none d-lg-table-cell">
+
+                                Correo
+
+                            </th>
+
+                            <th scope="col">
+                                Estado
+                            </th>
+
+                            <th scope="col"
+                                class="text-end">
+
+                                Acciones
+
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var proveedor in resultado.Items)
+                        {
+                            <tr class="@(proveedor.Activo
+                                ? ""
+                                : "sg-inactiva")">
+
+                                @* Nombre e identificación *@
+                                <td>
+
+                                    <a asp-action="Details"
+                                       asp-route-id="@proveedor.IdProveedor"
+                                       class="sg-nombre d-block text-break">
+
+                                        @proveedor.Nombre
+
+                                    </a>
+
+                                    <span class="sg-doc text-break">
+
+                                        @proveedor.Nit
+
+                                    </span>
+
+                                </td>
+
+                                @* Persona de contacto *@
+                                <td class="d-none d-md-table-cell sg-dato text-break">
+
+                                    @(string.IsNullOrWhiteSpace(proveedor.Contacto)
+                                        ? "—"
+                                        : proveedor.Contacto)
+
+                                </td>
+
+                                @* Teléfono *@
+                                <td class="sg-dato">
+
+                                    @proveedor.Telefono
+
+                                </td>
+
+                                @* Correo electrónico *@
+                                <td class="d-none
+                                    d-lg-table-cell
+                                    sg-dato text-break">
+
+                                    @(string.IsNullOrWhiteSpace(
+                                        proveedor.Email)
+                                        ? "—"
+                                        : proveedor.Email)
+
+                                </td>
+
+                                @* Estado *@
+                                <td>
+
+                                    <span class="sg-estado
+                                        @(proveedor.Activo
+    ? "activo"
+    : "inactivo")">
+
+                                        @(proveedor.Activo
+                                            ? "Activo"
+                                            : "Inactivo")
+
+                                    </span>
+
+                                </td>
+
+                                @* Acciones *@
+                                <td class="text-end text-nowrap">
+
+                                    <div class="sg-acciones">
+
+                                        @* Consultar *@
+                                        <a asp-action="Details"
+                                           asp-route-id="@proveedor.IdProveedor"
+                                           class="btn btn-sm btn-outline-secondary"
+                                           title="Ver proveedor"
+                                           aria-label="Ver proveedor @proveedor.Nombre">
+
+                                            <i class="bi bi-eye"
+                                               aria-hidden="true"></i>
+
+                                        </a>
+
+                                        @* Editar *@
+                                        <a asp-action="Edit"
+                                           asp-route-id="@proveedor.IdProveedor"
+                                           class="btn btn-sm btn-outline-primary"
+                                           title="Editar proveedor"
+                                           aria-label="Editar proveedor @proveedor.Nombre">
+
+                                            <i class="bi bi-pencil"
+                                               aria-hidden="true"></i>
+
+                                        </a>
+
+                                        @* Activar o inactivar *@
+                                        <partial name="_AccionEstadoProveedor"
+                                                 model="@(new ProveedorEstadoViewModel
+                                                 {
+                                                     IdProveedor = proveedor.IdProveedor,
+                                                     Nombre = proveedor.Nombre,
+                                                     Activo = proveedor.Activo,
+                                                     SoloIcono = true
+                                                 })" />
+
+                                    </div>
+
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            @* Resumen de resultados *@
+            <div class="sg-pie">
+
+                Mostrando
+
+                <strong>@resultado.Items.Count</strong>
+
+                de @resultado.TotalCount proveedores encontrados.
+
+            </div>
+
+        </div>
+    }
+
+    @* Paginación *@
+    <partial name="_Paginacion"
+             model="Model" />
+
+</div>

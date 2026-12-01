@@ -9,6 +9,7 @@ using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using SGAT.Application.Constants;
 
+
 namespace SGAT.Application.Services
 {
     public class ProveedorService : IProveedorService
@@ -19,21 +20,35 @@ namespace SGAT.Application.Services
 
         private const RegexOptions OpcionesRegex = RegexOptions.NonBacktracking | RegexOptions.CultureInvariant;
 
-        private static readonly Regex NombreValido =
-            new(@"\A[\p{L}\p{M}0-9 .,'’&()+/-]+\z",OpcionesRegex,RegexTimeout);
+        private static readonly Regex NombreValido = new(
+    @"\A" + PatronesValidacionProveedor.Nombre + @"\z",
+    RegexOptions.CultureInvariant |
+    RegexOptions.NonBacktracking,
+    TimeSpan.FromMilliseconds(100));
 
-        private static readonly Regex NitValido =
-            new(@"\A[A-Z0-9]+(?:[./-][A-Z0-9]+)*\z",OpcionesRegex,RegexTimeout);
+        private static readonly Regex NitValido = new(
+            @"\A" + PatronesValidacionProveedor.Nit + @"\z",
+            RegexOptions.CultureInvariant |
+            RegexOptions.NonBacktracking,
+            TimeSpan.FromMilliseconds(100));
 
-        private static readonly Regex ContactoValido =
-            new(@"\A[\p{L}\p{M}0-9 .,'’()-]+\z",OpcionesRegex,RegexTimeout);
+        private static readonly Regex ContactoValido = new(
+            @"\A" + PatronesValidacionProveedor.Contacto + @"\z",
+            RegexOptions.CultureInvariant |
+            RegexOptions.NonBacktracking,
+            TimeSpan.FromMilliseconds(100));
 
-        private static readonly Regex TelefonoValido =
-            new(@"\A\+?[0-9]+(?:[ -][0-9]+)*\z",OpcionesRegex,RegexTimeout);
+        private static readonly Regex TelefonoValido = new(
+            @"\A" + PatronesValidacionProveedor.Telefono + @"\z",
+            RegexOptions.CultureInvariant |
+            RegexOptions.NonBacktracking,
+            TimeSpan.FromMilliseconds(100));
 
-        private static readonly Regex DireccionValida =
-            new(@"\A[\p{L}\p{M}0-9 #.,'’()/°-]+\z",OpcionesRegex,RegexTimeout);
-
+        private static readonly Regex DireccionValida = new(
+            @"\A" + PatronesValidacionProveedor.Direccion + @"\z",
+            RegexOptions.CultureInvariant |
+            RegexOptions.NonBacktracking,
+            TimeSpan.FromMilliseconds(100));
         public ProveedorService(IProveedorRepository proveedorRepo)
         {
             _proveedorRepo = proveedorRepo;
