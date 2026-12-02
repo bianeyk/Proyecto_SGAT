@@ -9,9 +9,7 @@ using SGAT.Domain.Constants;
 
 namespace SGAT.Web.Controllers
 {
-    [Authorize(Roles = "Gerente,Tecnico")]
-    [ApiController]
-    [Route("api/[controller]")]
+    [Authorize(Roles = RolesSistema.ModuloTecnico)]
     public class TecnicoController : Controller
     {
 
@@ -62,7 +60,7 @@ namespace SGAT.Web.Controllers
         /// Lista las órdenes asignadas o pendientes de revisión con filtros opcionales por estado o técnico.
         /// Los técnicos solo ven sus propias órdenes. Administradores y Gerentes pueden filtrar por cualquier técnico.
         /// </summary>
-        [HttpGet("ordenes")]
+        [HttpGet("/api/tecnico/ordenes")]
         public async Task<IActionResult> ObtenerOrdenes([FromQuery] EstadoOrden? estado, [FromQuery] string? tecnicoId)
         {
             // Un técnico no puede consultar órdenes de otro técnico.
@@ -81,8 +79,8 @@ namespace SGAT.Web.Controllers
         /// 2. GET api/tecnico/ordenes/{id}
         /// Detalle técnico completo de un equipo y orden específica.
         /// </summary>
-        [HttpGet("ordenes/{id:int}")]
-        [HttpGet("{id:int}")]
+        [HttpGet("/api/tecnico/ordenes/{id:int}")]
+        [HttpGet("/api/tecnico/{id:int}")]
         public async Task<IActionResult> ObtenerDetalleOrden(int id)
         {
             if (id <= 0)
@@ -103,7 +101,7 @@ namespace SGAT.Web.Controllers
         /// Endpoint complementario para iniciar diagnóstico y asignar técnico a la orden
         /// POST api/tecnico/iniciar-diagnostico
         /// </summary>
-        [HttpPost("iniciar-diagnostico")]
+        [HttpPost("/api/tecnico/iniciar-diagnostico")]
         public async Task<IActionResult> IniciarDiagnostico([FromBody] IniciarDiagnosticoDto dto)
         {
             if (!ModelState.IsValid)
@@ -145,7 +143,7 @@ namespace SGAT.Web.Controllers
         /// 3. POST api/tecnico/diagnostico
         /// Registra o actualiza el diagnóstico técnico de una orden y cambia su estado automáticamente.
         /// </summary>
-        [HttpPost("diagnostico")]
+        [HttpPost("/api/tecnico/diagnostico")]
         public async Task<IActionResult> RegistrarDiagnostico([FromBody] RegistrarDiagnosticoDto dto)
         {
             if (!ModelState.IsValid)
@@ -171,7 +169,7 @@ namespace SGAT.Web.Controllers
         /// 4. POST api/tecnico/bitacora
         /// Agrega notas rápidas de avance a la orden sin cerrarla.
         /// </summary>
-        [HttpPost("bitacora")]
+        [HttpPost("/api/tecnico/bitacora")]
         public async Task<IActionResult> AgregarNotaBitacora([FromBody] AgregarNotaBitacoraDto dto)
         {
             if (!ModelState.IsValid)
@@ -192,7 +190,7 @@ namespace SGAT.Web.Controllers
         /// 5. PUT api/tecnico/finalizar
         /// Cierra la reparación, calcula totales y marca el estado como Finalizado.
         /// </summary>
-        [HttpPut("finalizar")]
+        [HttpPut("/api/tecnico/finalizar")]
         public async Task<IActionResult> FinalizarReparacion([FromBody] FinalizarReparacionDto dto)
         {
             if (!ModelState.IsValid)

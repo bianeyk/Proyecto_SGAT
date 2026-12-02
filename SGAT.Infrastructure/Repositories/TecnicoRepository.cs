@@ -49,6 +49,7 @@ namespace SGAT.Infrastructure.Repositories
         public async Task<OrdenServicio?> GetDetalleOrdenAsync(int ordenId)
         {
             return await _context.OrdenesServicio
+                .AsNoTracking()
                 .Include(o => o.Equipo)
                     .ThenInclude(e => e.Cliente)
                 .Include(o => o.Equipo)
@@ -81,7 +82,7 @@ namespace SGAT.Infrastructure.Repositories
 
         public void UpdateDiagnostico(DiagnosticoTecnico diagnostico)
         {
-            _context.DiagnosticosTecnicos.Update(diagnostico);
+            _context.Entry(diagnostico).State = EntityState.Modified;
         }
 
         public async Task AddBitacoraAsync(BitacoraTecnica bitacora)
@@ -96,7 +97,7 @@ namespace SGAT.Infrastructure.Repositories
 
         public void UpdateOrden(OrdenServicio orden)
         {
-            _context.OrdenesServicio.Update(orden);
+            _context.Entry(orden).State = EntityState.Modified;
         }
 
         public async Task<bool> SaveChangesAsync()
