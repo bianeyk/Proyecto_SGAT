@@ -1,4 +1,6 @@
 ﻿using SGAT.Domain.Entities;
+using SGAT.Application.DTOs.OrdenServicio;
+using SGAT.Application.DTOs.Paginacion;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -7,6 +9,15 @@ namespace SGAT.Application.Interfaces.Repositories
 {
     public interface IOrdenServicioRepository : IGenericRepository<OrdenServicio>
     {
+        Task<PagedResult<OrdenServicioDto>> ConsultarAsync(FiltroOrdenDto filtro, CancellationToken cancellationToken);
+        Task<IReadOnlyList<OrdenServicioDto>> ListarAsync(string? usuario, CancellationToken cancellationToken);
+        Task<OrdenServicioDto?> DetalleAsync(int id, CancellationToken cancellationToken);
+        Task<OrdenServicio?> ObtenerAsync(int id, CancellationToken cancellationToken);
+        Task<IReadOnlyList<OpcionOrdenDto>> EstadosAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<OpcionOrdenDto>> EquiposAsync(string termino, CancellationToken cancellationToken);
+        Task<bool> EquipoActivoAsync(int id, CancellationToken cancellationToken);
+        Task<bool> TieneMovimientosAsync(int id, CancellationToken cancellationToken);
+        Task PersistirAsync(OrdenServicio orden, CancellationToken cancellationToken);
         Task<OrdenServicio?> GetByCodigoAsync(string codigo);
         Task<OrdenServicio?> GetConDetallesAsync(int id);
         Task<IEnumerable<OrdenServicio>> GetByClienteAsync(int idCliente);

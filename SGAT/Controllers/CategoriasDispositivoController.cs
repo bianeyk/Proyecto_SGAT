@@ -13,19 +13,8 @@ public sealed class CategoriasDispositivoController(
 {
     [HttpGet]
     [EnableRateLimiting("SearchPolicy")]
-    public async Task<IActionResult> Index(string? termino, int pagina = 1)
-    {
-        try
-        {
-            var resultado = await servicio.GetPageAsync(termino, pagina, 25);
-            ViewData["Termino"] = termino;
-            ViewData["Pagina"] = Math.Clamp(pagina, 1, 10_000);
-            ViewData["TotalPaginas"] = Math.Max(1,
-                (int)Math.Ceiling(resultado.TotalCount / 25m));
-            return View(resultado);
-        }
-        catch (ArgumentException ex) { return BadRequest(ex.Message); }
-    }
+    public IActionResult Index(string? termino, int pagina = 1) =>
+        RedirectToAction("Index", "Categorias", new { tipo = "dispositivo", termino, pagina });
 
     [HttpGet]
     public IActionResult Create() =>
@@ -40,7 +29,7 @@ public sealed class CategoriasDispositivoController(
         {
             await servicio.CrearAsync(ConstruirDto(modelo));
             TempData["Success"] = "Categoría de dispositivo creada correctamente.";
-            return RedirectToAction(nameof(Index));
+            return VolverAlCatalogo();
         }
         catch (InvalidOperationException ex)
         { ModelState.AddModelError(nameof(modelo.Nombre), ex.Message); }
@@ -73,7 +62,7 @@ public sealed class CategoriasDispositivoController(
         {
             await servicio.ActualizarAsync(id, ConstruirDto(modelo));
             TempData["Success"] = "Categoría de dispositivo actualizada correctamente.";
-            return RedirectToAction(nameof(Index));
+            return VolverAlCatalogo();
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (InvalidOperationException ex)
@@ -93,8 +82,10 @@ public sealed class CategoriasDispositivoController(
             TempData["Success"] = "Estado de la categoría de dispositivo actualizado.";
         }
         catch (KeyNotFoundException) { return NotFound(); }
-        return RedirectToAction(nameof(Index));
+        return VolverAlCatalogo();
     }
+
+    private IActionResult VolverAlCatalogo() => RedirectToAction("Index", "Categorias", new { tipo = "dispositivo" });
 
     private static CategoriaDispositivoDto ConstruirDto(
         CategoriaDispositivoViewModel modelo) =>

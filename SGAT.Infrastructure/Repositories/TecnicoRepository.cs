@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Domain.Entities;
-using SGAT.Domain.Enums;
 using SGAT.Infrastructure.Data;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +17,7 @@ namespace SGAT.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(EstadoOrden? estado = null, string? tecnicoId = null)
+        public async Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(int? estadoId = null, string? tecnicoId = null)
         {
             var query = _context.OrdenesServicio
                 .AsNoTracking()
@@ -31,9 +30,9 @@ namespace SGAT.Infrastructure.Repositories
                 .Include(o => o.DiagnosticoTecnico)
                 .AsQueryable();
 
-            if (estado.HasValue)
+            if (estadoId.HasValue)
             {
-                query = query.Where(o => o.EstadoOrden == estado.Value);
+                query = query.Where(o => o.IdEstadoServicio == estadoId.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(tecnicoId))

@@ -1,0 +1,9 @@
+.ficha-cliente { max-width: 876px; }
+.ficha-panel { border-radius: 15px; overflow: hidden; border-color: #e1e5eb; box-shadow: 0 1px 2px #1724380c; }
+.ficha-panel .card-header { background: #fafbfc; padding: 1rem 1.65rem; border-bottom-color: #e1e5eb; }
+.ficha-titulo { font-size: 1rem; font-weight: 700; }
+.ficha-panel dt { text-transform: uppercase; color: #556273; font-size: .78rem; letter-spacing: .025em; }
+.ficha-panel dd { margin-bottom: 0; overflow-wrap: anywhere; }
+.ficha-panel dd a { text-decoration: none; }
+.ficha-panel .activo { background: #e2f4ed; color: #137553; }
+.ficha-panel th:first-child, .ficha-panel td:first-child { padding-left: 1.65rem; }

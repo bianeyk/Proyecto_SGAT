@@ -1,0 +1,93 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using SGAT.Application.DTOs.OrdenServicio;
+using SGAT.Application.DTOs.Paginacion;
+using SGAT.Domain.Entities;
+
+namespace SGAT.Infrastructure.Repositories;
+
+public partial class OrdenServicioRepository
+{
+    private static readonly Expression<Func<OrdenServicio, OrdenServicioDto>> Proyeccion = o => new()
+    {
+        IdOrdenServicio = o.IdOrdenServicio, IdEquipo = o.IdEquipo,
+        IdEstadoServicio = o.IdEstadoServicio, Codigo = o.Codigo,
+        Cliente = o.Equipo.Cliente.Nombre, Equipo = o.Equipo.Marca.Nombre + " " + o.Equipo.Modelo + " / " + o.Equipo.Serial,
+        Estado = o.EstadoServicio.Nombre, Prioridad = o.Prioridad.ToString(),
+        CostoTotal = o.CostoTotal, Abono = o.Abono, FechaIngreso = o.FechaIngreso,
+        FechaPrometida = o.FechaPrometida, FechaCierre = o.FechaCierre,
+        Diagnostico = o.Diagnostico, Observaciones = o.Observaciones,
+        TecnicoAsignado = o.DiagnosticoTecnico == null ? "" : o.DiagnosticoTecnico.Tecnico.NombreCompleto,
+        Version = Convert.ToBase64String(o.Version)
+    };
+
+    public async Task<PagedResult<OrdenServicioDto>> ConsultarAsync(FiltroOrdenDto filtro, CancellationToken cancellationToken)
+    {
+        var query = _dbSet.AsNoTracking();
+        if (filtro.Estado.HasValue) query = query.Where(o => o.IdEstadoServicio == filtro.Estado);
+        if (!string.IsNullOrEmpty(filtro.Termino))
+            query = query.Where(o => o.Codigo.StartsWith(filtro.Termino) ||
+                o.Equipo.Cliente.Nombre.StartsWith(filtro.Termino) ||
+                o.Equipo.Modelo.StartsWith(filtro.Termino) ||
+                (o.Equipo.Serial != null && o.Equipo.Serial.StartsWith(filtro.Termino)));
+        return new PagedResult<OrdenServicioDto>
+        {
+            TotalCount = await query.CountAsync(cancellationToken),
+            Items = await query.OrderByDescending(o => o.IdOrdenServicio)
+                .Skip((Math.Clamp(filtro.Pagina, 1, 1000) - 1) * 25).Take(25)
+                .Select(Proyeccion).ToListAsync(cancellationToken)
+        };
+    }
+
+    public async Task<OrdenServicioDto?> DetalleAsync(int id, CancellationToken cancellationToken)
+    {
+        var orden = await _dbSet.AsNoTracking().Where(o => o.IdOrdenServicio == id)
+            .Select(Proyeccion).SingleOrDefaultAsync(cancellationToken);
+        if (orden is null) return null;
+        orden.Historial = await _context.HistorialServicios.AsNoTracking()
+            .Where(h => h.IdOrdenServicio == id).OrderByDescending(h => h.IdHistorialServicio)
+            .Take(100).Select(h => new HistorialOrdenDto(h.CreatedAt, h.EstadoServicio.Nombre,
+                h.Usuario.NombreCompleto, h.Comentario)).ToListAsync(cancellationToken);
+        return orden;
+    }
+
+    public Task<OrdenServicio?> ObtenerAsync(int id, CancellationToken cancellationToken) =>
+        _dbSet.SingleOrDefaultAsync(o => o.IdOrdenServicio == id, cancellationToken);
+
+    public async Task<IReadOnlyList<OrdenServicioDto>> ListarAsync(string? usuario, CancellationToken cancellationToken)
+    {
+        var query = _dbSet.AsNoTracking();
+        if (usuario is not null) query = query.Where(o => o.IdUsuarioCrea == usuario);
+        return await query.OrderByDescending(o => o.IdOrdenServicio).Select(Proyeccion).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<OpcionOrdenDto>> EstadosAsync(CancellationToken cancellationToken) =>
+        await _context.EstadosServicio.AsNoTracking().OrderBy(e => e.IdEstadoServicio)
+            .Select(e => new OpcionOrdenDto(e.IdEstadoServicio, e.Nombre)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<OpcionOrdenDto>> EquiposAsync(string termino, CancellationToken cancellationToken) =>
+        await _context.Equipos.AsNoTracking().Where(e => e.Activo && e.Cliente.Activo &&
+            (e.Modelo.StartsWith(termino) || e.Cliente.Nombre.StartsWith(termino) ||
+             (e.Serial != null && e.Serial.StartsWith(termino))))
+            .OrderBy(e => e.IdEquipo).Take(20)
+            .Select(e => new OpcionOrdenDto(e.IdEquipo,
+                e.Cliente.Nombre + " — " + e.Marca.Nombre + " " + e.Modelo + " / " + e.Serial))
+            .ToListAsync(cancellationToken);
+
+    public Task<bool> EquipoActivoAsync(int id, CancellationToken cancellationToken) =>
+        _context.Equipos.AnyAsync(e => e.IdEquipo == id && e.Activo && e.Cliente.Activo, cancellationToken);
+
+    public Task<bool> TieneMovimientosAsync(int id, CancellationToken cancellationToken) =>
+        _dbSet.AnyAsync(o => o.IdOrdenServicio == id && (o.Facturas.Any() ||
+            o.PagosCartera.Any() || o.Abono != 0 || o.DetallesProducto.Any()), cancellationToken);
+
+    public async Task PersistirAsync(OrdenServicio orden, CancellationToken cancellationToken)
+    {
+        if (orden.IdOrdenServicio == 0) _dbSet.Add(orden);
+        try { await _context.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException ex)
+        { throw new InvalidOperationException("La orden cambió. Recarga la página antes de guardar.", ex); }
+        catch (DbUpdateException ex)
+        { throw new InvalidOperationException("No se pudo guardar la orden. Verifica los datos y vuelve a intentarlo.", ex); }
+    }
+}

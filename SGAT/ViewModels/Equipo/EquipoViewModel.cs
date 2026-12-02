@@ -31,8 +31,8 @@ public sealed class EquipoViewModel
     [Display(Name = "Descripción")]
     public string? Descripcion { get; set; }
     public string Version { get; set; } = "";
-    public bool TieneOrdenes { get; set; }
-    public IReadOnlyList<OpcionEquipoDto> Clientes { get; set; } = [];
+    public string? NombreCliente { get; set; }
+    public string? DocumentoCliente { get; set; }
     public IReadOnlyList<OpcionEquipoDto> Marcas { get; set; } = [];
     public IReadOnlyList<OpcionEquipoDto> Categorias { get; set; } = [];
 }

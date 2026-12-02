@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SGAT.Domain.Entities;
-using SGAT.Domain.Enums;
 using SGAT.SGAT.Domain.Enums;
 using System;
 using System.Collections.Generic;
@@ -14,6 +13,7 @@ namespace SGAT.Infrastructure.Data.Configurations
         public void Configure(EntityTypeBuilder<OrdenServicio> builder)
         {
             builder.HasKey(o => o.IdOrdenServicio);
+            builder.Property(o => o.Version).IsRowVersion();
 
             builder.Property(o => o.IdUsuarioCrea).HasMaxLength(450).IsRequired();
             builder.Property(o => o.Codigo).HasMaxLength(100).IsRequired();
@@ -24,11 +24,8 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.Property(o => o.Prioridad)
                 .HasConversion<string>()
                 .HasMaxLength(10)
+                .HasSentinel(PrioridadEnum.MEDIA)
                 .HasDefaultValue(PrioridadEnum.MEDIA);
-
-            builder.Property(o => o.EstadoOrden)
-                .HasConversion<int>()
-                .HasDefaultValue(EstadoOrden.PendienteRevision);
 
             builder.Property(o => o.FechaIngreso).HasDefaultValueSql("GETDATE()");
             builder.Property(o => o.Observaciones).HasColumnType("varchar(max)");

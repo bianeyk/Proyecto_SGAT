@@ -5,7 +5,7 @@ using SGAT.Infrastructure.Data;
 
 namespace SGAT.Infrastructure.Repositories
 {
-    public class OrdenServicioRepository : GenericRepository<OrdenServicio>, IOrdenServicioRepository
+    public partial class OrdenServicioRepository : GenericRepository<OrdenServicio>, IOrdenServicioRepository
     {
         public OrdenServicioRepository(ApplicationDbContext context) : base(context)
         {
@@ -63,10 +63,9 @@ namespace SGAT.Infrastructure.Repositories
                 .ToListAsync();
         }
 
-        public async Task<string> GenerarCodigoAsync()
+        public Task<string> GenerarCodigoAsync()
         {
-            var count = await _dbSet.CountAsync();
-            return $"OS-{(count + 1):D6}";
+            return Task.FromResult($"OS-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))}");
         }
     }
 }
