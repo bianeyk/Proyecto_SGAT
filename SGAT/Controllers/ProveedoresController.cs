@@ -27,12 +27,16 @@ namespace SGAT.Web.Controllers
         // GET: Proveedores
         [HttpGet]
         [EnableRateLimiting(RateLimitPolicies.Search)]
-        public async Task<IActionResult> Index([FromQuery] ProveedorFiltroViewModel filtro)
+        public async Task<IActionResult> Index(
+            [FromQuery] ProveedorFiltroViewModel filtro)
         {
             if (!ModelState.IsValid)
             {
-                return BadRequest(
-                    "Los parámetros de búsqueda no son válidos.");
+                TempData["Error"] =
+                    "Los parámetros de búsqueda no son válidos. " +
+                    "Verifique los filtros seleccionados.";
+
+                return RedirectToAction(nameof(Index));
             }
 
             var filtroDto = new ProveedorFiltroDto
@@ -45,7 +49,8 @@ namespace SGAT.Web.Controllers
 
             try
             {
-                var resultado = await _proveedorService.GetPageAsync(filtroDto);
+                var resultado = await _proveedorService
+                    .GetPageAsync(filtroDto);
 
                 var vm = new ProveedorIndexViewModel
                 {
@@ -68,8 +73,11 @@ namespace SGAT.Web.Controllers
             }
             catch (ArgumentException)
             {
-                return BadRequest(
-                    "Los parámetros de búsqueda no son válidos.");
+                TempData["Error"] =
+                    "No fue posible realizar la búsqueda. " +
+                    "Verifique los parámetros ingresados.";
+
+                return RedirectToAction(nameof(Index));
             }
         }
 
@@ -230,16 +238,16 @@ namespace SGAT.Web.Controllers
         }
         // POST: Proveedores/Inactivar/5
         [HttpPost]
-        public Task<IActionResult> Inactivar([FromRoute] int id)
+        public Task<IActionResult> Inactivar([FromRoute] int id,[FromForm] ProveedorFiltroViewModel filtro)
         {
-            return CambiarEstadoAsync(id, false);
+            return CambiarEstadoAsync(id, false, filtro);
         }
 
-        // POST: Proveedores/Activar/5
+        /// POST: Proveedores/Activar/5
         [HttpPost]
-        public Task<IActionResult> Activar([FromRoute] int id)
+        public Task<IActionResult> Activar([FromRoute] int id,[FromForm] ProveedorFiltroViewModel filtro)
         {
-            return CambiarEstadoAsync(id, true);
+            return CambiarEstadoAsync(id, true, filtro);
         }
 
         private bool EsIdValido(int id)
@@ -255,12 +263,20 @@ namespace SGAT.Web.Controllers
         }
 
         // POST: Proveedores/Inactivar/5
-        private async Task<IActionResult> CambiarEstadoAsync(int id, bool activo)
+        private async Task<IActionResult> CambiarEstadoAsync(int id,bool activo,ProveedorFiltroViewModel filtro)
         {
             if (!EsIdValido(id))
             {
                 return BadRequest(
                     "El identificador del proveedor no es válido.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] =
+                    "Los parámetros recibidos no son válidos.";
+
+                return RedirectToAction(nameof(Index));
             }
 
             try
@@ -278,7 +294,13 @@ namespace SGAT.Web.Controllers
                     ? "El proveedor se encuentra activo."
                     : "El proveedor se encuentra inactivo.";
 
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Index), new
+                {
+                    Termino = filtro.Termino,
+                    Activo = filtro.Activo,
+                    Pagina = filtro.Pagina,
+                    TamanoPagina = filtro.TamanoPagina
+                });
             }
             catch (KeyNotFoundException)
             {

@@ -15,40 +15,15 @@ namespace SGAT.Application.Services
     public class ProveedorService : IProveedorService
     {
         private readonly IProveedorRepository _proveedorRepo;
-        private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(100);
+
         private const string MensajeNitDuplicado = "Ya existe un proveedor con esta identificación.";
-
+        private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(100);
         private const RegexOptions OpcionesRegex = RegexOptions.NonBacktracking | RegexOptions.CultureInvariant;
-
-        private static readonly Regex NombreValido = new(
-    @"\A" + PatronesValidacionProveedor.Nombre + @"\z",
-    RegexOptions.CultureInvariant |
-    RegexOptions.NonBacktracking,
-    TimeSpan.FromMilliseconds(100));
-
-        private static readonly Regex NitValido = new(
-            @"\A" + PatronesValidacionProveedor.Nit + @"\z",
-            RegexOptions.CultureInvariant |
-            RegexOptions.NonBacktracking,
-            TimeSpan.FromMilliseconds(100));
-
-        private static readonly Regex ContactoValido = new(
-            @"\A" + PatronesValidacionProveedor.Contacto + @"\z",
-            RegexOptions.CultureInvariant |
-            RegexOptions.NonBacktracking,
-            TimeSpan.FromMilliseconds(100));
-
-        private static readonly Regex TelefonoValido = new(
-            @"\A" + PatronesValidacionProveedor.Telefono + @"\z",
-            RegexOptions.CultureInvariant |
-            RegexOptions.NonBacktracking,
-            TimeSpan.FromMilliseconds(100));
-
-        private static readonly Regex DireccionValida = new(
-            @"\A" + PatronesValidacionProveedor.Direccion + @"\z",
-            RegexOptions.CultureInvariant |
-            RegexOptions.NonBacktracking,
-            TimeSpan.FromMilliseconds(100));
+        private static readonly Regex NombreValido = new(@"\A" + PatronesValidacionProveedor.Nombre + @"\z",OpcionesRegex,RegexTimeout);
+        private static readonly Regex NitValido = new(@"\A" + PatronesValidacionProveedor.Nit + @"\z",OpcionesRegex,RegexTimeout);
+        private static readonly Regex ContactoValido = new(@"\A" + PatronesValidacionProveedor.Contacto + @"\z",OpcionesRegex,RegexTimeout);
+        private static readonly Regex TelefonoValido = new(@"\A" + PatronesValidacionProveedor.Telefono + @"\z",OpcionesRegex,RegexTimeout);
+        private static readonly Regex DireccionValida = new( @"\A" + PatronesValidacionProveedor.Direccion + @"\z",OpcionesRegex,RegexTimeout);
         public ProveedorService(IProveedorRepository proveedorRepo)
         {
             _proveedorRepo = proveedorRepo;
