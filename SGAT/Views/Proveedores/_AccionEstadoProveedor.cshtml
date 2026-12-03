@@ -19,6 +19,22 @@
       class="m-0"
       data-confirmacion="@confirmacion">
 
+    <input type="hidden"
+           name="Filtro.Termino"
+           value="@Model.Filtro.Termino" />
+
+    <input type="hidden"
+           name="Filtro.Activo"
+           value="@(Model.Filtro.Activo?.ToString())" />
+
+    <input type="hidden"
+           name="Filtro.Pagina"
+           value="@Model.Filtro.Pagina" />
+
+    <input type="hidden"
+           name="Filtro.TamanoPagina"
+           value="@Model.Filtro.TamanoPagina" />
+
     <button type="submit"
             class="btn @claseEstado @claseTamano d-inline-flex align-items-center justify-content-center gap-2"
             title="@texto proveedor"

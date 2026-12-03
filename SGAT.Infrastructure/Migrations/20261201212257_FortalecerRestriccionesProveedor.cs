@@ -5,7 +5,7 @@
 namespace SGAT.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class SyncModelo2 : Migration
+    public partial class FortalecerRestriccionesProveedor : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -16,7 +16,6 @@ namespace SGAT.Infrastructure.Migrations
                 type: "nvarchar(20)",
                 maxLength: 20,
                 nullable: false,
-                defaultValue: "",
                 oldClrType: typeof(string),
                 oldType: "nvarchar(20)",
                 oldMaxLength: 20,

@@ -67,3 +67,17 @@ publish/
 node_modules/
 .DS_Store
 healthchecksdb
+
+# ==========================================
+# Infraestructura local de pruebas unitarias
+# ==========================================
+
+/SGAT.UnitTests/
+/Scripts/
+/SGAT.runsettings
+/dotnet-tools.json
+/.config/dotnet-tools.json
+
+# Configuraciones locales
+**/appsettings.Development.json
+**/appsettings.Local.json

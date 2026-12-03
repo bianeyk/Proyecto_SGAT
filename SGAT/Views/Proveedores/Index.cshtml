@@ -88,7 +88,12 @@
               method="get"
               role="search"
               class="sg-toolbar"
-              data-validar-busqueda="true">
+              data-validar-busqueda="true"
+              data-filtros-automaticos="true">
+
+            <input type="hidden"
+                   name="Pagina"
+                   value="1" />
 
             <div class="sg-buscador">
                 <i class="bi bi-search" aria-hidden="true"></i>
@@ -263,7 +268,8 @@
                                                      IdProveedor = proveedor.IdProveedor,
                                                      Nombre = proveedor.Nombre,
                                                      Activo = proveedor.Activo,
-                                                     SoloIcono = true
+                                                     SoloIcono = true,
+                                                     Filtro = Model.Filtro
                                                  })" />
                                     </div>
                                 </td>

@@ -12,8 +12,8 @@ using SGAT.Infrastructure.Data;
 namespace SGAT.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261202131831_SyncModelo2")]
-    partial class SyncModelo2
+    [Migration("20261201212257_FortalecerRestriccionesProveedor")]
+    partial class FortalecerRestriccionesProveedor
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
