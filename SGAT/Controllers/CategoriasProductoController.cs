@@ -13,11 +13,6 @@ namespace SGAT.Web.Controllers
     {
         private readonly ICategoriaProductoService _categoriaService;
 
-        private const int TamanoPagina = 25;
-        private const int MaxPagina = 10_000;
-        private const int MinLongitudBusqueda = 2;
-        private const int MaxLongitudBusqueda = 100;
-
         public CategoriasProductoController(ICategoriaProductoService categoriaService)
         {
             _categoriaService = categoriaService;
@@ -26,39 +21,8 @@ namespace SGAT.Web.Controllers
         // GET: /CategoriasProducto
         [HttpGet]
         [EnableRateLimiting(RateLimitPolicies.Search)]
-        public async Task<IActionResult> Index(string? termino, int pagina = 1)
-        {
-            // Se controla el valor recibido desde la URL antes de consultar datos.
-            pagina = Math.Clamp(pagina, 1, MaxPagina);
-            termino = termino?.Trim();
-            if (!string.IsNullOrWhiteSpace(termino)
-                && termino.Length < MinLongitudBusqueda)
-            {
-                return BadRequest("El término de búsqueda debe tener al menos 2 caracteres.");
-            }
-
-            if (termino?.Length > MaxLongitudBusqueda)
-                return BadRequest("El término de búsqueda no puede superar los 100 caracteres.");
-
-            var result = await _categoriaService.GetPageAsync(
-                string.IsNullOrWhiteSpace(termino) ? null : termino,
-                pagina,
-                TamanoPagina);
-
-            var vm = new CategoriaProductoIndexViewModel
-            {
-                Categorias = result.Items,
-                Termino = termino,
-                PaginaActual = pagina,
-                TotalRegistros = result.TotalCount,
-                TotalActivas = result.ActiveCount,
-                TotalInactivas = result.InactiveCount,
-                TotalPaginas = Math.Max(1,
-                    (int)Math.Ceiling(result.TotalCount / (double)TamanoPagina))
-            };
-
-            return View(vm);
-        }
+        public IActionResult Index(string? termino, int pagina = 1) =>
+            RedirectToAction("Index", "Categorias", new { tipo = "producto", termino, pagina });
 
         // GET: /CategoriasProducto/Create
         [HttpGet]
@@ -85,7 +49,7 @@ namespace SGAT.Web.Controllers
                 });
 
                 TempData["Success"] = "Categoría creada correctamente.";
-                return RedirectToAction(nameof(Index));
+                return VolverAlCatalogo();
             }
             catch (InvalidOperationException ex)
             {
@@ -140,7 +104,7 @@ namespace SGAT.Web.Controllers
                 });
 
                 TempData["Success"] = "Categoría actualizada correctamente.";
-                return RedirectToAction(nameof(Index));
+                return VolverAlCatalogo();
             }
             catch (KeyNotFoundException)
             {
@@ -173,7 +137,9 @@ namespace SGAT.Web.Controllers
                 return NotFound();
             }
 
-            return RedirectToAction(nameof(Index));
+            return VolverAlCatalogo();
         }
+
+        private IActionResult VolverAlCatalogo() => RedirectToAction("Index", "Categorias", new { tipo = "producto" });
     }
 }

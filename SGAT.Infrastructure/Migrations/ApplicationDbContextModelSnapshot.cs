@@ -1274,6 +1274,12 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("nvarchar(10)")
                         .HasDefaultValue("MEDIA");
 
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.HasKey("IdOrdenServicio");
 
                     b.HasIndex("Codigo")
@@ -1603,6 +1609,7 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("nvarchar(150)");
 
                     b.Property<string>("Telefono")
+                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -1611,7 +1618,16 @@ namespace SGAT.Infrastructure.Migrations
                     b.HasIndex("Nit")
                         .IsUnique();
 
-                    b.ToTable("Proveedores");
+                    b.HasIndex("Nombre");
+
+                    b.ToTable("Proveedores", t =>
+                        {
+                            t.HasCheckConstraint("CK_Proveedor_Nit_NoVacio", "LEN(LTRIM(RTRIM([Nit]))) > 0");
+
+                            t.HasCheckConstraint("CK_Proveedor_Nombre_NoVacio", "LEN(LTRIM(RTRIM([Nombre]))) > 0");
+
+                            t.HasCheckConstraint("CK_Proveedor_Telefono_NoVacio", "LEN(LTRIM(RTRIM([Telefono]))) > 0");
+                        });
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.RolePermiso", b =>

@@ -22,6 +22,19 @@ namespace SGAT.Infrastructure.Repositories
             return await _dbSet.AnyAsync(c => c.NumDoc == numDoc);
         }
 
+        public async Task DesactivarEquiposAsync(int idCliente)
+        {
+            var equipos = await _context.Equipos
+                .Where(e => e.IdCliente == idCliente && e.Activo)
+                .ToListAsync();
+
+            foreach (var equipo in equipos)
+            {
+                equipo.Activo = false;
+                equipo.UpdatedAt = DateTime.Now;
+            }
+        }
+
         public async Task<PagedResult<Cliente>> GetPageAsync(
             string? termino, int pagina, int tamanoPagina)
         {

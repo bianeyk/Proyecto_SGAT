@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Services;
-using SGAT.Domain.Enums;
 using System.Security.Claims;
 using SGAT.Application.Validators;
 using SGAT.Domain.Constants;
@@ -63,7 +62,7 @@ namespace SGAT.Web.Controllers
         /// Los técnicos solo ven sus propias órdenes. Administradores y Gerentes pueden filtrar por cualquier técnico.
         /// </summary>
         [HttpGet("ordenes")]
-        public async Task<IActionResult> ObtenerOrdenes([FromQuery] EstadoOrden? estado, [FromQuery] string? tecnicoId)
+        public async Task<IActionResult> ObtenerOrdenes([FromQuery] int? estadoId, [FromQuery] string? tecnicoId)
         {
             // Un técnico no puede consultar órdenes de otro técnico.
             var esTecnico = User.IsInRole(RolesSistema.Tecnico);
@@ -73,7 +72,7 @@ namespace SGAT.Web.Controllers
                 tecnicoId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             }
 
-            var ordenes = await _tecnicoService.ObtenerOrdenesAsync(estado, tecnicoId);
+            var ordenes = await _tecnicoService.ObtenerOrdenesAsync(estadoId, tecnicoId);
             return Ok(ordenes);
         }
 

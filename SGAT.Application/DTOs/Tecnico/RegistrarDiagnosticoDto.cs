@@ -1,4 +1,3 @@
-using SGAT.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace SGAT.Application.DTOs.Tecnico
@@ -21,6 +20,6 @@ namespace SGAT.Application.DTOs.Tecnico
         public decimal CostoManoDeObra { get; set; }
 
         [Required(ErrorMessage = "El nuevo estado de la orden es obligatorio.")]
-        public EstadoOrden NuevoEstado { get; set; }
+        public int NuevoEstado { get; set; }
     }
 }

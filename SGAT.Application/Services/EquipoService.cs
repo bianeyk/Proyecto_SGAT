@@ -24,6 +24,18 @@ public sealed class EquipoService(IEquipoRepository repository) : IEquipoService
 
     public Task<EquipoDto?> GetByIdAsync(int id) => repository.GetDetalleAsync(id);
 
+    public Task<PagedResult<EquipoListadoDto>> ListarAsync(string? termino, int pagina, CancellationToken ct) =>
+        repository.ListarAsync(NormalizarBusqueda(termino), Math.Clamp(pagina, 1, 1000), ct);
+
+    public Task<EquipoDetalleDto?> HojaDeVidaAsync(int id, int pagina, CancellationToken ct) =>
+        repository.HojaDeVidaAsync(id, Math.Clamp(pagina, 1, 1000), ct);
+
+    public Task<int> RegistrarAsync(CrearEquipoDto dto, string usuario) => CrearAsync(dto.ParaGuardar(), usuario);
+    public Task EditarAsync(int id, EditarEquipoDto dto) => ActualizarAsync(id, dto.Datos.ParaGuardar(dto.Version));
+
+    public Task<PagedResult<EquipoDto>> GetPorClienteAsync(int idCliente, int pagina, CancellationToken cancellationToken) =>
+        repository.GetPorClienteAsync(idCliente, pagina, cancellationToken);
+
     public async Task<int> CrearAsync(GuardarEquipoDto dto, string idUsuario)
     {
         ArgumentNullException.ThrowIfNull(dto);
@@ -42,8 +54,8 @@ public sealed class EquipoService(IEquipoRepository repository) : IEquipoService
         var equipo = await repository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException("Equipo no encontrado.");
         VerificarVersion(equipo, dto.Version);
-        if (dto.IdCliente != equipo.IdCliente && await repository.TieneOrdenesAsync(id))
-            throw new ArgumentException("No se puede cambiar el cliente de un equipo con órdenes de servicio.");
+        if (dto.IdCliente != equipo.IdCliente)
+            throw new ArgumentException("El propietario del equipo no se puede cambiar.");
         await AplicarDatosAsync(equipo, dto, nuevo: false);
         equipo.UpdatedAt = DateTime.Now;
         repository.Update(equipo);
@@ -83,7 +95,7 @@ public sealed class EquipoService(IEquipoRepository repository) : IEquipoService
         }
         var relaciones = new ValidarRelacionesEquipoDto(
             dto.IdCliente,
-            nuevo || dto.IdCliente != equipo.IdCliente,
+            true,
             dto.IdMarca,
             nuevo || dto.IdMarca != equipo.IdMarca,
             dto.IdCategoriaDispositivo,
