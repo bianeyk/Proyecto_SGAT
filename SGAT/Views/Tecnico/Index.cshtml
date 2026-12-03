@@ -1,15 +1,12 @@
 @model IEnumerable<SGAT.Application.DTOs.Tecnico.OrdenTecnicoResumenDto>
-@using SGAT.Domain.Enums
 
 @{
     ViewData["Title"] = "Taller Técnico";
     var ordenes = Model.ToList();
     var total = ordenes.Count;
-    var pendientes = ordenes.Count(o => o.EstadoValor == (int)EstadoOrden.PendienteRevision);
-    var enProceso = ordenes.Count(o => o.EstadoValor == (int)EstadoOrden.EnDiagnostico || 
-                                      o.EstadoValor == (int)EstadoOrden.EsperandoRepuestos || 
-                                      o.EstadoValor == (int)EstadoOrden.EnReparacion);
-    var finalizados = ordenes.Count(o => o.EstadoValor == (int)EstadoOrden.Finalizado);
+    var pendientes = ordenes.Count(o => o.EstadoValor == 1);
+    var enProceso = ordenes.Count(o => o.EstadoValor is 2 or 3 or 7);
+    var finalizados = ordenes.Count(o => o.EstadoValor == 4);
 }
 
 <div class="container-fluid py-3">

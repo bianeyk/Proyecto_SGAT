@@ -1,0 +1,59 @@
+@model SGAT.Application.DTOs.OrdenServicio.OrdenServicioDto
+@using SGAT.Application.DTOs.OrdenServicio
+@{
+    ViewData["Title"] = Model.Codigo;
+    var cerrada = Model.Estado is "ENTREGADO" or "CANCELADO";
+}
+<div class="container py-4">
+    <a asp-action="Index">← Órdenes de servicio</a>
+    <div class="d-flex align-items-center gap-3 mt-3">
+        <h1 class="mb-0">@Model.Codigo</h1>
+        <span class="badge bg-primary fs-6">@Model.Estado</span>
+    </div>
+    @if (TempData["Success"] is not null) { <div class="alert alert-success" role="status">@TempData["Success"]</div> }
+    @if (TempData["Error"] is not null) { <div class="alert alert-danger" role="alert">@TempData["Error"]</div> }
+    <dl class="row">
+        <dt class="col-sm-3">Cliente</dt><dd class="col-sm-9">@Model.Cliente</dd>
+        <dt class="col-sm-3">Equipo</dt><dd class="col-sm-9"><a asp-controller="Equipos" asp-action="Details" asp-route-id="@Model.IdEquipo">@Model.Equipo</a></dd>
+        <dt class="col-sm-3">Estado del servicio</dt><dd class="col-sm-9"><strong>@Model.Estado</strong></dd>
+        <dt class="col-sm-3">Prioridad</dt><dd class="col-sm-9">@Model.Prioridad</dd>
+        <dt class="col-sm-3">Ingreso</dt><dd class="col-sm-9">@Model.FechaIngreso.ToString("dd/MM/yyyy HH:mm")</dd>
+        <dt class="col-sm-3">Fecha prometida</dt><dd class="col-sm-9">@(Model.FechaPrometida?.ToString("dd/MM/yyyy") ?? "Sin fecha")</dd>
+        <dt class="col-sm-3">Cierre</dt><dd class="col-sm-9">@(Model.FechaCierre?.ToString("dd/MM/yyyy HH:mm") ?? "Sin cierre")</dd>
+        <dt class="col-sm-3">Falla / diagnóstico</dt><dd class="col-sm-9">@Model.Diagnostico</dd>
+        <dt class="col-sm-3">Observaciones</dt><dd class="col-sm-9">@Model.Observaciones</dd>
+        <dt class="col-sm-3">Técnico asignado</dt><dd class="col-sm-9">@Model.TecnicoAsignado</dd>
+        <dt class="col-sm-3">Costo / abono</dt><dd class="col-sm-9">@Model.CostoTotal.ToString("N2") / @Model.Abono.ToString("N2")</dd>
+    </dl>
+    @if (!cerrada)
+    {
+        <a asp-action="Edit" asp-route-id="@Model.IdOrdenServicio" class="btn btn-primary mb-3">Editar</a>
+        @if (User.IsInRole("Administrador") || User.IsInRole("Gerente"))
+        {
+            <form asp-action="CambiarEstado" asp-route-id="@Model.IdOrdenServicio" method="post" class="card p-3 mb-4">
+                <input name="Version" type="hidden" value="@Model.Version" />
+                <label for="IdEstadoServicio">Nuevo estado</label>
+                <select name="IdEstadoServicio" id="IdEstadoServicio" class="form-select mb-2" required>
+                    <option value="">Selecciona un estado</option>
+                    @foreach (var estado in (IReadOnlyList<OpcionOrdenDto>)ViewBag.Estados)
+                    {
+                        if (estado.Id != Model.IdEstadoServicio)
+                        { <option value="@estado.Id">@estado.Nombre</option> }
+                    }
+                </select>
+                <label for="Comentario">Comentario</label>
+                <textarea name="Comentario" id="Comentario" maxlength="1000" class="form-control mb-2"></textarea>
+                <p class="text-muted">CANCELADO realiza una baja lógica: conserva el historial y bloquea la edición. No se permite con facturas, pagos o productos asociados.</p>
+                <button class="btn btn-outline-primary">Confirmar cambio de estado</button>
+            </form>
+        }
+    }
+    <h2>Historial (últimos 100 eventos)</h2>
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>Fecha</th><th>Estado</th><th>Usuario</th><th>Comentario</th></tr></thead>
+        <tbody>
+        @foreach (var evento in Model.Historial)
+        { <tr><td>@evento.Fecha.ToString("dd/MM/yyyy HH:mm")</td><td>@evento.Estado</td><td>@evento.Usuario</td><td>@evento.Comentario</td></tr> }
+        </tbody>
+    </table></div>
+</div>

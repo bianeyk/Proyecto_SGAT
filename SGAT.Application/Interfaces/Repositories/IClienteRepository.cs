@@ -7,6 +7,7 @@ namespace SGAT.Application.Interfaces.Repositories
     {
         Task<Cliente?> GetByNumDocAsync(string numDoc);
         Task<bool> NumDocExisteAsync(string numDoc);
+        Task DesactivarEquiposAsync(int idCliente);
         Task<PagedResult<Cliente>> GetPageAsync(string? termino, int pagina, int tamanoPagina);
     }
 }

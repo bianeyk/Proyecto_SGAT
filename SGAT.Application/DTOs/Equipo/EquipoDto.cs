@@ -7,6 +7,7 @@ public sealed class EquipoDto
     public int IdCategoriaDispositivo { get; init; }
     public int IdMarca { get; init; }
     public string Cliente { get; init; } = "";
+    public bool ClienteActivo { get; init; }
     public string DocumentoCliente { get; init; } = "";
     public string Categoria { get; init; } = "";
     public string Marca { get; init; } = "";

@@ -294,6 +294,10 @@ using (var scope = app.Services.CreateScope())
     roleManager,
     adminEmail,
     adminPassword);
+
+    var dbContext = services.GetRequiredService<ApplicationDbContext>();
+    await SeedEstadosServicio.SeedAsync(dbContext);
+    await SeedCategoriasDispositivo.SeedAsync(dbContext);
 }
 
 

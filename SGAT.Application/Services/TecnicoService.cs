@@ -2,7 +2,6 @@ using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Domain.Entities;
-using SGAT.Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,9 +18,9 @@ namespace SGAT.Application.Services
             _tecnicoRepo = tecnicoRepo;
         }
 
-        public async Task<IEnumerable<OrdenTecnicoResumenDto>> ObtenerOrdenesAsync(EstadoOrden? estado = null, string? tecnicoId = null)
+        public async Task<IEnumerable<OrdenTecnicoResumenDto>> ObtenerOrdenesAsync(int? estadoId = null, string? tecnicoId = null)
         {
-            var ordenes = await _tecnicoRepo.GetOrdenesAsync(estado, tecnicoId);
+            var ordenes = await _tecnicoRepo.GetOrdenesAsync(estadoId, tecnicoId);
 
             return ordenes.Select(o => new OrdenTecnicoResumenDto
             {
@@ -31,8 +30,8 @@ namespace SGAT.Application.Services
                 Marca = o.Equipo?.Marca?.Nombre ?? "Genérica",
                 Modelo = o.Equipo?.Modelo ?? "N/A",
                 FallaReportada = o.DiagnosticoTecnico?.FallaReportada ?? o.Diagnostico ?? o.Observaciones,
-                Estado = o.EstadoOrden.ToString(),
-                EstadoValor = (int)o.EstadoOrden,
+                Estado = o.EstadoServicio?.Nombre ?? "Sin estado",
+                EstadoValor = o.IdEstadoServicio,
                 FechaIngreso = o.FechaIngreso
             });
         }
@@ -71,8 +70,8 @@ namespace SGAT.Application.Services
             {
                 Id = o.IdOrdenServicio,
                 NumeroOrden = o.Codigo,
-                Estado = o.EstadoOrden.ToString(),
-                EstadoValor = (int)o.EstadoOrden,
+                Estado = o.EstadoServicio?.Nombre ?? "Sin estado",
+                EstadoValor = o.IdEstadoServicio,
                 Prioridad = o.Prioridad.ToString(),
                 FechaIngreso = o.FechaIngreso,
                 FechaPrometida = o.FechaPrometida,
@@ -117,6 +116,7 @@ namespace SGAT.Application.Services
         {
             var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
             if (orden == null) return false;
+            if (orden.EstadoServicio.Nombre is "CANCELADO" or "ENTREGADO") return false;
 
             if (orden.DiagnosticoTecnico == null)
             {
@@ -141,8 +141,7 @@ namespace SGAT.Application.Services
             }
 
             // Sincronizar ambos estados (Enum y Relacional de BD)
-            orden.EstadoOrden = EstadoOrden.EnDiagnostico;
-            orden.IdEstadoServicio = MapearAEstadoServicioId(EstadoOrden.EnDiagnostico);
+            orden.IdEstadoServicio = 2;
             _tecnicoRepo.UpdateOrden(orden);
 
             var notaTexto = $"Diagnóstico iniciado y asignado al técnico ID '{dto.TecnicoId}'.";
@@ -172,6 +171,7 @@ namespace SGAT.Application.Services
         {
             var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
             if (orden == null) return false;
+            if (orden.EstadoServicio.Nombre is "CANCELADO" or "ENTREGADO") return false;
 
             var tecnicoId = orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
 
@@ -202,8 +202,7 @@ namespace SGAT.Application.Services
             }
 
             // Sincronizar ambos estados y campo de diagnóstico de la orden
-            orden.EstadoOrden = dto.NuevoEstado;
-            orden.IdEstadoServicio = MapearAEstadoServicioId(dto.NuevoEstado);
+            orden.IdEstadoServicio = dto.NuevoEstado;
             orden.Diagnostico = dto.DiagnosticoDetallado;
             _tecnicoRepo.UpdateOrden(orden);
 
@@ -234,6 +233,7 @@ namespace SGAT.Application.Services
         {
             var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
             if (orden == null) return false;
+            if (orden.EstadoServicio.Nombre is "CANCELADO" or "ENTREGADO") return false;
 
             var tecnicoId = orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
 
@@ -263,6 +263,7 @@ namespace SGAT.Application.Services
         {
             var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
             if (orden == null) return false;
+            if (orden.EstadoServicio.Nombre is "CANCELADO" or "ENTREGADO") return false;
 
             var tecnicoId = orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
 
@@ -275,8 +276,7 @@ namespace SGAT.Application.Services
             }
 
             // Sincronizar ambos estados y cierre
-            orden.EstadoOrden = EstadoOrden.Finalizado;
-            orden.IdEstadoServicio = MapearAEstadoServicioId(EstadoOrden.Finalizado);
+            orden.IdEstadoServicio = 4;
             orden.CostoTotal = dto.CostoFinal;
             orden.FechaCierre = DateTime.UtcNow;
             _tecnicoRepo.UpdateOrden(orden);
@@ -304,21 +304,5 @@ namespace SGAT.Application.Services
         }
 
         /// <summary>
-        /// Mapea el enum EstadoOrden a los IDs oficiales de la tabla EstadosServicio en BD
-        /// 1=RECIBIDO, 2=DIAGNOSTICO, 3=EN_REPARACION, 4=LISTO, 5=ENTREGADO, 6=CANCELADO, 7=BODEGA
-        /// </summary>
-        private static int MapearAEstadoServicioId(EstadoOrden estadoOrden)
-        {
-            return estadoOrden switch
-            {
-                EstadoOrden.PendienteRevision => 1, // RECIBIDO
-                EstadoOrden.EnDiagnostico => 2,     // DIAGNOSTICO
-                EstadoOrden.EsperandoRepuestos => 7,// BODEGA / EN ESPERA
-                EstadoOrden.EnReparacion => 3,      // EN_REPARACION
-                EstadoOrden.Finalizado => 4,        // LISTO
-                EstadoOrden.NoReparable => 6,       // CANCELADO
-                _ => 1
-            };
-        }
     }
 }

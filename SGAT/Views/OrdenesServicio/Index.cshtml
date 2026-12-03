@@ -1,0 +1,50 @@
+@model SGAT.Application.DTOs.Paginacion.PagedResult<SGAT.Application.DTOs.OrdenServicio.OrdenServicioDto>
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{
+    ViewData["Title"] = "Órdenes de servicio";
+    int pagina = ViewBag.Pagina;
+    int paginas = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / 25m));
+}
+<div class="container py-4">
+    <div class="d-flex justify-content-between mb-4">
+        <h1>Órdenes de servicio</h1>
+        <a asp-action="Create" class="btn btn-primary align-self-center">Registrar orden</a>
+    </div>
+    <form method="get" class="sg-buscador row g-2 mb-3">
+        <div class="col-md-6">
+            <label for="termino" class="form-label">Código, cliente, modelo o serial</label>
+            <input id="termino" name="termino" value="@ViewBag.Termino" maxlength="100" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label for="estado" class="form-label">Estado</label>
+            <select id="estado" name="estado" asp-items="@(new SelectList(ViewBag.Estados, "Id", "Nombre", ViewBag.Estado))" class="form-select">
+                <option value="">Todos</option>
+            </select>
+        </div>
+        <div class="col-md-2 align-self-end"><button class="btn btn-primary">Buscar</button></div>
+    </form>
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead><tr><th>Código</th><th>Cliente / equipo</th><th>Estado</th><th>Prioridad</th><th>Ingreso</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var orden in Model.Items)
+            {
+                <tr>
+                    <td>@orden.Codigo</td><td>@orden.Cliente<div class="text-muted">@orden.Equipo</div></td>
+                    <td><span class="badge bg-primary">@orden.Estado</span></td><td>@orden.Prioridad</td><td>@orden.FechaIngreso.ToString("dd/MM/yyyy")</td>
+                    <td><a asp-action="Details" asp-route-id="@orden.IdOrdenServicio">Ver detalle</a></td>
+                </tr>
+            }
+            @if (Model.Items.Count == 0) { <tr><td colspan="6">No se encontraron órdenes.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <p>@Model.TotalCount resultados. Página @pagina de @paginas.</p>
+    <nav aria-label="Paginación de órdenes">
+        @if (pagina > 1)
+        { <a asp-route-pagina="@(pagina - 1)" asp-route-termino="@ViewBag.Termino" asp-route-estado="@ViewBag.Estado" class="btn btn-outline-secondary">Anterior</a> }
+        @if (pagina < paginas && pagina < 1000)
+        { <a asp-route-pagina="@(pagina + 1)" asp-route-termino="@ViewBag.Termino" asp-route-estado="@ViewBag.Estado" class="btn btn-outline-secondary">Siguiente</a> }
+        @if (paginas > 1000) { <p>Afina la búsqueda para acceder a los resultados posteriores a la página 1.000.</p> }
+    </nav>
+</div>

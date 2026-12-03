@@ -1,4 +1,3 @@
-using SGAT.Domain.Enums;
 using SGAT.SGAT.Domain.Enums;
 using System;
 using System.Collections.Generic;
@@ -15,12 +14,11 @@ namespace SGAT.Domain.Entities
         public int IdEstadoServicio { get; set; }
 
         public string Codigo { get; set; } = string.Empty;
+        public byte[] Version { get; set; } = [];
         public string? Diagnostico { get; set; }
         public decimal CostoTotal { get; set; } = 0;
         public decimal Abono { get; set; } = 0;
         public PrioridadEnum Prioridad { get; set; } = PrioridadEnum.MEDIA;
-        public EstadoOrden EstadoOrden { get; set; } = EstadoOrden.PendienteRevision;
-
         public DateTime FechaIngreso { get; set; } = DateTime.Now;
         public DateTime? FechaPrometida { get; set; }
         public DateTime? FechaCierre { get; set; }

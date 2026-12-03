@@ -1,0 +1,150 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SGAT.Application.DTOs.OrdenServicio;
+using SGAT.Application.Interfaces.Services;
+using SGAT.Web.ViewModels.OrdenServicio;
+
+namespace SGAT.Web.Controllers;
+
+[Authorize(Roles = "Administrador,Gerente,Tecnico")]
+[EnableRateLimiting("SearchPolicy")]
+public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEquipoService equipos) : Controller
+{
+    [HttpGet]
+    public async Task<IActionResult> Index(string? termino, int? estado, int pagina = 1)
+    {
+        try
+        {
+            var resultado = await ordenes.ConsultarAsync(new(termino, estado, pagina), HttpContext.RequestAborted);
+            ViewBag.Termino = termino;
+            ViewBag.Estado = estado;
+            ViewBag.Pagina = Math.Clamp(pagina, 1, 1000);
+            ViewBag.Estados = await ordenes.EstadosAsync(HttpContext.RequestAborted);
+            return View(resultado);
+        }
+        catch (ArgumentException ex) { return BadRequest(ex.Message); }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(int id)
+    {
+        var orden = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
+        if (orden is null) return NotFound();
+        ViewBag.Estados = await ordenes.EstadosAsync(HttpContext.RequestAborted);
+        return View(orden);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> BuscarEquipos(string termino)
+    {
+        try { return Json(await ordenes.EquiposAsync(termino, HttpContext.RequestAborted)); }
+        catch (ArgumentException ex) { return BadRequest(ex.Message); }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Create(int? idEquipo)
+    {
+        var vm = new OrdenServicioViewModel
+        {
+            IdEquipo = idEquipo ?? 0,
+            Estados = await ordenes.EstadosAsync(HttpContext.RequestAborted)
+        };
+        if (idEquipo.HasValue)
+        {
+            await CargarEquipoAsync(vm);
+            if (vm.Equipos.Count == 0) return NotFound();
+        }
+        return View("Formulario", vm);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(OrdenServicioViewModel vm)
+    {
+        vm.IdOrdenServicio = 0;
+        ModelState.Remove(nameof(vm.IdOrdenServicio));
+        ModelState.Remove(nameof(vm.Version)); // La versión se genera al registrar la orden.
+        vm.Estados = await ordenes.EstadosAsync(HttpContext.RequestAborted);
+        await CargarEquipoAsync(vm);
+        var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(usuario)) return Forbid();
+        if (!ModelState.IsValid) return View("Formulario", vm);
+        try
+        {
+            var orden = await ordenes.CrearAsync(new CrearOrdenServicioDto
+            { IdEquipo = vm.IdEquipo, IdEstadoServicio = vm.IdEstadoServicio!.Value,
+                Prioridad = vm.Prioridad, Diagnostico = vm.Diagnostico,
+                Observaciones = vm.Observaciones, FechaPrometida = vm.FechaPrometida }, usuario);
+            TempData["Success"] = "Orden registrada correctamente.";
+            return RedirectToAction(nameof(Details), new { id = orden.IdOrdenServicio });
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        { ModelState.AddModelError("", ex.Message); }
+        vm.IdOrdenServicio = 0;
+        return View("Formulario", vm);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var orden = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
+        if (orden is null) return NotFound();
+        return View("Formulario", new OrdenServicioViewModel
+        {
+            IdOrdenServicio = id, IdEquipo = orden.IdEquipo, Prioridad = orden.Prioridad,
+            FechaPrometida = orden.FechaPrometida, Observaciones = orden.Observaciones,
+            Version = orden.Version, Equipos = [new(orden.IdEquipo, orden.Equipo)]
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, OrdenServicioViewModel vm)
+    {
+        var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(usuario)) return Forbid();
+        if (id != vm.IdOrdenServicio) return NotFound();
+        var actual = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
+        if (actual is null) return NotFound();
+        vm.Equipos = [new(actual.IdEquipo, actual.Equipo)];
+        if (!ModelState.IsValid) return View("Formulario", vm);
+        try
+        {
+            await ordenes.ActualizarAsync(id, new(vm.Prioridad, vm.FechaPrometida, vm.Observaciones, vm.Version, usuario),
+                HttpContext.RequestAborted);
+            TempData["Success"] = "Orden actualizada.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        { ModelState.AddModelError("", ex.Message); }
+        return View("Formulario", vm);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Roles = "Administrador,Gerente")]
+    public async Task<IActionResult> CambiarEstado(int id, EstadoOrdenViewModel vm)
+    {
+        var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(usuario)) return Forbid();
+        if (!ModelState.IsValid) return BadRequest("Verifica el estado, el comentario y la versión.");
+        try
+        {
+            await ordenes.CambiarEstadoAsync(id, new CambiarEstadoDto
+            { IdEstadoServicio = vm.IdEstadoServicio, Comentario = vm.Comentario, Version = vm.Version }, usuario);
+            TempData["Success"] = "Estado actualizado. El historial se conserva.";
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        { TempData["Error"] = ex.Message; }
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private async Task CargarEquipoAsync(OrdenServicioViewModel vm)
+    {
+        if (vm.IdEquipo <= 0) return;
+        var equipo = await equipos.GetByIdAsync(vm.IdEquipo);
+        if (equipo is { Activo: true, ClienteActivo: true })
+            vm.Equipos = [new(equipo.IdEquipo, $"{equipo.Cliente} — {equipo.Marca} {equipo.Modelo} / {equipo.Serial}")];
+    }
+}
