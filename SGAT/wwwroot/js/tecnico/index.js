@@ -153,7 +153,7 @@ async function guardarDiagnostico() {
         if (resp.ok) {
             location.reload();
         } else {
-            const error = await resp.text();
+            const error = await extraerMensajeError(resp);
             alert('Error al registrar diagnóstico: ' + error);
         }
     } catch (e) {
@@ -191,7 +191,7 @@ async function guardarBitacora() {
         if (resp.ok) {
             location.reload();
         } else {
-            const error = await resp.text();
+            const error = await extraerMensajeError(resp);
             alert('Error al registrar nota: ' + error);
         }
     } catch (e) {
@@ -236,10 +236,29 @@ async function guardarFinalizacion() {
         if (resp.ok) {
             location.reload();
         } else {
-            const error = await resp.text();
+            const error = await extraerMensajeError(resp);
             alert('Error al finalizar reparación: ' + error);
         }
     } catch (e) {
         alert('Error de conexión: ' + e);
     }
+}
+
+async function extraerMensajeError(resp) {
+    const texto = await resp.text();
+    try {
+        const data = JSON.parse(texto);
+        if (typeof data === 'string') {
+            return data;
+        }
+        if (data && typeof data === 'object') {
+            const mensajes = Object.values(data).flat().filter(Boolean);
+            if (mensajes.length > 0) {
+                return mensajes.join('\n');
+            }
+        }
+    } catch {
+        // Texto plano
+    }
+    return texto || 'Error inesperado al procesar la solicitud.';
 }

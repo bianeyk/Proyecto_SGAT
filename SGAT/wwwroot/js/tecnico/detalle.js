@@ -52,7 +52,7 @@ async function agregarNotaRapida(ordenId) {
         if (respuesta.ok) {
             window.location.reload();
         } else {
-            const error = await respuesta.text();
+            const error = await extraerMensajeError(respuesta);
             alert("Error al agregar nota: " + error);
         }
 
@@ -60,4 +60,23 @@ async function agregarNotaRapida(ordenId) {
 
         alert("Error de conexión: " + error);
     }
+}
+
+async function extraerMensajeError(respuesta) {
+    const texto = await respuesta.text();
+    try {
+        const data = JSON.parse(texto);
+        if (typeof data === "string") {
+            return data;
+        }
+        if (data && typeof data === "object") {
+            const mensajes = Object.values(data).flat().filter(Boolean);
+            if (mensajes.length > 0) {
+                return mensajes.join("\n");
+            }
+        }
+    } catch {
+        // Texto plano
+    }
+    return texto || "Error inesperado al procesar la solicitud.";
 }

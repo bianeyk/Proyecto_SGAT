@@ -101,12 +101,13 @@
                 <div class="col-md-5">
                     <select id="filtroEstadoSelect" class="form-select bg-light">
                         <option value="">Todos los Estados</option>
-                        <option value="PendienteRevision">Pendiente de Revisión</option>
-                        <option value="EnDiagnostico">En Diagnóstico</option>
-                        <option value="EsperandoRepuestos">Esperando Repuestos</option>
-                        <option value="EnReparacion">En Reparación</option>
-                        <option value="Finalizado">Finalizado</option>
-                        <option value="NoReparable">No Reparable</option>
+                        <option value="RECIBIDO">Recibido / Pendiente</option>
+                        <option value="DIAGNOSTICO">En Diagnóstico</option>
+                        <option value="BODEGA">En Bodega / Esperando Repuestos</option>
+                        <option value="EN_REPARACION">En Reparación</option>
+                        <option value="LISTO">Listo / Finalizado</option>
+                        <option value="ENTREGADO">Entregado</option>
+                        <option value="CANCELADO">Cancelado</option>
                     </select>
                 </div>
             </div>
@@ -164,23 +165,26 @@
                                 <td class="text-center">
                                     @switch (o.Estado)
                                     {
-                                        case "PendienteRevision":
-                                            <span class="badge bg-secondary">Pendiente</span>
+                                        case "RECIBIDO":
+                                            <span class="badge bg-secondary">Recibido</span>
                                             break;
-                                        case "EnDiagnostico":
+                                        case "DIAGNOSTICO":
                                             <span class="badge bg-info text-dark">En Diagnóstico</span>
                                             break;
-                                        case "EsperandoRepuestos":
+                                        case "BODEGA":
                                             <span class="badge bg-warning text-dark">Esperando Repuestos</span>
                                             break;
-                                        case "EnReparacion":
+                                        case "EN_REPARACION":
                                             <span class="badge bg-primary">En Reparación</span>
                                             break;
-                                        case "Finalizado":
-                                            <span class="badge bg-success">Finalizado</span>
+                                        case "LISTO":
+                                            <span class="badge bg-success">Listo / Finalizado</span>
                                             break;
-                                        case "NoReparable":
-                                            <span class="badge bg-danger">No Reparable</span>
+                                        case "ENTREGADO":
+                                            <span class="badge bg-dark">Entregado</span>
+                                            break;
+                                        case "CANCELADO":
+                                            <span class="badge bg-danger">Cancelado</span>
                                             break;
                                         default:
                                             <span class="badge bg-light text-dark">@o.Estado</span>
@@ -188,29 +192,35 @@
                                     }
                                 </td>
                                 <td class="text-end pe-3">
+                                    @{
+                                        var ordenCerrada = o.Estado is "ENTREGADO" or "CANCELADO";
+                                    }
                                     <div class="btn-group btn-group-sm">
                                         <!-- Ver Detalle -->
                                         <a href="/Tecnico/Detalle/@o.Id" class="btn btn-light border text-primary" title="Ver Detalle Completo">
                                             <i class="bi bi-eye"></i>
                                         </a>
 
-                                        <!-- Diagnosticar -->
-                                        <button type="button" class="btn btn-light border text-warning" title="Registrar Diagnóstico" 
-                                                data-accion="diagnostico" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                            <i class="bi bi-search"></i>
-                                        </button>
+                                        @if (!ordenCerrada)
+                                        {
+                                            <!-- Diagnosticar -->
+                                            <button type="button" class="btn btn-light border text-warning" title="Registrar Diagnóstico"
+                                                    data-accion="diagnostico" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
+                                                <i class="bi bi-search"></i>
+                                            </button>
 
-                                        <!-- Bitácora -->
-                                        <button class="btn btn-light border text-info" title="Agregar Nota a Bitácora"
-                                                data-accion="bitacora" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                            <i class="bi bi-journal-text"></i>
-                                        </button>
+                                            <!-- Bitácora -->
+                                            <button type="button" class="btn btn-light border text-info" title="Agregar Nota a Bitácora"
+                                                    data-accion="bitacora" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
+                                                <i class="bi bi-journal-text"></i>
+                                            </button>
 
-                                        <!-- Finalizar Reparación -->
-                                        <button class="btn btn-light border text-success" title="Finalizar Reparación"
-                                                data-accion="finalizar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                            <i class="bi bi-check2-circle"></i>
-                                        </button>
+                                            <!-- Finalizar Reparación -->
+                                            <button type="button" class="btn btn-light border text-success" title="Finalizar Reparación"
+                                                    data-accion="finalizar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
+                                                <i class="bi bi-check2-circle"></i>
+                                            </button>
+                                        }
                                     </div>
                                 </td>
                             </tr>
@@ -242,7 +252,7 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Diagnóstico Detallado <span class="text-danger">*</span></label>
-                    <textarea id="diagDetallado" class="form-control" rows="3" placeholder="Describe los hallazgos técnicos..."></textarea>
+                    <textarea id="diagDetallado" class="form-control" rows="3" maxlength="2000" required placeholder="Describe los hallazgos técnicos..."></textarea>
                 </div>
                 <div class="form-check form-switch mb-3">
                     <input class="form-check-input" type="checkbox" id="diagRequiereRepuestos">
@@ -250,19 +260,19 @@
                 </div>
                 <div class="mb-3 d-none" id="divRepuestosSugeridos">
                     <label class="form-label fw-semibold">Repuestos Sugeridos</label>
-                    <input type="text" id="diagRepuestosSugeridos" class="form-control" placeholder="Ej. Batería 3.7V, Pantalla IPS..." />
+                    <input type="text" id="diagRepuestosSugeridos" class="form-control" maxlength="1000" placeholder="Ej. Batería 3.7V, Pantalla IPS..." />
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Costo Mano de Obra ($)</label>
-                    <input type="number" step="0.01" id="diagManoObra" class="form-control" value="0.00" />
+                    <input type="number" step="0.01" min="0" max="99999999.99" id="diagManoObra" class="form-control" value="0.00" />
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Nuevo Estado de la Orden</label>
-                    <select id="diagNuevoEstado" class="form-select">
-                        <option value="1">En Diagnóstico</option>
-                        <option value="2">Esperando Repuestos</option>
+                    <select id="diagNuevoEstado" class="form-select" required>
+                        <option value="2">En Diagnóstico</option>
+                        <option value="7">En Bodega / Esperando Repuestos</option>
                         <option value="3" selected>En Reparación</option>
-                        <option value="5">No Reparable</option>
+                        <option value="4">Listo / Finalizado</option>
                     </select>
                 </div>
             </div>
@@ -296,7 +306,7 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Nota o Avance <span class="text-danger">*</span></label>
-                    <textarea id="bitacoraNota" class="form-control" rows="3" placeholder="Escribe el avance técnico o novedad..."></textarea>
+                    <textarea id="bitacoraNota" class="form-control" rows="3" maxlength="1000" required placeholder="Escribe el avance técnico o novedad..."></textarea>
                 </div>
             </div>
             <div class="modal-footer border-0 p-4 pt-0">
@@ -329,11 +339,11 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Solución Aplicada <span class="text-danger">*</span></label>
-                    <textarea id="finSolucion" class="form-control" rows="3" placeholder="Describe el trabajo realizado y componentes reemplazados..."></textarea>
+                    <textarea id="finSolucion" class="form-control" rows="3" maxlength="2000" required placeholder="Describe el trabajo realizado y componentes reemplazados..."></textarea>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Costo Total Final ($) <span class="text-danger">*</span></label>
-                    <input type="number" step="0.01" id="finCosto" class="form-control" placeholder="0.00" required />
+                    <input type="number" step="0.01" min="0" max="99999999.99" id="finCosto" class="form-control" placeholder="0.00" required />
                 </div>
             </div>
             <div class="modal-footer border-0 p-4 pt-0">

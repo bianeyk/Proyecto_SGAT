@@ -23,23 +23,26 @@
         <div>
             @switch (Model.Estado)
             {
-                case "PendienteRevision":
-                    <span class="badge bg-secondary fs-6 px-3 py-2">Pendiente de Revisión</span>
+                case "RECIBIDO":
+                    <span class="badge bg-secondary fs-6 px-3 py-2">Recibido</span>
                     break;
-                case "EnDiagnostico":
+                case "DIAGNOSTICO":
                     <span class="badge bg-info text-dark fs-6 px-3 py-2">En Diagnóstico</span>
                     break;
-                case "EsperandoRepuestos":
+                case "BODEGA":
                     <span class="badge bg-warning text-dark fs-6 px-3 py-2">Esperando Repuestos</span>
                     break;
-                case "EnReparacion":
+                case "EN_REPARACION":
                     <span class="badge bg-primary fs-6 px-3 py-2">En Reparación</span>
                     break;
-                case "Finalizado":
-                    <span class="badge bg-success fs-6 px-3 py-2">Finalizado</span>
+                case "LISTO":
+                    <span class="badge bg-success fs-6 px-3 py-2">Listo / Finalizado</span>
                     break;
-                case "NoReparable":
-                    <span class="badge bg-danger fs-6 px-3 py-2">No Reparable</span>
+                case "ENTREGADO":
+                    <span class="badge bg-dark fs-6 px-3 py-2">Entregado</span>
+                    break;
+                case "CANCELADO":
+                    <span class="badge bg-danger fs-6 px-3 py-2">Cancelado</span>
                     break;
                 default:
                     <span class="badge bg-light text-dark border fs-6 px-3 py-2">@Model.Estado</span>
@@ -221,12 +224,21 @@
                 </div>
                 <div class="card-body p-4">
                     <!-- Formulario para agregar nota rápida -->
-                    <div class="input-group mb-4">
-                        <input type="text" id="nuevaNotaInput" class="form-control" placeholder="Escribir una nota rápida de avance para esta orden..." />
-                        <button type="button" id="btnGuardarNota" class="btn btn-info text-white fw-semibold" data-orden-id="@Model.Id">
-                            <i class="bi bi-send me-1"></i> Guardar Nota
-                        </button>
-                    </div>
+                    @if (Model.Estado is "ENTREGADO" or "CANCELADO")
+                    {
+                        <div class="alert alert-light border small text-muted mb-4">
+                            Esta orden se encuentra cerrada (@Model.Estado) y no admite nuevas notas.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="input-group mb-4">
+                            <input type="text" id="nuevaNotaInput" class="form-control" maxlength="1000" placeholder="Escribir una nota rápida de avance para esta orden..." />
+                            <button type="button" id="btnGuardarNota" class="btn btn-info text-white fw-semibold" data-orden-id="@Model.Id">
+                                <i class="bi bi-send me-1"></i> Guardar Nota
+                            </button>
+                        </div>
+                    }
 
                     <!-- Lista de notas en formato timeline -->
                     @if (!Model.HistorialNotas.Any())

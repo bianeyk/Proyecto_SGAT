@@ -4,13 +4,13 @@ namespace SGAT.Application.DTOs.Tecnico
 {
     public class IniciarDiagnosticoDto
     {
-        [Required(ErrorMessage = "El ID de la orden es obligatorio.")]
+        [Range(1, int.MaxValue, ErrorMessage = "El ID de la orden debe ser un número entero positivo.")]
         public int OrdenId { get; set; }
 
-        [Required(ErrorMessage = "El ID del técnico es obligatorio.")]
+        [StringLength(450, ErrorMessage = "El ID del técnico no puede superar los 450 caracteres.")]
         public string TecnicoId { get; set; } = string.Empty;
 
-        [MaxLength(500, ErrorMessage = "La falla reportada no puede superar los 500 caracteres.")]
+        [StringLength(500, ErrorMessage = "La falla reportada no puede superar los 500 caracteres.")]
         public string? FallaReportada { get; set; }
     }
 }

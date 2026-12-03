@@ -5,12 +5,16 @@ using SGAT.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace SGAT.Application.Services
 {
     public class TecnicoService : ITecnicoService
     {
+        private const int EstadoDiagnosticoId = 2;
+        private const int EstadoListoId = 4;
+
         private readonly ITecnicoRepository _tecnicoRepo;
 
         public TecnicoService(ITecnicoRepository tecnicoRepo)
@@ -18,9 +22,9 @@ namespace SGAT.Application.Services
             _tecnicoRepo = tecnicoRepo;
         }
 
-        public async Task<IEnumerable<OrdenTecnicoResumenDto>> ObtenerOrdenesAsync(int? estadoId = null, string? tecnicoId = null)
+        public async Task<IEnumerable<OrdenTecnicoResumenDto>> ObtenerOrdenesAsync(int? estadoId = null, string? tecnicoId = null, CancellationToken cancellationToken = default)
         {
-            var ordenes = await _tecnicoRepo.GetOrdenesAsync(estadoId, tecnicoId);
+            var ordenes = await _tecnicoRepo.GetOrdenesAsync(estadoId, tecnicoId, cancellationToken);
 
             return ordenes.Select(o => new OrdenTecnicoResumenDto
             {
@@ -36,35 +40,13 @@ namespace SGAT.Application.Services
             });
         }
 
-        public async Task<DetalleOrdenTecnicoDto?> ObtenerDetalleOrdenAsync(int id)
+        public async Task<DetalleOrdenTecnicoDto?> ObtenerDetalleOrdenAsync(int id, CancellationToken cancellationToken = default)
         {
-            var o = await _tecnicoRepo.GetDetalleOrdenAsync(id);
-            if (o == null) return null;
-
-            // Combinar y ordenar historial de bitácora técnica e historial de servicio
-            var notasBitacora = o.Bitacoras.Select(b => new BitacoraTecnicaItemDto
+            var o = await _tecnicoRepo.GetDetalleOrdenAsync(id, cancellationToken);
+            if (o is null)
             {
-                Id = b.Id,
-                Nota = b.Nota,
-                FechaRegistro = b.FechaRegistro
-            });
-
-            var notasHistorial = o.HistorialesServicio
-                .Where(h => !string.IsNullOrWhiteSpace(h.Comentario))
-                .Select(h => new BitacoraTecnicaItemDto
-                {
-                    Id = h.IdHistorialServicio,
-                    Nota = $"[{h.EstadoServicio?.Nombre ?? "Estado"}]: {h.Comentario}",
-                    FechaRegistro = h.CreatedAt
-                });
-
-            // Evitar notas repetidas y ordenar cronológicamente descendente
-            var historialUnificado = notasBitacora
-                .Concat(notasHistorial)
-                .GroupBy(n => n.Nota)
-                .Select(g => g.OrderByDescending(x => x.FechaRegistro).First())
-                .OrderByDescending(b => b.FechaRegistro)
-                .ToList();
+                return null;
+            }
 
             return new DetalleOrdenTecnicoDto
             {
@@ -93,91 +75,137 @@ namespace SGAT.Application.Services
                     Serial = o.Equipo?.Serial,
                     Descripcion = o.Equipo?.Descripcion
                 },
-                DiagnosticoActual = o.DiagnosticoTecnico == null ? null : new DiagnosticoTecnicoDetalleDto
-                {
-                    Id = o.DiagnosticoTecnico.Id,
-                    FallaReportada = o.DiagnosticoTecnico.FallaReportada,
-                    DiagnosticoDetallado = o.DiagnosticoTecnico.DiagnosticoDetallado,
-                    SolucionAplicada = o.DiagnosticoTecnico.SolucionAplicada,
-                    RequiereRepuestos = o.DiagnosticoTecnico.RequiereRepuestos,
-                    RepuestosSugeridos = o.DiagnosticoTecnico.RepuestosSugeridos,
-                    CostoManoDeObra = o.DiagnosticoTecnico.CostoManoDeObra,
-                    CostoTotalEstimado = o.DiagnosticoTecnico.CostoTotalEstimado,
-                    FechaInicio = o.DiagnosticoTecnico.FechaInicio,
-                    FechaFinalizacion = o.DiagnosticoTecnico.FechaFinalizacion,
-                    TecnicoId = o.DiagnosticoTecnico.TecnicoId,
-                    TecnicoNombre = o.DiagnosticoTecnico.Tecnico?.NombreCompleto ?? o.DiagnosticoTecnico.Tecnico?.UserName ?? "Técnico Asignado"
-                },
-                HistorialNotas = historialUnificado
+                DiagnosticoActual = MapearDiagnostico(o.DiagnosticoTecnico),
+                HistorialNotas = ConstruirHistorialUnificado(o)
             };
         }
 
-        public async Task<bool> IniciarDiagnosticoAsync(IniciarDiagnosticoDto dto)
+        public async Task<bool> IniciarDiagnosticoAsync(IniciarDiagnosticoDto dto, CancellationToken cancellationToken = default)
         {
-            var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
-            if (orden == null) return false;
-            if (orden.EstadoServicio.Nombre is "CANCELADO" or "ENTREGADO") return false;
-
-            if (orden.DiagnosticoTecnico == null)
+            var orden = await _tecnicoRepo.GetOrdenParaActualizacionAsync(dto.OrdenId, cancellationToken);
+            if (!EsOrdenEditable(orden))
             {
-                var diag = new DiagnosticoTecnico
+                return false;
+            }
+
+            var tecnicoId = string.IsNullOrWhiteSpace(dto.TecnicoId) ? orden!.IdUsuarioCrea : dto.TecnicoId;
+            await CrearOActualizarInicioDiagnosticoAsync(orden!, dto, tecnicoId, cancellationToken);
+
+            orden!.IdEstadoServicio = EstadoDiagnosticoId;
+
+            var notaTexto = "Diagnóstico técnico iniciado.";
+            await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, cancellationToken);
+
+            return await _tecnicoRepo.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task<bool> RegistrarDiagnosticoAsync(RegistrarDiagnosticoDto dto, string? usuarioId = null, CancellationToken cancellationToken = default)
+        {
+            var orden = await _tecnicoRepo.GetOrdenParaActualizacionAsync(dto.OrdenId, cancellationToken);
+            if (!EsOrdenEditable(orden))
+            {
+                return false;
+            }
+
+            var nombreEstado = await _tecnicoRepo.GetNombreEstadoAsync(dto.NuevoEstado, cancellationToken);
+            if (string.IsNullOrWhiteSpace(nombreEstado))
+            {
+                return false;
+            }
+
+            var tecnicoId = ResolverUsuarioResponsable(orden!, usuarioId);
+            await GuardarDiagnosticoAsync(orden!, dto, tecnicoId, cancellationToken);
+
+            orden!.IdEstadoServicio = dto.NuevoEstado;
+            orden.Diagnostico = dto.DiagnosticoDetallado;
+            if (dto.NuevoEstado == EstadoListoId)
+            {
+                orden.FechaCierre = DateTime.UtcNow;
+            }
+
+            var notaTexto = $"Diagnóstico actualizado: {dto.DiagnosticoDetallado}. Nuevo estado: {nombreEstado}. Requiere repuestos: {(dto.RequiereRepuestos ? "Sí" : "No")}.";
+            await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, cancellationToken);
+
+            return await _tecnicoRepo.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task<bool> AgregarNotaBitacoraAsync(AgregarNotaBitacoraDto dto, string? usuarioId = null, CancellationToken cancellationToken = default)
+        {
+            var orden = await _tecnicoRepo.GetOrdenParaActualizacionAsync(dto.OrdenId, cancellationToken);
+            if (!EsOrdenEditable(orden))
+            {
+                return false;
+            }
+
+            var tecnicoId = ResolverUsuarioResponsable(orden!, usuarioId);
+            await RegistrarSeguimientoAsync(orden!, tecnicoId, dto.Nota, cancellationToken);
+
+            return await _tecnicoRepo.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task<bool> FinalizarReparacionAsync(FinalizarReparacionDto dto, string? usuarioId = null, CancellationToken cancellationToken = default)
+        {
+            var orden = await _tecnicoRepo.GetOrdenParaActualizacionAsync(dto.OrdenId, cancellationToken);
+            if (!EsOrdenEditable(orden))
+            {
+                return false;
+            }
+
+            var tecnicoId = ResolverUsuarioResponsable(orden!, usuarioId);
+            await GuardarCierreDiagnosticoAsync(orden!, dto, tecnicoId, cancellationToken);
+
+            orden!.IdEstadoServicio = EstadoListoId;
+            orden.CostoTotal = dto.CostoFinal;
+            orden.FechaCierre = DateTime.UtcNow;
+
+            var notaTexto = $"Reparación finalizada con éxito. Solución: {dto.SolucionAplicada}. Costo total: {dto.CostoFinal:N2}.";
+            await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, cancellationToken);
+
+            return await _tecnicoRepo.SaveChangesAsync(cancellationToken);
+        }
+
+        private static bool EsOrdenEditable(OrdenServicio? orden)
+        {
+            return orden is not null && orden.EstadoServicio?.Nombre is not ("CANCELADO" or "ENTREGADO");
+        }
+
+        private static string ResolverUsuarioResponsable(OrdenServicio orden, string? usuarioId)
+        {
+            if (!string.IsNullOrWhiteSpace(usuarioId))
+            {
+                return usuarioId;
+            }
+
+            return orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
+        }
+
+        private async Task CrearOActualizarInicioDiagnosticoAsync(OrdenServicio orden, IniciarDiagnosticoDto dto, string tecnicoId, CancellationToken cancellationToken)
+        {
+            if (orden.DiagnosticoTecnico is null)
+            {
+                await _tecnicoRepo.AddDiagnosticoAsync(new DiagnosticoTecnico
                 {
                     OrdenId = dto.OrdenId,
-                    TecnicoId = dto.TecnicoId,
+                    TecnicoId = tecnicoId,
                     FallaReportada = dto.FallaReportada ?? orden.Diagnostico ?? orden.Observaciones,
                     DiagnosticoDetallado = "Inicio de diagnóstico técnico.",
                     FechaInicio = DateTime.UtcNow
-                };
-                await _tecnicoRepo.AddDiagnosticoAsync(diag);
-            }
-            else
-            {
-                orden.DiagnosticoTecnico.TecnicoId = dto.TecnicoId;
-                if (!string.IsNullOrWhiteSpace(dto.FallaReportada))
-                {
-                    orden.DiagnosticoTecnico.FallaReportada = dto.FallaReportada;
-                }
-                _tecnicoRepo.UpdateDiagnostico(orden.DiagnosticoTecnico);
+                }, cancellationToken);
+                return;
             }
 
-            // Sincronizar ambos estados (Enum y Relacional de BD)
-            orden.IdEstadoServicio = 2;
-            _tecnicoRepo.UpdateOrden(orden);
-
-            var notaTexto = $"Diagnóstico iniciado y asignado al técnico ID '{dto.TecnicoId}'.";
-
-            // Guardar en bitácora técnica
-            await _tecnicoRepo.AddBitacoraAsync(new BitacoraTecnica
+            orden.DiagnosticoTecnico.TecnicoId = tecnicoId;
+            if (!string.IsNullOrWhiteSpace(dto.FallaReportada))
             {
-                OrdenId = dto.OrdenId,
-                Nota = notaTexto,
-                FechaRegistro = DateTime.UtcNow
-            });
-
-            // Sincronizar en historial oficial de servicios del sistema
-            await _tecnicoRepo.AddHistorialAsync(new HistorialServicio
-            {
-                IdOrdenServicio = dto.OrdenId,
-                IdEstadoServicio = orden.IdEstadoServicio,
-                IdUsuario = dto.TecnicoId,
-                Comentario = notaTexto,
-                CreatedAt = DateTime.UtcNow
-            });
-
-            return await _tecnicoRepo.SaveChangesAsync();
+                orden.DiagnosticoTecnico.FallaReportada = dto.FallaReportada;
+            }
         }
 
-        public async Task<bool> RegistrarDiagnosticoAsync(RegistrarDiagnosticoDto dto)
+        private async Task GuardarDiagnosticoAsync(OrdenServicio orden, RegistrarDiagnosticoDto dto, string tecnicoId, CancellationToken cancellationToken)
         {
-            var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
-            if (orden == null) return false;
-            if (orden.EstadoServicio.Nombre is "CANCELADO" or "ENTREGADO") return false;
-
-            var tecnicoId = orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
-
-            if (orden.DiagnosticoTecnico == null)
+            if (orden.DiagnosticoTecnico is null)
             {
-                var diag = new DiagnosticoTecnico
+                await _tecnicoRepo.AddDiagnosticoAsync(new DiagnosticoTecnico
                 {
                     OrdenId = dto.OrdenId,
                     TecnicoId = tecnicoId,
@@ -188,121 +216,110 @@ namespace SGAT.Application.Services
                     CostoManoDeObra = dto.CostoManoDeObra,
                     CostoTotalEstimado = dto.CostoManoDeObra,
                     FechaInicio = DateTime.UtcNow
-                };
-                await _tecnicoRepo.AddDiagnosticoAsync(diag);
-            }
-            else
-            {
-                orden.DiagnosticoTecnico.DiagnosticoDetallado = dto.DiagnosticoDetallado;
-                orden.DiagnosticoTecnico.RequiereRepuestos = dto.RequiereRepuestos;
-                orden.DiagnosticoTecnico.RepuestosSugeridos = dto.RepuestosSugeridos;
-                orden.DiagnosticoTecnico.CostoManoDeObra = dto.CostoManoDeObra;
-                orden.DiagnosticoTecnico.CostoTotalEstimado = dto.CostoManoDeObra;
-                _tecnicoRepo.UpdateDiagnostico(orden.DiagnosticoTecnico);
+                }, cancellationToken);
+                return;
             }
 
-            // Sincronizar ambos estados y campo de diagnóstico de la orden
-            orden.IdEstadoServicio = dto.NuevoEstado;
-            orden.Diagnostico = dto.DiagnosticoDetallado;
-            _tecnicoRepo.UpdateOrden(orden);
-
-            var notaTexto = $"Diagnóstico actualizado: {dto.DiagnosticoDetallado}. Nuevo estado: {dto.NuevoEstado}. Requiere repuestos: {(dto.RequiereRepuestos ? "Sí" : "No")}.";
-
-            // Guardar en bitácora técnica
-            await _tecnicoRepo.AddBitacoraAsync(new BitacoraTecnica
-            {
-                OrdenId = dto.OrdenId,
-                Nota = notaTexto,
-                FechaRegistro = DateTime.UtcNow
-            });
-
-            // Sincronizar en historial oficial de servicios
-            await _tecnicoRepo.AddHistorialAsync(new HistorialServicio
-            {
-                IdOrdenServicio = dto.OrdenId,
-                IdEstadoServicio = orden.IdEstadoServicio,
-                IdUsuario = tecnicoId,
-                Comentario = notaTexto,
-                CreatedAt = DateTime.UtcNow
-            });
-
-            return await _tecnicoRepo.SaveChangesAsync();
+            orden.DiagnosticoTecnico.DiagnosticoDetallado = dto.DiagnosticoDetallado;
+            orden.DiagnosticoTecnico.RequiereRepuestos = dto.RequiereRepuestos;
+            orden.DiagnosticoTecnico.RepuestosSugeridos = dto.RepuestosSugeridos;
+            orden.DiagnosticoTecnico.CostoManoDeObra = dto.CostoManoDeObra;
+            orden.DiagnosticoTecnico.CostoTotalEstimado = dto.CostoManoDeObra;
         }
 
-        public async Task<bool> AgregarNotaBitacoraAsync(AgregarNotaBitacoraDto dto)
+        private async Task GuardarCierreDiagnosticoAsync(OrdenServicio orden, FinalizarReparacionDto dto, string tecnicoId, CancellationToken cancellationToken)
         {
-            var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
-            if (orden == null) return false;
-            if (orden.EstadoServicio.Nombre is "CANCELADO" or "ENTREGADO") return false;
-
-            var tecnicoId = orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
-
-            var nota = new BitacoraTecnica
+            if (orden.DiagnosticoTecnico is null)
             {
-                OrdenId = dto.OrdenId,
-                Nota = dto.Nota,
-                FechaRegistro = DateTime.UtcNow
+                await _tecnicoRepo.AddDiagnosticoAsync(new DiagnosticoTecnico
+                {
+                    OrdenId = dto.OrdenId,
+                    TecnicoId = tecnicoId,
+                    FallaReportada = orden.Diagnostico ?? orden.Observaciones,
+                    DiagnosticoDetallado = orden.Diagnostico ?? "Reparación finalizada.",
+                    SolucionAplicada = dto.SolucionAplicada,
+                    CostoTotalEstimado = dto.CostoFinal,
+                    FechaInicio = DateTime.UtcNow,
+                    FechaFinalizacion = DateTime.UtcNow
+                }, cancellationToken);
+                return;
+            }
+
+            orden.DiagnosticoTecnico.SolucionAplicada = dto.SolucionAplicada;
+            orden.DiagnosticoTecnico.FechaFinalizacion = DateTime.UtcNow;
+            orden.DiagnosticoTecnico.CostoTotalEstimado = dto.CostoFinal;
+        }
+
+        private async Task RegistrarSeguimientoAsync(OrdenServicio orden, string usuarioId, string notaTexto, CancellationToken cancellationToken)
+        {
+            var ahora = DateTime.UtcNow;
+            var notaBitacora = notaTexto.Length > 1000 ? notaTexto[..1000] : notaTexto;
+
+            await _tecnicoRepo.AddBitacoraAsync(new BitacoraTecnica
+            {
+                OrdenId = orden.IdOrdenServicio,
+                Nota = notaBitacora,
+                FechaRegistro = ahora
+            }, cancellationToken);
+
+            await _tecnicoRepo.AddHistorialAsync(new HistorialServicio
+            {
+                IdOrdenServicio = orden.IdOrdenServicio,
+                IdEstadoServicio = orden.IdEstadoServicio,
+                IdUsuario = usuarioId,
+                Comentario = notaTexto,
+                CreatedAt = ahora
+            }, cancellationToken);
+        }
+
+        private static DiagnosticoTecnicoDetalleDto? MapearDiagnostico(DiagnosticoTecnico? diagnostico)
+        {
+            if (diagnostico is null)
+            {
+                return null;
+            }
+
+            return new DiagnosticoTecnicoDetalleDto
+            {
+                Id = diagnostico.Id,
+                FallaReportada = diagnostico.FallaReportada,
+                DiagnosticoDetallado = diagnostico.DiagnosticoDetallado,
+                SolucionAplicada = diagnostico.SolucionAplicada,
+                RequiereRepuestos = diagnostico.RequiereRepuestos,
+                RepuestosSugeridos = diagnostico.RepuestosSugeridos,
+                CostoManoDeObra = diagnostico.CostoManoDeObra,
+                CostoTotalEstimado = diagnostico.CostoTotalEstimado,
+                FechaInicio = diagnostico.FechaInicio,
+                FechaFinalizacion = diagnostico.FechaFinalizacion,
+                TecnicoId = diagnostico.TecnicoId,
+                TecnicoNombre = diagnostico.Tecnico?.NombreCompleto ?? diagnostico.Tecnico?.UserName ?? "Técnico Asignado"
             };
-
-            await _tecnicoRepo.AddBitacoraAsync(nota);
-
-            // Sincronizar en historial oficial
-            await _tecnicoRepo.AddHistorialAsync(new HistorialServicio
-            {
-                IdOrdenServicio = dto.OrdenId,
-                IdEstadoServicio = orden.IdEstadoServicio,
-                IdUsuario = tecnicoId,
-                Comentario = dto.Nota,
-                CreatedAt = DateTime.UtcNow
-            });
-
-            return await _tecnicoRepo.SaveChangesAsync();
         }
 
-        public async Task<bool> FinalizarReparacionAsync(FinalizarReparacionDto dto)
+        private static List<BitacoraTecnicaItemDto> ConstruirHistorialUnificado(OrdenServicio orden)
         {
-            var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
-            if (orden == null) return false;
-            if (orden.EstadoServicio.Nombre is "CANCELADO" or "ENTREGADO") return false;
-
-            var tecnicoId = orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
-
-            if (orden.DiagnosticoTecnico != null)
+            var notasBitacora = orden.Bitacoras.Select(b => new BitacoraTecnicaItemDto
             {
-                orden.DiagnosticoTecnico.SolucionAplicada = dto.SolucionAplicada;
-                orden.DiagnosticoTecnico.FechaFinalizacion = DateTime.UtcNow;
-                orden.DiagnosticoTecnico.CostoTotalEstimado = dto.CostoFinal;
-                _tecnicoRepo.UpdateDiagnostico(orden.DiagnosticoTecnico);
-            }
-
-            // Sincronizar ambos estados y cierre
-            orden.IdEstadoServicio = 4;
-            orden.CostoTotal = dto.CostoFinal;
-            orden.FechaCierre = DateTime.UtcNow;
-            _tecnicoRepo.UpdateOrden(orden);
-
-            var notaTexto = $"Reparación finalizada con éxito. Solución: {dto.SolucionAplicada}. Costo total: {dto.CostoFinal:N2}.";
-
-            await _tecnicoRepo.AddBitacoraAsync(new BitacoraTecnica
-            {
-                OrdenId = dto.OrdenId,
-                Nota = notaTexto,
-                FechaRegistro = DateTime.UtcNow
+                Id = b.Id,
+                Nota = b.Nota,
+                FechaRegistro = b.FechaRegistro
             });
 
-            // Sincronizar en historial oficial
-            await _tecnicoRepo.AddHistorialAsync(new HistorialServicio
-            {
-                IdOrdenServicio = dto.OrdenId,
-                IdEstadoServicio = orden.IdEstadoServicio,
-                IdUsuario = tecnicoId,
-                Comentario = notaTexto,
-                CreatedAt = DateTime.UtcNow
-            });
+            var notasHistorial = orden.HistorialesServicio
+                .Where(h => !string.IsNullOrWhiteSpace(h.Comentario))
+                .Select(h => new BitacoraTecnicaItemDto
+                {
+                    Id = h.IdHistorialServicio,
+                    Nota = $"[{h.EstadoServicio?.Nombre ?? "Estado"}]: {h.Comentario}",
+                    FechaRegistro = h.CreatedAt
+                });
 
-            return await _tecnicoRepo.SaveChangesAsync();
+            return notasBitacora
+                .Concat(notasHistorial)
+                .GroupBy(n => n.Nota)
+                .Select(g => g.OrderByDescending(x => x.FechaRegistro).First())
+                .OrderByDescending(b => b.FechaRegistro)
+                .ToList();
         }
-
-        /// <summary>
     }
 }

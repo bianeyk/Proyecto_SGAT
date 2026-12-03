@@ -4,6 +4,7 @@ using SGAT.Domain.Entities;
 using SGAT.Infrastructure.Data;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace SGAT.Infrastructure.Repositories
@@ -17,7 +18,7 @@ namespace SGAT.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(int? estadoId = null, string? tecnicoId = null)
+        public async Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(int? estadoId = null, string? tecnicoId = null, CancellationToken cancellationToken = default)
         {
             var query = _context.OrdenesServicio
                 .AsNoTracking()
@@ -42,10 +43,10 @@ namespace SGAT.Infrastructure.Repositories
 
             return await query
                 .OrderByDescending(o => o.FechaIngreso)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
         }
 
-        public async Task<OrdenServicio?> GetDetalleOrdenAsync(int ordenId)
+        public async Task<OrdenServicio?> GetDetalleOrdenAsync(int ordenId, CancellationToken cancellationToken = default)
         {
             return await _context.OrdenesServicio
                 .AsNoTracking()
@@ -64,19 +65,36 @@ namespace SGAT.Infrastructure.Repositories
                     .ThenInclude(h => h.Usuario)
                 .Include(o => o.HistorialesServicio)
                     .ThenInclude(h => h.EstadoServicio)
-                .FirstOrDefaultAsync(o => o.IdOrdenServicio == ordenId);
+                .FirstOrDefaultAsync(o => o.IdOrdenServicio == ordenId, cancellationToken);
         }
 
-        public async Task<DiagnosticoTecnico?> GetDiagnosticoPorOrdenIdAsync(int ordenId)
+        public async Task<OrdenServicio?> GetOrdenParaActualizacionAsync(int ordenId, CancellationToken cancellationToken = default)
+        {
+            return await _context.OrdenesServicio
+                .Include(o => o.EstadoServicio)
+                .Include(o => o.DiagnosticoTecnico)
+                .FirstOrDefaultAsync(o => o.IdOrdenServicio == ordenId, cancellationToken);
+        }
+
+        public async Task<string?> GetNombreEstadoAsync(int estadoId, CancellationToken cancellationToken = default)
+        {
+            return await _context.EstadosServicio
+                .AsNoTracking()
+                .Where(e => e.IdEstadoServicio == estadoId)
+                .Select(e => e.Nombre)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        public async Task<DiagnosticoTecnico?> GetDiagnosticoPorOrdenIdAsync(int ordenId, CancellationToken cancellationToken = default)
         {
             return await _context.DiagnosticosTecnicos
                 .Include(d => d.Orden)
-                .FirstOrDefaultAsync(d => d.OrdenId == ordenId);
+                .FirstOrDefaultAsync(d => d.OrdenId == ordenId, cancellationToken);
         }
 
-        public async Task AddDiagnosticoAsync(DiagnosticoTecnico diagnostico)
+        public async Task AddDiagnosticoAsync(DiagnosticoTecnico diagnostico, CancellationToken cancellationToken = default)
         {
-            await _context.DiagnosticosTecnicos.AddAsync(diagnostico);
+            await _context.DiagnosticosTecnicos.AddAsync(diagnostico, cancellationToken);
         }
 
         public void UpdateDiagnostico(DiagnosticoTecnico diagnostico)
@@ -84,14 +102,14 @@ namespace SGAT.Infrastructure.Repositories
             _context.Entry(diagnostico).State = EntityState.Modified;
         }
 
-        public async Task AddBitacoraAsync(BitacoraTecnica bitacora)
+        public async Task AddBitacoraAsync(BitacoraTecnica bitacora, CancellationToken cancellationToken = default)
         {
-            await _context.BitacorasTecnicas.AddAsync(bitacora);
+            await _context.BitacorasTecnicas.AddAsync(bitacora, cancellationToken);
         }
 
-        public async Task AddHistorialAsync(HistorialServicio historial)
+        public async Task AddHistorialAsync(HistorialServicio historial, CancellationToken cancellationToken = default)
         {
-            await _context.HistorialServicios.AddAsync(historial);
+            await _context.HistorialServicios.AddAsync(historial, cancellationToken);
         }
 
         public void UpdateOrden(OrdenServicio orden)
@@ -99,9 +117,9 @@ namespace SGAT.Infrastructure.Repositories
             _context.Entry(orden).State = EntityState.Modified;
         }
 
-        public async Task<bool> SaveChangesAsync()
+        public async Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.SaveChangesAsync() > 0;
+            return await _context.SaveChangesAsync(cancellationToken) > 0;
         }
     }
 }

@@ -1237,11 +1237,6 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<string>("Diagnostico")
                         .HasColumnType("varchar(max)");
 
-                    b.Property<int>("EstadoOrden")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
                     b.Property<DateTime?>("FechaCierre")
                         .HasColumnType("datetime2");
 
