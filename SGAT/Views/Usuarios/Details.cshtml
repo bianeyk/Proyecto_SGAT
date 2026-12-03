@@ -1,128 +1,91 @@
 ﻿@model SGAT.Application.DTOs.Usuario.UsuarioDetalleDto
 
 @{
-    ViewData["Title"] = "Detalle del Usuario";
+    ViewData["Title"] = $"Usuario: {Model.NombreCompleto}";
 }
 
-<div class="container mt-4">
+<div class="py-3">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8 col-xl-7">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb small mb-0">
+                    <li class="breadcrumb-item"><a asp-action="Index" class="text-decoration-none">Usuarios</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">@Model.NombreCompleto</li>
+                </ol>
+            </nav>
 
-    <div class="card shadow-sm">
-
-        <div class="card-header bg-primary text-white">
-            <h4 class="mb-0">Detalle del Usuario</h4>
-        </div>
-
-        <div class="card-body">
-
-            <div class="row mb-3">
-                <div class="col-md-3 fw-bold">
-                    Nombre Completo
-                </div>
-
-                <div class="col-md-9">
-                    @Model.NombreCompleto
-                </div>
-            </div>
-
-            <div class="row mb-3">
-                <div class="col-md-3 fw-bold">
-                    Correo Electrónico
-                </div>
-
-                <div class="col-md-9">
-                    @Model.Email
-                </div>
-            </div>
-
-            <div class="row mb-3">
-
-                <div class="col-md-3 fw-bold">
-                    Estado
-                </div>
-
-                <div class="col-md-9">
-
+            <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h1 class="h5 fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                        <i class="bi bi-person-badge text-primary" aria-hidden="true"></i> Detalle del Usuario
+                    </h1>
                     @if (Model.Activo)
                     {
-                        <span class="badge bg-success">
-                            Activo
+                        <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">
+                            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Activo
                         </span>
                     }
                     else
                     {
-                        <span class="badge bg-danger">
-                            Inactivo
+                        <span class="badge rounded-pill bg-secondary-subtle text-secondary border border-secondary-subtle">
+                            <i class="bi bi-dash-circle me-1" aria-hidden="true"></i>Inactivo
                         </span>
                     }
-
                 </div>
 
+                <div class="card-body p-4">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4 text-muted small text-uppercase">Nombre completo</dt>
+                        <dd class="col-sm-8 fw-semibold text-break mb-3">@Model.NombreCompleto</dd>
+
+                        <dt class="col-sm-4 text-muted small text-uppercase">Correo electrónico</dt>
+                        <dd class="col-sm-8 text-break mb-3">
+                            <a href="mailto:@Model.Email" class="text-decoration-none">@Model.Email</a>
+                        </dd>
+
+                        <dt class="col-sm-4 text-muted small text-uppercase">Fecha de creación</dt>
+                        <dd class="col-sm-8 mb-3">@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd>
+
+                        <dt class="col-sm-4 text-muted small text-uppercase">Último acceso</dt>
+                        <dd class="col-sm-8 mb-3">@(Model.LastLoginAt?.ToString("dd/MM/yyyy HH:mm") ?? "Nunca ha iniciado sesión")</dd>
+
+                        <dt class="col-sm-4 text-muted small text-uppercase">Roles asignados</dt>
+                        <dd class="col-sm-8 mb-0">
+                            @if (Model.Roles.Any())
+                            {
+                                @foreach (var rol in Model.Roles)
+                                {
+                                    var color = rol switch
+                                    {
+                                        "Administrador" => "bg-danger-subtle text-danger border border-danger-subtle",
+                                        "Gerente" => "bg-primary-subtle text-primary border border-primary-subtle",
+                                        "Tecnico" => "bg-success-subtle text-success border border-success-subtle",
+                                        _ => "bg-secondary-subtle text-secondary border border-secondary-subtle"
+                                    };
+                                    <span class="badge rounded-pill @color me-1">@rol</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted">Sin roles asignados</span>
+                            }
+                        </dd>
+                    </dl>
+                </div>
+
+                <div class="card-footer bg-light border-top py-3 px-4 d-flex flex-wrap gap-2">
+                    <a asp-action="Edit"
+                       asp-route-id="@Model.Id"
+                       class="btn btn-primary d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-pencil-square" aria-hidden="true"></i> Editar
+                    </a>
+
+                    <a asp-action="Index"
+                       class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
+                    </a>
+                </div>
             </div>
-
-            <div class="row mb-3">
-
-                <div class="col-md-3 fw-bold">
-                    Fecha de Creación
-                </div>
-
-                <div class="col-md-9">
-                    @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")
-                </div>
-
-            </div>
-
-            <div class="row mb-3">
-
-                <div class="col-md-3 fw-bold">
-                    Último Acceso
-                </div>
-
-                <div class="col-md-9">
-
-                    @(Model.LastLoginAt?.ToString("dd/MM/yyyy HH:mm") ?? "Nunca ha iniciado sesión")
-
-                </div>
-
-            </div>
-
-            <div class="row mb-4">
-
-                <div class="col-md-3 fw-bold">
-                    Roles
-                </div>
-
-                <div class="col-md-9">
-
-                    @foreach (var rol in Model.Roles)
-                    {
-                        <span class="badge bg-primary me-1">
-                            @rol
-                        </span>
-                    }
-
-                </div>
-
-            </div>
-
-            <hr />
-
-            <a asp-action="Edit"
-               asp-route-id="@Model.Id"
-               class="btn btn-warning">
-
-                Editar
-
-            </a>
-
-            <a asp-action="Index"
-               class="btn btn-secondary">
-
-                Volver
-
-            </a>
-
         </div>
-
     </div>
-
 </div>

@@ -1,10 +1,5 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+﻿"use strict";
 
-// Write your JavaScript code.
-
-// Valida las búsquedas antes de enviarlas para mostrar un aviso amigable
-// sin reemplazar la página actual por una respuesta BadRequest.
 (function () {
     // Evita que la rueda del mouse o el gesto del touchpad cambien
     // accidentalmente los valores de los campos numéricos.
@@ -14,10 +9,10 @@
         }
     }, { passive: false });
 
+    // Validación amigable de búsquedas antes de enviar.
     const formulariosBusqueda = document.querySelectorAll(
-            'form.sg-buscador, form[data-validar-busqueda="true"]'
-        );
-    if (!formulariosBusqueda.length) return;
+        'form.sg-buscador, form[data-validar-busqueda="true"]'
+    );
 
     formulariosBusqueda.forEach(function (formulario) {
         formulario.addEventListener("submit", function (evento) {
@@ -25,18 +20,10 @@
             if (!entrada) return;
 
             const termino = entrada.value.trim();
+            const minimo = entrada.minLength > 0 ? entrada.minLength : 2;
+            const maximo = entrada.maxLength > 0 ? entrada.maxLength : 100;
 
-            const minimo = entrada.minLength > 0
-                ? entrada.minLength
-                : 2;
-
-            const maximo = entrada.maxLength > 0
-                ? entrada.maxLength
-                : 100;
-
-            if (termino.length === 0 ||
-                (termino.length >= minimo &&
-                    termino.length <= maximo)) {
+            if (termino.length === 0 || (termino.length >= minimo && termino.length <= maximo)) {
                 return;
             }
 
@@ -51,63 +38,139 @@
     });
 
     function mostrarAvisoBusqueda(mensaje) {
-
-        const avisoAnterior =
-            document.getElementById("avisoBusqueda");
-
+        const avisoAnterior = document.getElementById("avisoBusqueda");
         avisoAnterior?.remove();
 
         const aviso = document.createElement("div");
-
         aviso.id = "avisoBusqueda";
-
         aviso.className =
             "alert alert-warning alert-dismissible fade show " +
             "position-fixed top-0 end-0 m-3 shadow sg-aviso-busqueda";
-
         aviso.setAttribute("role", "alert");
 
         const icono = document.createElement("i");
-
         icono.className = "bi bi-exclamation-triangle me-2";
         icono.setAttribute("aria-hidden", "true");
 
         const texto = document.createElement("span");
-
         texto.textContent = mensaje;
 
         const boton = document.createElement("button");
-
         boton.type = "button";
         boton.className = "btn-close";
         boton.setAttribute("aria-label", "Cerrar");
-
         boton.addEventListener("click", function () {
             aviso.remove();
         });
 
         aviso.append(icono, texto, boton);
-
         document.body.appendChild(aviso);
 
         window.setTimeout(function () {
             aviso.remove();
         }, 4000);
     }
+
+    // Auto-envío para selectores de filtro marcados con data-auto-submit="true".
+    document.addEventListener("change", function (evento) {
+        const control = evento.target;
+        if (!(control instanceof HTMLElement) || control.dataset.autoSubmit !== "true") {
+            return;
+        }
+        const formulario = control.closest("form");
+        if (formulario) {
+            formulario.requestSubmit();
+        }
+    });
+
+    // Evita recorte de menús desplegables dentro de tablas (.table-responsive / .sg-panel).
+    document.addEventListener("DOMContentLoaded", function () {
+        if (typeof bootstrap === "undefined" || !bootstrap.Dropdown) {
+            return;
+        }
+        document.querySelectorAll('.sg-panel .dropdown-toggle, .table-responsive .dropdown-toggle').forEach(function (toggle) {
+            bootstrap.Dropdown.getOrCreateInstance(toggle, {
+                popperConfig: function (defaultConfig) {
+                    return Object.assign({}, defaultConfig, { strategy: "fixed" });
+                }
+            });
+        });
+    });
 })();
 
-// Confirmación de operaciones mediante formularios.
-document.addEventListener("submit", function (evento) {
+// Confirmación de operaciones mediante formularios (modal Bootstrap global).
+(function () {
+    let formularioPendiente = null;
 
-    const formulario = evento.target;
+    document.addEventListener("submit", function (evento) {
+        const formulario = evento.target;
+        if (!(formulario instanceof HTMLFormElement)) {
+            return;
+        }
 
-    if (!(formulario instanceof HTMLFormElement)) {
-        return;
-    }
+        if (formulario.dataset.confirmado === "true") {
+            delete formulario.dataset.confirmado;
+            return;
+        }
 
-    const mensaje = formulario.dataset.confirmacion;
+        let mensaje = formulario.dataset.confirmacion;
 
-    if (mensaje && !window.confirm(mensaje)) {
+        // Confirmación condicional por valor seleccionado (ej. estado CANCELADO).
+        if (!mensaje && formulario.dataset.confirmacionSiValor) {
+            const selector = formulario.dataset.confirmacionCampo;
+            const campo = selector ? formulario.querySelector(selector) : null;
+            if (campo && campo.value === formulario.dataset.confirmacionSiValor) {
+                mensaje = formulario.dataset.confirmacionMensaje || "¿Desea continuar con esta acción?";
+            }
+        }
+
+        if (!mensaje) {
+            return;
+        }
+
+        const modalEl = document.getElementById("modalConfirmacionGlobal");
+        const mensajeEl = document.getElementById("modalConfirmacionGlobalMensaje");
+
+        if (!modalEl || !mensajeEl || typeof bootstrap === "undefined") {
+            if (!window.confirm(mensaje)) {
+                evento.preventDefault();
+            }
+            return;
+        }
+
         evento.preventDefault();
-    }
-});
+        formularioPendiente = formulario;
+        mensajeEl.textContent = mensaje;
+
+        const btnConfirmar = document.getElementById("btnConfirmarAccionGlobal");
+        if (btnConfirmar) {
+            const esPositiva = /activar|reactivar/i.test(mensaje) && !/inactivar|desactivar|cancelar|baja/i.test(mensaje);
+            btnConfirmar.className = esPositiva ? "btn btn-success" : "btn btn-danger";
+        }
+
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+        const modalEl = document.getElementById("modalConfirmacionGlobal");
+        const btnConfirmar = document.getElementById("btnConfirmarAccionGlobal");
+        if (!modalEl || !btnConfirmar) {
+            return;
+        }
+
+        btnConfirmar.addEventListener("click", function () {
+            if (!formularioPendiente) {
+                return;
+            }
+            const formulario = formularioPendiente;
+            formularioPendiente = null;
+            formulario.dataset.confirmado = "true";
+            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            formulario.submit();
+        });
+
+        modalEl.addEventListener("hidden.bs.modal", function () {
+            formularioPendiente = null;
+        });
+    });
+})();

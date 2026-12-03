@@ -3,59 +3,237 @@
     ViewData["Title"] = "Categorías";
     bool producto = Model.Tipo == "producto";
     var controlador = producto ? "CategoriasProducto" : "CategoriasDispositivo";
-    var campoId = producto ? "IdCategoriaProducto" : "IdCategoriaDispositivo";
-    var maxDescripcion = producto ? 500 : 255;
+    var hayBusqueda = !string.IsNullOrWhiteSpace(Model.Termino);
+    var totalPaginas = Math.Max(1, (int)Math.Ceiling(Model.Total / 25.0));
 }
-<div class="container py-4">
-    <h1>Categorías</h1>
-    <nav class="nav nav-tabs mb-3" aria-label="Tipo de categoría">
-        <a asp-action="Index" asp-route-tipo="producto" class="nav-link @(producto ? "active" : "")" aria-current="@(producto ? "page" : null)">Categorías de Productos</a>
-        <a asp-action="Index" asp-route-tipo="dispositivo" class="nav-link @(!producto ? "active" : "")" aria-current="@(!producto ? "page" : null)">Categorías de Equipos / Dispositivos</a>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <span class="sg-eyebrow d-inline-block"><i class="bi bi-collection me-1" aria-hidden="true"></i>Catálogo</span>
+            <h1 class="sg-titulo">Categorías</h1>
+            <p class="sg-sub">
+                @(producto
+                    ? "Administra las categorías disponibles para el inventario de productos."
+                    : "Administra las categorías de equipos y dispositivos atendidos en el taller.")
+            </p>
+        </div>
+
+        <a asp-controller="@controlador" asp-action="Create" class="btn sg-btn-primario">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            @(producto ? "Nueva categoría de producto" : "Nueva categoría de equipo")
+        </a>
+    </div>
+
+    <nav class="nav nav-tabs mt-4 mb-3 flex-wrap" aria-label="Tipo de categoría">
+        <a asp-action="Index" asp-route-tipo="producto"
+           class="nav-link @(producto ? "active fw-semibold" : "text-secondary")"
+           aria-current="@(producto ? "page" : null)">
+            <i class="bi bi-box-seam me-1" aria-hidden="true"></i> Productos
+        </a>
+        <a asp-action="Index" asp-route-tipo="dispositivo"
+           class="nav-link @(!producto ? "active fw-semibold" : "text-secondary")"
+           aria-current="@(!producto ? "page" : null)">
+            <i class="bi bi-laptop me-1" aria-hidden="true"></i> Equipos y dispositivos
+        </a>
     </nav>
-    @if (TempData["Success"] is not null) { <div class="alert alert-success" role="status">@TempData["Success"]</div> }
-    @if (TempData["Error"] is not null) { <div class="alert alert-danger" role="alert">@TempData["Error"]</div> }
-    <p>@(producto ? "Inventario de productos" : "Equipos del taller") · @Model.Total categorías · @Model.Activas activas · @Model.Inactivas inactivas</p>
-    <form asp-action="Index" method="get" class="sg-buscador d-flex gap-2 mb-3">
-        <input type="hidden" name="tipo" value="@Model.Tipo" />
-        <input class="form-control" type="search" name="termino" value="@Model.Termino" maxlength="100" aria-label="Buscar por inicio del nombre" placeholder="Buscar por inicio del nombre" />
-        <button class="btn btn-primary">Buscar</button><a asp-action="Index" asp-route-tipo="@Model.Tipo" class="btn btn-outline-secondary">Limpiar</a>
-    </form>
-    <details class="card p-3 mb-3">
-        <summary>Nueva categoría</summary>
-        <form asp-controller="@controlador" asp-action="Create" method="post" class="mt-2">
-            <label class="d-block">Nombre<input class="form-control" name="Nombre" required maxlength="100" /></label>
-            <label class="d-block">Descripción<textarea class="form-control" name="Descripcion" maxlength="@maxDescripcion"></textarea></label>
-            <label><input type="checkbox" name="Activo" value="true" checked /> Activa</label>
-            <input name="Activo" type="hidden" value="false" />
-            <button class="btn btn-primary">Crear</button>
-        </form>
-    </details>
-    <div class="table-responsive"><table class="table align-middle">
-        <thead><tr><th>Nombre</th><th>Descripción</th><th>Estado</th><th>Acciones</th></tr></thead>
-        <tbody>
-        @foreach (var fila in Model.Filas)
-        {
-            <tr><td>@fila.Nombre</td><td>@(fila.Descripcion ?? "Sin descripción")</td><td>@(fila.Activo ? "Activa" : "Inactiva")</td><td>
-                <details><summary>Editar</summary>
-                    <form asp-controller="@controlador" asp-action="Edit" asp-route-id="@fila.Id" method="post">
-                        <input type="hidden" name="@campoId" value="@fila.Id" />
-                        <input type="hidden" name="Activo" value="@fila.Activo.ToString()" />
-                        <label class="d-block">Nombre<input class="form-control" name="Nombre" required maxlength="100" value="@fila.Nombre" /></label>
-                        <label class="d-block">Descripción<textarea class="form-control" name="Descripcion" maxlength="@maxDescripcion">@fila.Descripcion</textarea></label>
-                        <button class="btn btn-sm btn-primary">Guardar</button>
-                    </form>
-                </details>
-                <form asp-controller="@controlador" asp-action="ActivarDesactivar" asp-route-id="@fila.Id" method="post">
-                    <button class="btn btn-sm btn-outline-secondary">@(fila.Activo ? "Desactivar" : "Activar")</button>
-                </form>
-            </td></tr>
-        }
-        @if (Model.Filas.Count == 0) { <tr><td colspan="4">No se encontraron categorías.</td></tr> }
-        </tbody>
-    </table></div>
-    <nav aria-label="Paginación de categorías" class="d-flex gap-3">
-        @if (Model.Pagina > 1) { <a asp-action="Index" asp-route-tipo="@Model.Tipo" asp-route-termino="@Model.Termino" asp-route-pagina="@(Model.Pagina - 1)">Anterior</a> }
-        <span>Página @Model.Pagina</span>
-        @if (Model.Pagina < 10_000 && Model.Pagina * 25 < Model.Total) { <a asp-action="Index" asp-route-tipo="@Model.Tipo" asp-route-termino="@Model.Termino" asp-route-pagina="@(Model.Pagina + 1)">Siguiente</a> }
-    </nav>
+
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mb-3" role="status">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <div>@TempData["Success"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <div>@TempData["Error"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    @if (Model.Total > 0 || hayBusqueda)
+    {
+        <div class="sg-stats">
+            <div class="sg-stat">
+                <span class="sg-stat-label">Total de categorías</span>
+                <span class="sg-stat-val">@Model.Total</span>
+            </div>
+            <div class="sg-stat">
+                <span class="sg-stat-label text-success">Activas</span>
+                <span class="sg-stat-val text-success">@Model.Activas</span>
+            </div>
+            <div class="sg-stat">
+                <span class="sg-stat-label">Inactivas</span>
+                <span class="sg-stat-val text-secondary">@Model.Inactivas</span>
+            </div>
+        </div>
+
+        <div class="sg-toolbar">
+            <form asp-action="Index" method="get" class="sg-buscador" role="search">
+                <input type="hidden" name="tipo" value="@Model.Tipo" />
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" name="termino" value="@Model.Termino"
+                       maxlength="100"
+                       aria-label="Buscar por inicio del nombre"
+                       placeholder="Buscar por inicio del nombre" />
+                @if (hayBusqueda)
+                {
+                    <a asp-action="Index" asp-route-tipo="@Model.Tipo"
+                       class="sg-limpiar" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
+                        <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+                    </a>
+                }
+                <button type="submit" class="sg-buscar">Buscar</button>
+            </form>
+        </div>
+    }
+
+    @if (Model.Filas.Count == 0)
+    {
+        <div class="sg-panel sg-vacio">
+            <div class="sg-vacio-ico">
+                <i class="bi @(hayBusqueda ? "bi-search" : "bi-collection")" aria-hidden="true"></i>
+            </div>
+            @if (hayBusqueda)
+            {
+                <h2>Sin resultados para "@Model.Termino"</h2>
+                <p>No se encontraron categorías que comiencen por ese texto.</p>
+                <a asp-action="Index" asp-route-tipo="@Model.Tipo" class="btn btn-outline-secondary">Ver todas las categorías</a>
+            }
+            else
+            {
+                <h2>Aún no hay categorías registradas</h2>
+                <p>Crea la primera categoría para organizar este catálogo.</p>
+                <a asp-controller="@controlador" asp-action="Create" class="btn sg-btn-primario">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Crear categoría
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="sg-panel">
+            <div class="table-responsive">
+                <table class="sg-tabla">
+                    <thead>
+                        <tr>
+                            <th>Categoría</th>
+                            <th class="d-none d-md-table-cell">Descripción</th>
+                            <th>Estado</th>
+                            <th class="text-end"><span class="visually-hidden">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var fila in Model.Filas)
+                        {
+                            <tr class="@(fila.Activo ? "" : "sg-inactiva")">
+                                <td>
+                                    <span class="sg-nombre d-block text-break">@fila.Nombre</span>
+                                    <span class="sg-doc d-md-none text-break sg-clamp-2">
+                                        @(string.IsNullOrWhiteSpace(fila.Descripcion) ? "Sin descripción" : fila.Descripcion)
+                                    </span>
+                                </td>
+                                <td class="d-none d-md-table-cell sg-dato text-break">
+                                    @if (string.IsNullOrWhiteSpace(fila.Descripcion))
+                                    {
+                                        <span class="sg-vacio-dato">Sin descripción</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="sg-clamp-2">@fila.Descripcion</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="sg-estado @(fila.Activo ? "activo" : "inactivo")">
+                                        @(fila.Activo ? "Activa" : "Inactiva")
+                                    </span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <div class="sg-acciones">
+                                        <a asp-controller="@controlador"
+                                           asp-action="Edit"
+                                           asp-route-id="@fila.Id"
+                                           class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                                           title="Editar categoría"
+                                           aria-label="Editar categoría @fila.Nombre">
+                                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                                            <span class="d-none d-sm-inline">Editar</span>
+                                        </a>
+
+                                        <form asp-controller="@controlador"
+                                              asp-action="ActivarDesactivar"
+                                              asp-route-id="@fila.Id"
+                                              method="post"
+                                              class="d-inline m-0"
+                                              data-confirmacion="@(fila.Activo ? $"¿Desea dar de baja la categoría '{fila.Nombre}'?" : $"¿Desea reactivar la categoría '{fila.Nombre}'?")">
+                                            <button type="submit"
+                                                    class="btn btn-sm @(fila.Activo ? "btn-outline-danger" : "btn-outline-success") d-inline-flex align-items-center gap-1"
+                                                    title="@(fila.Activo ? "Dar de baja" : "Reactivar")"
+                                                    aria-label="@(fila.Activo ? $"Dar de baja la categoría {fila.Nombre}" : $"Reactivar la categoría {fila.Nombre}")">
+                                                <i class="bi @(fila.Activo ? "bi-slash-circle" : "bi-arrow-counterclockwise")" aria-hidden="true"></i>
+                                                <span class="d-none d-sm-inline">@(fila.Activo ? "Dar de baja" : "Reactivar")</span>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="sg-pie">
+                Mostrando <strong>@Model.Filas.Count</strong> de @Model.Total @(Model.Total == 1 ? "categoría" : "categorías")
+            </div>
+        </div>
+    }
+
+    @if (totalPaginas > 1)
+    {
+        <nav aria-label="Paginación de categorías" class="mt-3">
+            <ul class="pagination justify-content-center flex-wrap mb-0">
+                @if (Model.Pagina > 1)
+                {
+                    <li class="page-item">
+                        <a class="page-link" asp-action="Index" asp-route-tipo="@Model.Tipo" asp-route-termino="@Model.Termino" asp-route-pagina="@(Model.Pagina - 1)">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    <li class="page-item disabled">
+                        <span class="page-link" aria-disabled="true"><i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior</span>
+                    </li>
+                }
+
+                <li class="page-item active">
+                    <span class="page-link" aria-current="page">Página @Model.Pagina de @totalPaginas</span>
+                </li>
+
+                @if (Model.Pagina < 10_000 && Model.Pagina < totalPaginas)
+                {
+                    <li class="page-item">
+                        <a class="page-link" asp-action="Index" asp-route-tipo="@Model.Tipo" asp-route-termino="@Model.Termino" asp-route-pagina="@(Model.Pagina + 1)">
+                            Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    <li class="page-item disabled">
+                        <span class="page-link" aria-disabled="true">Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
 </div>

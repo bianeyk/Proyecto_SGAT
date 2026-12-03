@@ -7,78 +7,125 @@
     var pendientes = ordenes.Count(o => o.EstadoValor == 1);
     var enProceso = ordenes.Count(o => o.EstadoValor is 2 or 3 or 7);
     var finalizados = ordenes.Count(o => o.EstadoValor == 4);
+    var cerradas = ordenes.Count(o => o.EstadoValor is 5 or 6);
+
+    (string Clase, string Etiqueta) EstadoOrdenBadge(string? estado) => estado?.ToUpperInvariant() switch
+    {
+        "RECIBIDO" => ("recibido", "Recibido"),
+        "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
+        "BODEGA" => ("bodega", "Esperando Repuestos"),
+        "EN_REPARACION" => ("en-reparacion", "En Reparación"),
+        "LISTO" => ("listo", "Listo / Finalizado"),
+        "ENTREGADO" => ("entregado", "Entregado"),
+        "CANCELADO" => ("cancelado", "Cancelado"),
+        _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
+    };
 }
 
-<div class="container-fluid py-3">
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
 
-    <!-- Encabezado y Métricas -->
-    <div class="row align-items-center mb-4 g-3">
-        <div class="col-md-6">
-            <h2 class="fw-bold text-secondary mb-1">
-                <i class="bi bi-tools text-primary me-2"></i>Taller de Servicio Técnico
-            </h2>
-            <p class="text-muted m-0 small">Control de diagnósticos, reparaciones y bitácora técnica de equipos.</p>
+<div class="sg-modulo mx-auto mt-3 mb-5">
+
+    <!-- Encabezado -->
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+            <h1 class="sg-titulo d-flex align-items-center gap-2">
+                <i class="bi bi-tools text-primary" aria-hidden="true"></i> Taller de Servicio Técnico
+            </h1>
+            <p class="sg-sub">Control de diagnósticos, reparaciones y bitácora técnica de equipos.</p>
         </div>
-        <div class="col-md-6 text-md-end">
-            <button type="button" id="btnActualizarOrdenes" class="btn btn-outline-primary btn-sm me-2">
-                <i class="bi bi-arrow-clockwise me-1"></i> Actualizar
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="OrdenesServicio" asp-action="Index" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+                <i class="bi bi-clipboard-check" aria-hidden="true"></i> Órdenes de servicio
+            </a>
+            <button type="button" id="btnActualizarOrdenes" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar
             </button>
         </div>
+    </div>
+
+    <!-- Alertas TempData y aviso de éxito post-recarga -->
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mb-3" role="status">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <div>@TempData["Success"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <div>@TempData["Error"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+    <div id="alertaTecnicoExito" class="alert alert-success sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mb-3 d-none" role="status">
+        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+        <div id="alertaTecnicoExitoTexto"></div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
 
     <!-- Tarjetas de Resumen -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-4 border-primary">
-                <div class="d-flex justify-content-between align-items-center">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-4 border-primary h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2">
                     <div>
-                        <span class="text-muted small fw-semibold">Total Órdenes</span>
-                        <h3 class="fw-bold mb-0 text-dark">@total</h3>
+                        <span class="text-muted small fw-semibold d-block">Total en tablero</span>
+                        <span class="fs-3 fw-bold text-dark">@total</span>
+                        @if (cerradas > 0)
+                        {
+                            <span class="d-block text-muted small">@cerradas cerradas</span>
+                        }
                     </div>
-                    <div class="bg-primary bg-opacity-10 text-primary p-2 rounded-circle fs-4">
-                        <i class="bi bi-clipboard-data"></i>
+                    <div class="bg-primary bg-opacity-10 text-primary p-2 rounded-circle fs-4 d-none d-sm-flex">
+                        <i class="bi bi-clipboard-data" aria-hidden="true"></i>
                     </div>
                 </div>
             </div>
         </div>
 
         <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-4 border-secondary">
-                <div class="d-flex justify-content-between align-items-center">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-4 border-secondary h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2">
                     <div>
-                        <span class="text-muted small fw-semibold">Pendientes Revisión</span>
-                        <h3 class="fw-bold mb-0 text-secondary">@pendientes</h3>
+                        <span class="text-muted small fw-semibold d-block">Pendientes revisión</span>
+                        <span class="fs-3 fw-bold text-secondary">@pendientes</span>
                     </div>
-                    <div class="bg-secondary bg-opacity-10 text-secondary p-2 rounded-circle fs-4">
-                        <i class="bi bi-hourglass-split"></i>
+                    <div class="bg-secondary bg-opacity-10 text-secondary p-2 rounded-circle fs-4 d-none d-sm-flex">
+                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
                     </div>
                 </div>
             </div>
         </div>
 
         <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-4 border-warning">
-                <div class="d-flex justify-content-between align-items-center">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-4 border-warning h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2">
                     <div>
-                        <span class="text-muted small fw-semibold">En Proceso / Taller</span>
-                        <h3 class="fw-bold mb-0 text-warning">@enProceso</h3>
+                        <span class="text-muted small fw-semibold d-block">En proceso / Taller</span>
+                        <span class="fs-3 fw-bold text-warning">@enProceso</span>
                     </div>
-                    <div class="bg-warning bg-opacity-10 text-warning p-2 rounded-circle fs-4">
-                        <i class="bi bi-wrench-adjustable"></i>
+                    <div class="bg-warning bg-opacity-10 text-warning p-2 rounded-circle fs-4 d-none d-sm-flex">
+                        <i class="bi bi-wrench-adjustable" aria-hidden="true"></i>
                     </div>
                 </div>
             </div>
         </div>
 
         <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-4 border-success">
-                <div class="d-flex justify-content-between align-items-center">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-4 border-success h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2">
                     <div>
-                        <span class="text-muted small fw-semibold">Finalizadas</span>
-                        <h3 class="fw-bold mb-0 text-success">@finalizados</h3>
+                        <span class="text-muted small fw-semibold d-block">Listas / Finalizadas</span>
+                        <span class="fs-3 fw-bold text-success">@finalizados</span>
                     </div>
-                    <div class="bg-success bg-opacity-10 text-success p-2 rounded-circle fs-4">
-                        <i class="bi bi-check-circle"></i>
+                    <div class="bg-success bg-opacity-10 text-success p-2 rounded-circle fs-4 d-none d-sm-flex">
+                        <i class="bi bi-check-circle" aria-hidden="true"></i>
                     </div>
                 </div>
             </div>
@@ -89,16 +136,18 @@
     <div class="card border-0 shadow-sm rounded-3 mb-4">
         <div class="card-body p-3">
             <div class="row g-2 align-items-center">
-                <div class="col-md-7">
+                <div class="col-12 col-md-7">
+                    <label for="filtroTexto" class="visually-hidden">Buscar órdenes en el tablero</label>
                     <div class="input-group">
                         <span class="input-group-text bg-light border-end-0 text-muted">
-                            <i class="bi bi-search"></i>
+                            <i class="bi bi-search" aria-hidden="true"></i>
                         </span>
-                        <input type="text" id="filtroTexto" class="form-control bg-light border-start-0 ps-0" 
-                               placeholder="Buscar por código de orden, dispositivo, marca o modelo..."/>
+                        <input type="search" id="filtroTexto" class="form-control bg-light border-start-0 ps-0"
+                               placeholder="Buscar por código de orden, dispositivo, marca o modelo..." />
                     </div>
                 </div>
-                <div class="col-md-5">
+                <div class="col-12 col-md-5">
+                    <label for="filtroEstadoSelect" class="visually-hidden">Filtrar por estado</label>
                     <select id="filtroEstadoSelect" class="form-select bg-light">
                         <option value="">Todos los Estados</option>
                         <option value="RECIBIDO">Recibido / Pendiente</option>
@@ -115,26 +164,26 @@
     </div>
 
     <!-- Tabla de Órdenes Técnicas -->
-    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+    <div class="sg-panel">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" id="tablaOrdenes">
-                <thead class="table-light text-secondary small text-uppercase">
+            <table class="sg-tabla" id="tablaOrdenes">
+                <thead>
                     <tr>
-                        <th class="ps-3">N° Orden</th>
-                        <th>Fecha Ingreso</th>
+                        <th>N° Orden</th>
+                        <th class="d-none d-lg-table-cell">Fecha Ingreso</th>
                         <th>Dispositivo / Equipo</th>
-                        <th>Modelo</th>
-                        <th>Falla Reportada</th>
-                        <th class="text-center">Estado</th>
-                        <th class="text-end pe-3">Acciones Técnicas</th>
+                        <th class="d-none d-md-table-cell">Modelo</th>
+                        <th class="d-none d-xl-table-cell">Falla Reportada</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y">
+                <tbody>
                     @if (!ordenes.Any())
                     {
                         <tr>
                             <td colspan="7" class="text-center py-5 text-muted">
-                                <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                                <i class="bi bi-inbox fs-1 d-block mb-2" aria-hidden="true"></i>
                                 No se encontraron órdenes de servicio técnico en el sistema.
                             </td>
                         </tr>
@@ -143,82 +192,64 @@
                     {
                         @foreach (var o in ordenes)
                         {
+                            var ordenCerrada = o.Estado is "ENTREGADO" or "CANCELADO";
+                            var badge = EstadoOrdenBadge(o.Estado);
                             <tr class="fila-orden" data-estado="@o.Estado">
-                                <td class="ps-3 fw-bold text-primary">
-                                    <i class="bi bi-file-earmark-text me-1"></i>@o.NumeroOrden
+                                <td class="text-nowrap">
+                                    <a asp-controller="Tecnico" asp-action="Detalle" asp-route-id="@o.Id" class="sg-nombre d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-file-earmark-text text-primary" aria-hidden="true"></i>@o.NumeroOrden
+                                    </a>
+                                    <span class="sg-doc d-lg-none d-block">@o.FechaIngreso.ToString("dd/MM/yyyy HH:mm")</span>
                                 </td>
-                                <td class="small text-muted">
+                                <td class="d-none d-lg-table-cell sg-doc text-nowrap">
                                     @o.FechaIngreso.ToString("dd/MM/yyyy HH:mm")
                                 </td>
                                 <td>
-                                    <strong>@o.Dispositivo</strong>
-                                    <div class="small text-muted">@o.Marca</div>
+                                    <strong class="d-block text-break">@o.Dispositivo</strong>
+                                    <span class="sg-doc">@o.Marca</span>
+                                    <span class="sg-doc d-md-none"> · @o.Modelo</span>
                                 </td>
-                                <td>
+                                <td class="d-none d-md-table-cell">
                                     <span class="badge bg-light text-dark border">@o.Modelo</span>
                                 </td>
-                                <td class="small text-muted columna-falla">
+                                <td class="d-none d-xl-table-cell small text-muted columna-falla">
                                     <div class="text-truncate" title="@o.FallaReportada">
                                         @(string.IsNullOrWhiteSpace(o.FallaReportada) ? "Sin detalles" : o.FallaReportada)
                                     </div>
                                 </td>
-                                <td class="text-center">
-                                    @switch (o.Estado)
-                                    {
-                                        case "RECIBIDO":
-                                            <span class="badge bg-secondary">Recibido</span>
-                                            break;
-                                        case "DIAGNOSTICO":
-                                            <span class="badge bg-info text-dark">En Diagnóstico</span>
-                                            break;
-                                        case "BODEGA":
-                                            <span class="badge bg-warning text-dark">Esperando Repuestos</span>
-                                            break;
-                                        case "EN_REPARACION":
-                                            <span class="badge bg-primary">En Reparación</span>
-                                            break;
-                                        case "LISTO":
-                                            <span class="badge bg-success">Listo / Finalizado</span>
-                                            break;
-                                        case "ENTREGADO":
-                                            <span class="badge bg-dark">Entregado</span>
-                                            break;
-                                        case "CANCELADO":
-                                            <span class="badge bg-danger">Cancelado</span>
-                                            break;
-                                        default:
-                                            <span class="badge bg-light text-dark">@o.Estado</span>
-                                            break;
-                                    }
+                                <td>
+                                    <span class="sg-orden-estado @badge.Clase">@badge.Etiqueta</span>
                                 </td>
-                                <td class="text-end pe-3">
-                                    @{
-                                        var ordenCerrada = o.Estado is "ENTREGADO" or "CANCELADO";
-                                    }
-                                    <div class="btn-group btn-group-sm">
-                                        <!-- Ver Detalle -->
-                                        <a href="/Tecnico/Detalle/@o.Id" class="btn btn-light border text-primary" title="Ver Detalle Completo">
-                                            <i class="bi bi-eye"></i>
+                                <td class="text-end text-nowrap">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Acciones para orden @o.NumeroOrden">
+                                        <a asp-controller="Tecnico" asp-action="Detalle" asp-route-id="@o.Id"
+                                           class="btn btn-light border text-primary"
+                                           title="Ver detalle completo"
+                                           aria-label="Ver detalle completo de @o.NumeroOrden">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
                                         </a>
 
                                         @if (!ordenCerrada)
                                         {
-                                            <!-- Diagnosticar -->
-                                            <button type="button" class="btn btn-light border text-warning" title="Registrar Diagnóstico"
+                                            <button type="button" class="btn btn-light border text-warning"
+                                                    title="Registrar diagnóstico"
+                                                    aria-label="Registrar diagnóstico de @o.NumeroOrden"
                                                     data-accion="diagnostico" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                                <i class="bi bi-search"></i>
+                                                <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
                                             </button>
 
-                                            <!-- Bitácora -->
-                                            <button type="button" class="btn btn-light border text-info" title="Agregar Nota a Bitácora"
+                                            <button type="button" class="btn btn-light border text-primary"
+                                                    title="Agregar nota a bitácora"
+                                                    aria-label="Agregar nota a bitácora de @o.NumeroOrden"
                                                     data-accion="bitacora" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                                <i class="bi bi-journal-text"></i>
+                                                <i class="bi bi-journal-text" aria-hidden="true"></i>
                                             </button>
 
-                                            <!-- Finalizar Reparación -->
-                                            <button type="button" class="btn btn-light border text-success" title="Finalizar Reparación"
+                                            <button type="button" class="btn btn-light border text-success"
+                                                    title="Finalizar reparación"
+                                                    aria-label="Finalizar reparación de @o.NumeroOrden"
                                                     data-accion="finalizar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                                <i class="bi bi-check2-circle"></i>
+                                                <i class="bi bi-check2-circle" aria-hidden="true"></i>
                                             </button>
                                         }
                                     </div>
@@ -229,135 +260,162 @@
                 </tbody>
             </table>
         </div>
+
+        <div class="sg-vacio sg-vacio-filtro d-none" id="sinFiltro">
+            <div class="sg-vacio-ico">
+                <i class="bi bi-search" aria-hidden="true"></i>
+            </div>
+            <h2>Sin órdenes que coincidan</h2>
+            <p>Ajusta el texto de búsqueda o el estado seleccionado.</p>
+            <button type="button" id="btnLimpiarFiltrosTecnico" class="btn btn-outline-secondary btn-sm">
+                Limpiar filtros
+            </button>
+        </div>
+
+        @if (ordenes.Any())
+        {
+            <div class="sg-pie" aria-live="polite">
+                Mostrando <strong id="visiblesOrdenes">@total</strong> de @total @(total == 1 ? "orden" : "órdenes")
+            </div>
+        }
     </div>
 </div>
 
-<!-- ======================================================== -->
-<!-- MODAL: REGISTRAR DIAGNÓSTICO                             -->
-<!-- ======================================================== -->
-<div class="modal fade" id="modalDiagnostico" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+<!-- MODAL: REGISTRAR DIAGNÓSTICO -->
+<div class="modal fade" id="modalDiagnostico" tabindex="-1" aria-labelledby="modalDiagnosticoTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg rounded-4">
-            <div class="modal-header bg-warning bg-opacity-10 border-0">
-                <h5 class="modal-title fw-bold text-dark">
-                    <i class="bi bi-search me-2 text-warning"></i>Registrar Diagnóstico Técnico
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-            <div class="modal-body p-4">
-                <input type="hidden" id="diagOrdenId" />
-                <div class="mb-3">
-                    <label class="form-label small text-muted">Orden de Servicio:</label>
-                    <input type="text" id="diagNumOrden" class="form-control-plaintext fw-bold" readonly />
+            <form id="formDiagnostico" novalidate>
+                <div class="modal-header bg-warning bg-opacity-10 border-0">
+                    <h5 class="modal-title fw-bold text-dark" id="modalDiagnosticoTitulo">
+                        <i class="bi bi-clipboard2-pulse me-2 text-warning" aria-hidden="true"></i>Registrar Diagnóstico Técnico
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Diagnóstico Detallado <span class="text-danger">*</span></label>
-                    <textarea id="diagDetallado" class="form-control" rows="3" maxlength="2000" required placeholder="Describe los hallazgos técnicos..."></textarea>
+                <div class="modal-body p-4">
+                    <div id="diagError" class="alert alert-danger small d-none" role="alert"></div>
+                    <input type="hidden" id="diagOrdenId" />
+
+                    <div class="mb-3">
+                        <label for="diagNumOrden" class="form-label small text-muted">Orden de Servicio:</label>
+                        <input type="text" id="diagNumOrden" class="form-control-plaintext fw-bold" readonly />
+                    </div>
+                    <div class="mb-3">
+                        <label for="diagDetallado" class="form-label fw-semibold">Diagnóstico Detallado <span class="text-danger">*</span></label>
+                        <textarea id="diagDetallado" class="form-control" rows="3" minlength="3" maxlength="2000" required placeholder="Describe los hallazgos técnicos..."></textarea>
+                        <div class="invalid-feedback">Ingresa un diagnóstico detallado (entre 3 y 2000 caracteres).</div>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input cursor-pointer" type="checkbox" id="diagRequiereRepuestos">
+                        <label class="form-check-label fw-semibold cursor-pointer" for="diagRequiereRepuestos">¿Requiere Repuestos?</label>
+                    </div>
+                    <div class="mb-3 d-none" id="divRepuestosSugeridos">
+                        <label for="diagRepuestosSugeridos" class="form-label fw-semibold">Repuestos Sugeridos</label>
+                        <input type="text" id="diagRepuestosSugeridos" class="form-control" maxlength="1000" placeholder="Ej. Batería 3.7V, Pantalla IPS..." />
+                    </div>
+                    <div class="mb-3">
+                        <label for="diagManoObra" class="form-label fw-semibold">Costo Mano de Obra ($)</label>
+                        <input type="number" step="0.01" min="0" max="99999999.99" id="diagManoObra" class="form-control" value="0.00" />
+                        <div class="invalid-feedback">Ingresa un costo válido mayor o igual a 0.</div>
+                    </div>
+                    <div class="mb-0">
+                        <label for="diagNuevoEstado" class="form-label fw-semibold">Nuevo Estado de la Orden</label>
+                        <select id="diagNuevoEstado" class="form-select" required>
+                            <option value="2">En Diagnóstico</option>
+                            <option value="7">En Bodega / Esperando Repuestos</option>
+                            <option value="3" selected>En Reparación</option>
+                            <option value="4">Listo / Finalizado</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="form-check form-switch mb-3">
-                    <input class="form-check-input" type="checkbox" id="diagRequiereRepuestos">
-                    <label class="form-check-label fw-semibold" for="diagRequiereRepuestos">¿Requiere Repuestos?</label>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnGuardarDiagnostico" class="btn btn-warning fw-bold px-4">
+                        Guardar Diagnóstico
+                    </button>
                 </div>
-                <div class="mb-3 d-none" id="divRepuestosSugeridos">
-                    <label class="form-label fw-semibold">Repuestos Sugeridos</label>
-                    <input type="text" id="diagRepuestosSugeridos" class="form-control" maxlength="1000" placeholder="Ej. Batería 3.7V, Pantalla IPS..." />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Costo Mano de Obra ($)</label>
-                    <input type="number" step="0.01" min="0" max="99999999.99" id="diagManoObra" class="form-control" value="0.00" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Nuevo Estado de la Orden</label>
-                    <select id="diagNuevoEstado" class="form-select" required>
-                        <option value="2">En Diagnóstico</option>
-                        <option value="7">En Bodega / Esperando Repuestos</option>
-                        <option value="3" selected>En Reparación</option>
-                        <option value="4">Listo / Finalizado</option>
-                    </select>
-                </div>
-            </div>
-            <div class="modal-footer border-0 p-4 pt-0">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" id="btnGuardarDiagnostico" class="btn btn-warning fw-bold px-4">
-                    Guardar Diagnóstico
-                </button>
-            </div>
+            </form>
         </div>
     </div>
 </div>
 
-<!-- ======================================================== -->
-<!-- MODAL: AGREGAR NOTA A BITÁCORA                          -->
-<!-- ======================================================== -->
-<div class="modal fade" id="modalBitacora" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+<!-- MODAL: AGREGAR NOTA A BITÁCORA -->
+<div class="modal fade" id="modalBitacora" tabindex="-1" aria-labelledby="modalBitacoraTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg rounded-4">
-            <div class="modal-header bg-info bg-opacity-10 border-0">
-                <h5 class="modal-title fw-bold text-dark">
-                    <i class="bi bi-journal-text me-2 text-info"></i>Bitácora de Seguimiento
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-            <div class="modal-body p-4">
-                <input type="hidden" id="bitacoraOrdenId" />
-                <div class="mb-3">
-                    <label class="form-label small text-muted">Orden de Servicio:</label>
-                    <input type="text" id="bitacoraNumOrden" class="form-control-plaintext fw-bold" readonly />
+            <form id="formBitacora" novalidate>
+                <div class="modal-header bg-primary bg-opacity-10 border-0">
+                    <h5 class="modal-title fw-bold text-dark" id="modalBitacoraTitulo">
+                        <i class="bi bi-journal-text me-2 text-primary" aria-hidden="true"></i>Bitácora de Seguimiento
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Nota o Avance <span class="text-danger">*</span></label>
-                    <textarea id="bitacoraNota" class="form-control" rows="3" maxlength="1000" required placeholder="Escribe el avance técnico o novedad..."></textarea>
+                <div class="modal-body p-4">
+                    <div id="bitacoraError" class="alert alert-danger small d-none" role="alert"></div>
+                    <input type="hidden" id="bitacoraOrdenId" />
+
+                    <div class="mb-3">
+                        <label for="bitacoraNumOrden" class="form-label small text-muted">Orden de Servicio:</label>
+                        <input type="text" id="bitacoraNumOrden" class="form-control-plaintext fw-bold" readonly />
+                    </div>
+                    <div class="mb-0">
+                        <label for="bitacoraNota" class="form-label fw-semibold">Nota o Avance <span class="text-danger">*</span></label>
+                        <textarea id="bitacoraNota" class="form-control" rows="3" minlength="2" maxlength="1000" required placeholder="Escribe el avance técnico o novedad..."></textarea>
+                        <div class="invalid-feedback">Ingresa una nota de entre 2 y 1000 caracteres.</div>
+                    </div>
                 </div>
-            </div>
-            <div class="modal-footer border-0 p-4 pt-0">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" id="btnGuardarBitacora" class="btn btn-info text-white fw-bold px-4">
-                    Agregar Nota
-                </button>
-            </div>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnGuardarBitacora" class="btn btn-primary fw-semibold px-4">
+                        Agregar Nota
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
 
-<!-- ======================================================== -->
-<!-- MODAL: FINALIZAR REPARACIÓN                             -->
-<!-- ======================================================== -->
-<div class="modal fade" id="modalFinalizar" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+<!-- MODAL: FINALIZAR REPARACIÓN -->
+<div class="modal fade" id="modalFinalizar" tabindex="-1" aria-labelledby="modalFinalizarTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg rounded-4">
-            <div class="modal-header bg-success bg-opacity-10 border-0">
-                <h5 class="modal-title fw-bold text-dark">
-                    <i class="bi bi-check2-circle me-2 text-success"></i>Finalizar Reparación
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-            <div class="modal-body p-4">
-                <input type="hidden" id="finOrdenId" />
-                <div class="mb-3">
-                    <label class="form-label small text-muted">Orden de Servicio:</label>
-                    <input type="text" id="finNumOrden" class="form-control-plaintext fw-bold text-success" readonly />
+            <form id="formFinalizar" novalidate>
+                <div class="modal-header bg-success bg-opacity-10 border-0">
+                    <h5 class="modal-title fw-bold text-dark" id="modalFinalizarTitulo">
+                        <i class="bi bi-check2-circle me-2 text-success" aria-hidden="true"></i>Finalizar Reparación
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Solución Aplicada <span class="text-danger">*</span></label>
-                    <textarea id="finSolucion" class="form-control" rows="3" maxlength="2000" required placeholder="Describe el trabajo realizado y componentes reemplazados..."></textarea>
+                <div class="modal-body p-4">
+                    <div id="finError" class="alert alert-danger small d-none" role="alert"></div>
+                    <input type="hidden" id="finOrdenId" />
+
+                    <div class="mb-3">
+                        <label for="finNumOrden" class="form-label small text-muted">Orden de Servicio:</label>
+                        <input type="text" id="finNumOrden" class="form-control-plaintext fw-bold text-success" readonly />
+                    </div>
+                    <div class="mb-3">
+                        <label for="finSolucion" class="form-label fw-semibold">Solución Aplicada <span class="text-danger">*</span></label>
+                        <textarea id="finSolucion" class="form-control" rows="3" minlength="3" maxlength="2000" required placeholder="Describe el trabajo realizado y componentes reemplazados..."></textarea>
+                        <div class="invalid-feedback">Describe la solución aplicada (entre 3 y 2000 caracteres).</div>
+                    </div>
+                    <div class="mb-0">
+                        <label for="finCosto" class="form-label fw-semibold">Costo Total Final ($) <span class="text-danger">*</span></label>
+                        <input type="number" step="0.01" min="0" max="99999999.99" id="finCosto" class="form-control" placeholder="0.00" required />
+                        <div class="invalid-feedback">Ingresa un costo final válido mayor o igual a 0.</div>
+                    </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Costo Total Final ($) <span class="text-danger">*</span></label>
-                    <input type="number" step="0.01" min="0" max="99999999.99" id="finCosto" class="form-control" placeholder="0.00" required />
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnGuardarFinalizacion" class="btn btn-success fw-semibold px-4">
+                        Completar Reparación
+                    </button>
                 </div>
-            </div>
-            <div class="modal-footer border-0 p-4 pt-0">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" id="btnGuardarFinalizacion" class="btn btn-success fw-bold px-4">
-                    Completar Reparación
-                </button>
-            </div>
+            </form>
         </div>
     </div>
 </div>
 
 @section Scripts {
-    <script src="~/js/tecnico/index.js"
-            asp-append-version="true">
-    </script>
+    <script src="~/js/tecnico/index.js" asp-append-version="true"></script>
 }

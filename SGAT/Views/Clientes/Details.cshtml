@@ -2,90 +2,256 @@
 @{
     var cliente = Model.Cliente;
     ViewData["Title"] = cliente.Nombre;
-    var paginas = (int)Math.Ceiling(Model.Equipos.TotalCount / 25m);
+    var paginas = Math.Max(1, (int)Math.Ceiling(Model.Equipos.TotalCount / 25m));
 }
+
 @section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/cliente-detalle.css" asp-append-version="true" />
 }
-<div class="ficha-cliente mx-auto py-3">
-    <a asp-action="Index" class="text-secondary text-decoration-none">Clientes</a>
-    <header class="d-flex justify-content-between align-items-start flex-wrap gap-2 my-3">
-        <div><h1 class="h3 fw-bold mb-0">@cliente.Nombre</h1><span class="text-muted">@cliente.NumDocumento</span></div>
-        <div class="d-flex gap-2">
-            <a asp-action="Edit" asp-route-id="@cliente.IdCliente" class="btn btn-light border">Editar</a>
+
+<div class="sg-modulo ficha-cliente mx-auto py-3">
+    <a asp-action="Index" class="sg-volver">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Clientes
+    </a>
+
+    <header class="d-flex justify-content-between align-items-start flex-wrap gap-2 my-2">
+        <div>
+            <h1 class="sg-titulo text-break">@cliente.Nombre</h1>
+            <span class="sg-doc">Documento: @cliente.NumDocumento</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Edit" asp-route-id="@cliente.IdCliente" class="btn sg-btn-primario">
+                <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+            </a>
             @if (cliente.Activo && (User.IsInRole("Gerente") || User.IsInRole("Administrador")))
             {
-                <a asp-action="Delete" asp-route-id="@cliente.IdCliente" class="btn btn-outline-danger">Dar de baja</a>
+                <a asp-action="Delete" asp-route-id="@cliente.IdCliente" class="btn btn-outline-danger d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-person-dash" aria-hidden="true"></i> Dar de baja
+                </a>
             }
         </div>
     </header>
+
     @if (TempData["Success"] is not null)
-    { <div class="alert alert-success" role="status">@TempData["Success"]</div> }
+    {
+        <div class="alert alert-success sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mt-3" role="status">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <div>@TempData["Success"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
     @if (TempData["Error"] is not null)
-    { <div class="alert alert-danger" role="alert">@TempData["Error"]</div> }
+    {
+        <div class="alert alert-danger sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mt-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <div>@TempData["Error"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    @if (!cliente.Activo)
+    {
+        <div class="alert alert-light border d-flex align-items-center gap-2 small text-muted mt-3 mb-0" role="note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <span>Este cliente está inactivo. Reactívalo desde <strong>Editar</strong> para registrar nuevos equipos u órdenes de servicio.</span>
+        </div>
+    }
 
     <section class="card ficha-panel my-4" aria-labelledby="datos">
         <h2 id="datos" class="card-header ficha-titulo">Datos del cliente</h2>
-        <dl class="row g-3 m-0 p-4 pt-2">
-            <div class="col-sm-6"><dt>Teléfono</dt><dd><a href="tel:@cliente.Telefono">@cliente.Telefono</a></dd></div>
-            <div class="col-sm-6"><dt>Correo electrónico</dt><dd>
-                @if (!string.IsNullOrEmpty(cliente.Email)) { <a href="mailto:@cliente.Email">@cliente.Email</a> }
-                else { <span>—</span> }
-            </dd></div>
-            <div class="col-sm-6"><dt>Dirección</dt><dd>@(cliente.Direccion ?? "—")</dd></div>
-            <div class="col-6 col-sm-3"><dt>Colaborador</dt><dd>@(cliente.EsColaborador ? "Sí" : "No")</dd></div>
-            <div class="col-6 col-sm-3"><dt>Estado</dt><dd><span class="badge rounded-pill @(cliente.Activo ? "activo" : "bg-secondary")">● @(cliente.Activo ? "Activo" : "Inactivo")</span></dd></div>
-            <div class="col-sm-6"><dt>Registrado</dt><dd>@cliente.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
-            <div class="col-sm-6"><dt>Última actualización</dt><dd>@(cliente.UpdatedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd></div>
+        <dl class="row g-3 m-0 p-3 p-sm-4">
+            <div class="col-12 col-sm-6">
+                <dt>Teléfono</dt>
+                <dd>
+                    @if (!string.IsNullOrWhiteSpace(cliente.Telefono))
+                    {
+                        <a href="tel:@cliente.Telefono">@cliente.Telefono</a>
+                    }
+                    else
+                    {
+                        <span class="sg-vacio-dato">—</span>
+                    }
+                </dd>
+            </div>
+            <div class="col-12 col-sm-6">
+                <dt>Correo electrónico</dt>
+                <dd>
+                    @if (!string.IsNullOrWhiteSpace(cliente.Email))
+                    {
+                        <a href="mailto:@cliente.Email">@cliente.Email</a>
+                    }
+                    else
+                    {
+                        <span class="sg-vacio-dato">—</span>
+                    }
+                </dd>
+            </div>
+            <div class="col-12 col-sm-6">
+                <dt>Dirección</dt>
+                <dd>
+                    @if (!string.IsNullOrWhiteSpace(cliente.Direccion))
+                    {
+                        @cliente.Direccion
+                    }
+                    else
+                    {
+                        <span class="sg-vacio-dato">—</span>
+                    }
+                </dd>
+            </div>
+            <div class="col-6 col-sm-3">
+                <dt>Colaborador</dt>
+                <dd>@(cliente.EsColaborador ? "Sí" : "No")</dd>
+            </div>
+            <div class="col-6 col-sm-3">
+                <dt>Estado</dt>
+                <dd>
+                    <span class="sg-estado @(cliente.Activo ? "activo" : "inactivo")">
+                        @(cliente.Activo ? "Activo" : "Inactivo")
+                    </span>
+                </dd>
+            </div>
+            <div class="col-12 col-sm-6">
+                <dt>Registrado</dt>
+                <dd>@cliente.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd>
+            </div>
+            <div class="col-12 col-sm-6">
+                <dt>Última actualización</dt>
+                <dd>@(cliente.UpdatedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+            </div>
         </dl>
     </section>
 
     <section class="card ficha-panel" id="equipos" aria-labelledby="titulo-equipos">
-        <div class="card-header d-flex align-items-center justify-content-between gap-2">
-            <h2 id="titulo-equipos" class="ficha-titulo mb-0">Equipos <span class="badge bg-light text-secondary border">@Model.Equipos.TotalCount</span></h2>
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h2 id="titulo-equipos" class="ficha-titulo mb-0">
+                Equipos <span class="badge bg-light text-secondary border ms-1">@Model.Equipos.TotalCount</span>
+            </h2>
             @if (cliente.Activo)
-            { <a asp-controller="Equipos" asp-action="Crear" asp-route-idCliente="@cliente.IdCliente" class="btn btn-primary">+ Agregar equipo</a> }
+            {
+                <a asp-controller="Equipos" asp-action="Crear" asp-route-idCliente="@cliente.IdCliente" class="btn sg-btn-primario btn-sm">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar equipo
+                </a>
+            }
         </div>
         @if (Model.Equipos.TotalCount == 0)
         {
-            <div class="text-center py-5 px-3">
-                <p class="text-muted">Este cliente aún no tiene equipos registrados.</p>
+            <div class="sg-vacio">
+                <div class="sg-vacio-ico">
+                    <i class="bi bi-laptop" aria-hidden="true"></i>
+                </div>
+                <h2>Sin equipos registrados</h2>
+                <p>Este cliente aún no tiene dispositivos asociados.</p>
+                @if (cliente.Activo)
+                {
+                    <a asp-controller="Equipos" asp-action="Crear" asp-route-idCliente="@cliente.IdCliente" class="btn sg-btn-primario">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar primer equipo
+                    </a>
+                }
             </div>
         }
         else
         {
-            <div class="table-responsive"><table class="table align-middle mb-0">
-                <thead><tr><th>Equipo</th><th>Serial</th><th>Estado</th><th>Acciones</th></tr></thead>
-                <tbody>
-                @foreach (var e in Model.Equipos.Items)
-                {
-                    <tr><td><strong>@e.Marca @e.Modelo</strong><small class="d-block text-muted">@e.Categoria</small></td>
-                        <td>@(e.Serial ?? "Sin serial")</td><td>@(e.Activo ? "Activo" : "Inactivo")</td>
-                        <td><a asp-controller="Equipos" asp-action="Details" asp-route-id="@e.IdEquipo">Ver</a>
-                            @if (cliente.Activo)
-                            { <a class="ms-2" asp-controller="Equipos" asp-action="Editar" asp-route-id="@e.IdEquipo">Editar</a> }
-                            @if (cliente.Activo && e.Activo)
-                            { <a class="ms-2" asp-controller="OrdenesServicio" asp-action="Create" asp-route-idEquipo="@e.IdEquipo">Nueva orden</a> }
-                            @if (User.IsInRole("Administrador") || User.IsInRole("Gerente"))
-                            {
-                                <form asp-controller="Equipos" asp-action="CambiarEstado" asp-route-id="@e.IdEquipo" method="post" class="d-inline">
-                                    <input type="hidden" name="version" value="@e.Version" />
-                                    <input type="hidden" name="activo" value="@((!e.Activo).ToString().ToLowerInvariant())" />
-                                    <button class="btn btn-sm btn-outline-secondary">@(e.Activo ? "Dar de baja" : "Activar")</button>
-                                </form>
-                            }
-                        </td></tr>
-                }
-                </tbody>
-            </table></div>
-            @if (Model.Pagina > 1 || paginas > 1)
+            <div class="table-responsive">
+                <table class="sg-tabla align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Equipo</th>
+                            <th class="d-none d-sm-table-cell">Serial</th>
+                            <th>Estado</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var e in Model.Equipos.Items)
+                        {
+                            <tr class="@(e.Activo ? "" : "sg-inactiva")">
+                                <td>
+                                    <a asp-controller="Equipos" asp-action="Details" asp-route-id="@e.IdEquipo" class="sg-nombre d-block">@e.Marca @e.Modelo</a>
+                                    <small class="sg-doc d-block">@e.Categoria</small>
+                                    <small class="sg-doc d-sm-none">@(string.IsNullOrWhiteSpace(e.Serial) ? "Sin serial" : e.Serial)</small>
+                                </td>
+                                <td class="d-none d-sm-table-cell sg-dato">
+                                    @(string.IsNullOrWhiteSpace(e.Serial) ? "Sin serial" : e.Serial)
+                                </td>
+                                <td>
+                                    <span class="sg-estado @(e.Activo ? "activo" : "inactivo")">
+                                        @(e.Activo ? "Activo" : "Inactivo")
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex flex-wrap justify-content-end align-items-center gap-2">
+                                        <a asp-controller="Equipos" asp-action="Details" asp-route-id="@e.IdEquipo" class="btn btn-sm btn-outline-secondary">Ver</a>
+                                        @if (cliente.Activo)
+                                        {
+                                            <a asp-controller="Equipos" asp-action="Editar" asp-route-id="@e.IdEquipo" class="btn btn-sm btn-outline-primary">Editar</a>
+                                        }
+                                        @if (cliente.Activo && e.Activo)
+                                        {
+                                            <a asp-controller="OrdenesServicio" asp-action="Create" asp-route-idEquipo="@e.IdEquipo" class="btn btn-sm btn-primary">Nueva orden</a>
+                                        }
+                                        @if (User.IsInRole("Administrador") || User.IsInRole("Gerente"))
+                                        {
+                                            <form asp-controller="Equipos"
+                                                  asp-action="CambiarEstado"
+                                                  asp-route-id="@e.IdEquipo"
+                                                  method="post"
+                                                  class="d-inline m-0"
+                                                  data-confirmacion="@(e.Activo ? $"¿Desea dar de baja el equipo {e.Marca} {e.Modelo}?" : $"¿Desea activar el equipo {e.Marca} {e.Modelo}?")">
+                                                <input type="hidden" name="version" value="@e.Version" />
+                                                <input type="hidden" name="activo" value="@((!e.Activo).ToString().ToLowerInvariant())" />
+                                                <button type="submit" class="btn btn-sm @(e.Activo ? "btn-outline-danger" : "btn-outline-success")">
+                                                    @(e.Activo ? "Dar de baja" : "Activar")
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (paginas > 1)
             {
-                <nav class="p-3 d-flex gap-3" aria-label="Páginas de equipos">
-                    @if (Model.Pagina > 1)
-                    { <a asp-action="Details" asp-route-id="@cliente.IdCliente" asp-route-pagina="@(Model.Pagina - 1)" asp-fragment="equipos">Anterior</a> }
-                    <span>Página @Model.Pagina</span>
-                    @if (Model.Pagina < paginas && Model.Pagina < 1000)
-                    { <a asp-action="Details" asp-route-id="@cliente.IdCliente" asp-route-pagina="@(Model.Pagina + 1)" asp-fragment="equipos">Siguiente</a> }
+                <nav class="p-3 border-top bg-light" aria-label="Páginas de equipos">
+                    <ul class="pagination pagination-sm justify-content-center flex-wrap mb-0">
+                        @if (Model.Pagina <= 1)
+                        {
+                            <li class="page-item disabled">
+                                <span class="page-link" aria-disabled="true"><i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior</span>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="page-item">
+                                <a class="page-link" asp-action="Details" asp-route-id="@cliente.IdCliente" asp-route-pagina="@(Model.Pagina - 1)" asp-fragment="equipos">
+                                    <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                                </a>
+                            </li>
+                        }
+
+                        <li class="page-item active">
+                            <span class="page-link" aria-current="page">Página @Model.Pagina de @paginas</span>
+                        </li>
+
+                        @if (Model.Pagina >= paginas || Model.Pagina >= 1000)
+                        {
+                            <li class="page-item disabled">
+                                <span class="page-link" aria-disabled="true">Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="page-item">
+                                <a class="page-link" asp-action="Details" asp-route-id="@cliente.IdCliente" asp-route-pagina="@(Model.Pagina + 1)" asp-fragment="equipos">
+                                    Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                        }
+                    </ul>
                 </nav>
             }
         }

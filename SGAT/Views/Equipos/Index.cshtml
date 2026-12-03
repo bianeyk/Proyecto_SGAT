@@ -1,32 +1,180 @@
 @model SGAT.Application.DTOs.Paginacion.PagedResult<SGAT.Application.DTOs.Equipo.EquipoListadoDto>
-@{ ViewData["Title"] = "Equipos"; int pagina = ViewBag.Pagina; }
-<div class="container py-4">
-    <h1>Equipos</h1>
-    <p class="text-muted">Los equipos nuevos se registran desde la ficha del cliente propietario.</p>
-    <form asp-action="Index" method="get" class="sg-buscador d-flex gap-2 mb-3">
-        <input type="search" name="termino" value="@ViewBag.Termino" maxlength="100" class="form-control"
-               aria-label="Buscar equipos" placeholder="Inicio de serial, modelo, marca, nombre o documento del cliente" />
-        <button class="btn btn-primary">Buscar</button><a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
-    </form>
-    <div class="table-responsive"><table class="table align-middle">
-        <thead><tr><th>Equipo</th><th>Serial</th><th>Cliente</th><th>Estado</th><th>Acciones</th></tr></thead>
-        <tbody>
-        @foreach (var e in Model.Items)
-        {
-            <tr><td>@e.Marca @e.Modelo</td><td>@(e.Serial ?? "Sin serial")</td>
-                <td>@e.Cliente — @e.Documento</td><td>@(e.Activo ? "Activo" : "Inactivo")</td>
-                <td><a asp-action="Details" asp-route-id="@e.IdEquipo">Hoja de vida</a>
-                    <a class="ms-2" asp-controller="Clientes" asp-action="Details" asp-route-id="@e.IdCliente">Ver cliente</a>
-                    @if (e.Activo && e.ClienteActivo)
-                    { <a class="ms-2" asp-controller="OrdenesServicio" asp-action="Create" asp-route-idEquipo="@e.IdEquipo">Nueva orden</a> }
-                </td></tr>
-        }
-        @if (Model.Items.Count == 0) { <tr><td colspan="5">No se encontraron equipos.</td></tr> }
-        </tbody>
-    </table></div>
-    <nav aria-label="Paginación de equipos" class="d-flex gap-3">
-        @if (pagina > 1) { <a asp-action="Index" asp-route-termino="@ViewBag.Termino" asp-route-pagina="@(pagina - 1)">Anterior</a> }
-        <span>Página @pagina · @Model.TotalCount resultados</span>
-        @if (pagina < 1000 && pagina * 25 < Model.TotalCount) { <a asp-action="Index" asp-route-termino="@ViewBag.Termino" asp-route-pagina="@(pagina + 1)">Siguiente</a> }
-    </nav>
+@{
+    ViewData["Title"] = "Equipos";
+    int pagina = ViewBag.Pagina;
+    var termino = ViewBag.Termino as string;
+    var hayBusqueda = !string.IsNullOrWhiteSpace(termino);
+    var totalPaginas = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / 25m));
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <h1 class="sg-titulo">Equipos</h1>
+            <p class="sg-sub">
+                Consulta la hoja de vida y el historial de servicios. Los equipos nuevos se registran desde la
+                <a asp-controller="Clientes" asp-action="Index" class="text-decoration-none fw-medium">ficha del cliente propietario</a>.
+            </p>
+        </div>
+    </div>
+
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mt-3 mb-0" role="status">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <div>@TempData["Success"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mt-3 mb-0" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <div>@TempData["Error"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    @if (Model.TotalCount > 0 || hayBusqueda)
+    {
+        <div class="sg-toolbar">
+            <form asp-action="Index" method="get" class="sg-buscador" role="search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" name="termino" value="@termino" maxlength="100"
+                       aria-label="Buscar equipos"
+                       placeholder="Serial, modelo, marca, cliente o documento" />
+                @if (hayBusqueda)
+                {
+                    <a asp-action="Index" class="sg-limpiar" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
+                        <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+                    </a>
+                }
+                <button type="submit" class="sg-buscar">Buscar</button>
+            </form>
+        </div>
+    }
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="sg-panel sg-vacio mt-3">
+            <div class="sg-vacio-ico">
+                <i class="bi @(hayBusqueda ? "bi-search" : "bi-laptop")" aria-hidden="true"></i>
+            </div>
+            @if (hayBusqueda)
+            {
+                <h2>Sin resultados para "@termino"</h2>
+                <p>No se encontraron equipos que coincidan con el criterio de búsqueda.</p>
+                <a asp-action="Index" class="btn btn-outline-secondary">Ver todos los equipos</a>
+            }
+            else
+            {
+                <h2>Aún no hay equipos registrados</h2>
+                <p>Selecciona un cliente para registrar su primer equipo en el taller.</p>
+                <a asp-controller="Clientes" asp-action="Index" class="btn sg-btn-primario">
+                    <i class="bi bi-people" aria-hidden="true"></i> Ir a Clientes
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="sg-panel">
+            <div class="table-responsive">
+                <table class="sg-tabla">
+                    <thead>
+                        <tr>
+                            <th>Equipo</th>
+                            <th class="d-none d-md-table-cell">Serial</th>
+                            <th class="d-none d-lg-table-cell">Cliente</th>
+                            <th>Estado</th>
+                            <th class="text-end"><span class="visually-hidden">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var e in Model.Items)
+                        {
+                            <tr class="@(e.Activo ? "" : "sg-inactiva")">
+                                <td>
+                                    <a asp-action="Details" asp-route-id="@e.IdEquipo" class="sg-nombre d-block text-break">@e.Marca @e.Modelo</a>
+                                    <span class="sg-doc d-md-none d-block">@(string.IsNullOrWhiteSpace(e.Serial) ? "Sin serial" : e.Serial)</span>
+                                    <span class="sg-doc d-lg-none d-block">@e.Cliente</span>
+                                </td>
+                                <td class="d-none d-md-table-cell sg-dato">
+                                    @(string.IsNullOrWhiteSpace(e.Serial) ? "Sin serial" : e.Serial)
+                                </td>
+                                <td class="d-none d-lg-table-cell sg-dato">
+                                    <a asp-controller="Clientes" asp-action="Details" asp-route-id="@e.IdCliente">@e.Cliente</a>
+                                    <span class="sg-doc d-block">@e.Documento</span>
+                                </td>
+                                <td>
+                                    <span class="sg-estado @(e.Activo ? "activo" : "inactivo")">
+                                        @(e.Activo ? "Activo" : "Inactivo")
+                                    </span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <div class="sg-acciones justify-content-end">
+                                        <a asp-action="Details" asp-route-id="@e.IdEquipo" class="btn btn-sm btn-outline-secondary">Hoja de vida</a>
+                                        <a asp-controller="Clientes" asp-action="Details" asp-route-id="@e.IdCliente" class="btn btn-sm btn-outline-primary d-none d-sm-inline-flex">Cliente</a>
+                                        @if (e.Activo && e.ClienteActivo)
+                                        {
+                                            <a asp-controller="OrdenesServicio" asp-action="Create" asp-route-idEquipo="@e.IdEquipo" class="btn btn-sm btn-primary">Nueva orden</a>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="sg-pie">
+                Mostrando <strong>@Model.Items.Count</strong> de @Model.TotalCount @(Model.TotalCount == 1 ? "equipo" : "equipos")
+            </div>
+        </div>
+    }
+
+    @if (totalPaginas > 1)
+    {
+        <nav aria-label="Paginación de equipos" class="mt-3">
+            <ul class="pagination justify-content-center flex-wrap mb-0">
+                @if (pagina > 1)
+                {
+                    <li class="page-item">
+                        <a class="page-link" asp-action="Index" asp-route-termino="@termino" asp-route-pagina="@(pagina - 1)">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    <li class="page-item disabled">
+                        <span class="page-link" aria-disabled="true"><i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior</span>
+                    </li>
+                }
+
+                <li class="page-item active">
+                    <span class="page-link" aria-current="page">Página @pagina de @totalPaginas</span>
+                </li>
+
+                @if (pagina < 1000 && pagina < totalPaginas)
+                {
+                    <li class="page-item">
+                        <a class="page-link" asp-action="Index" asp-route-termino="@termino" asp-route-pagina="@(pagina + 1)">
+                            Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    <li class="page-item disabled">
+                        <span class="page-link" aria-disabled="true">Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
 </div>

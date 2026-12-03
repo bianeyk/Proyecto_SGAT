@@ -1,6 +1,7 @@
 ﻿"use strict";
 
 document.addEventListener("DOMContentLoaded", function () {
+    mostrarMensajePendiente();
 
     document.getElementById("btnActualizarOrdenes")
         ?.addEventListener("click", function () {
@@ -13,133 +14,175 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("filtroEstadoSelect")
         ?.addEventListener("change", filtrarTabla);
 
+    document.getElementById("btnLimpiarFiltrosTecnico")
+        ?.addEventListener("click", function () {
+            const texto = document.getElementById("filtroTexto");
+            const estado = document.getElementById("filtroEstadoSelect");
+            if (texto) texto.value = "";
+            if (estado) estado.value = "";
+            filtrarTabla();
+            texto?.focus();
+        });
+
     document.getElementById("diagRequiereRepuestos")
         ?.addEventListener("change", toggleRepuestosSugeridos);
 
-    document.getElementById("btnGuardarDiagnostico")
-        ?.addEventListener("click", guardarDiagnostico);
+    document.getElementById("formDiagnostico")
+        ?.addEventListener("submit", function (evento) {
+            evento.preventDefault();
+            guardarDiagnostico();
+        });
 
-    document.getElementById("btnGuardarBitacora")
-        ?.addEventListener("click", guardarBitacora);
+    document.getElementById("formBitacora")
+        ?.addEventListener("submit", function (evento) {
+            evento.preventDefault();
+            guardarBitacora();
+        });
 
-    document.getElementById("btnGuardarFinalizacion")
-        ?.addEventListener("click", guardarFinalizacion);
+    document.getElementById("formFinalizar")
+        ?.addEventListener("submit", function (evento) {
+            evento.preventDefault();
+            guardarFinalizacion();
+        });
 
     const tabla = document.getElementById("tablaOrdenes");
-
     tabla?.addEventListener("click", function (evento) {
-
-        const boton = evento.target.closest(
-            "button[data-accion][data-orden-id]"
-        );
-
-        if (!boton) {
-            return;
-        }
+        const boton = evento.target.closest("button[data-accion][data-orden-id]");
+        if (!boton) return;
 
         const id = Number(boton.dataset.ordenId);
         const numeroOrden = boton.dataset.numeroOrden;
-
-        if (!Number.isSafeInteger(id) || id <= 0) {
-            return;
-        }
+        if (!Number.isSafeInteger(id) || id <= 0) return;
 
         switch (boton.dataset.accion) {
-
             case "diagnostico":
                 abrirModalDiagnostico(id, numeroOrden);
                 break;
-
             case "bitacora":
                 abrirModalBitacora(id, numeroOrden);
                 break;
-
             case "finalizar":
                 abrirModalFinalizar(id, numeroOrden);
                 break;
         }
     });
 });
-// Filtro en tiempo real de la tabla
+
+function mostrarMensajePendiente() {
+    const mensaje = window.sessionStorage.getItem("sgat_tecnico_exito");
+    if (!mensaje) return;
+    window.sessionStorage.removeItem("sgat_tecnico_exito");
+
+    const alerta = document.getElementById("alertaTecnicoExito");
+    const texto = document.getElementById("alertaTecnicoExitoTexto");
+    if (alerta && texto) {
+        texto.textContent = mensaje;
+        alerta.classList.remove("d-none");
+    }
+}
+
+function mostrarErrorEn(idElemento, mensaje) {
+    const el = document.getElementById(idElemento);
+    if (!el) return;
+    el.textContent = mensaje;
+    el.classList.remove("d-none");
+}
+
+function limpiarErrorEn(idElemento) {
+    const el = document.getElementById(idElemento);
+    if (!el) return;
+    el.textContent = "";
+    el.classList.add("d-none");
+}
+
 function filtrarTabla() {
+    const texto = (document.getElementById("filtroTexto")?.value || "").toLowerCase();
+    const estado = document.getElementById("filtroEstadoSelect")?.value || "";
+    const filas = document.querySelectorAll("#tablaOrdenes tbody tr.fila-orden");
 
-    const texto = document.getElementById("filtroTexto")
-        .value.toLowerCase();
-
-    const estado = document.getElementById(
-        "filtroEstadoSelect"
-    ).value;
-
-    const filas = document.querySelectorAll(
-        "#tablaOrdenes tbody tr.fila-orden"
-    );
-
+    let visibles = 0;
     filas.forEach(function (fila) {
-
         const contenido = fila.textContent.toLowerCase();
         const filaEstado = fila.dataset.estado;
+        const coincide = (texto === "" || contenido.includes(texto))
+            && (estado === "" || filaEstado === estado);
 
-        const coincideTexto =
-            texto === "" || contenido.includes(texto);
-
-        const coincideEstado =
-            estado === "" || filaEstado === estado;
-
-        fila.classList.toggle(
-            "d-none",
-            !(coincideTexto && coincideEstado)
-        );
+        fila.classList.toggle("d-none", !coincide);
+        if (coincide) visibles++;
     });
+
+    const sinFiltro = document.getElementById("sinFiltro");
+    if (sinFiltro) {
+        sinFiltro.classList.toggle("d-none", !(filas.length > 0 && visibles === 0));
+    }
+
+    const contador = document.getElementById("visiblesOrdenes");
+    if (contador) {
+        contador.textContent = String(visibles);
+    }
 }
 
 function toggleRepuestosSugeridos() {
-    const check = document.getElementById('diagRequiereRepuestos').checked;
-    const div = document.getElementById('divRepuestosSugeridos');
-    if (check) {
-        div.classList.remove('d-none');
-    } else {
-        div.classList.add('d-none');
-    }
+    const check = document.getElementById("diagRequiereRepuestos")?.checked;
+    const div = document.getElementById("divRepuestosSugeridos");
+    div?.classList.toggle("d-none", !check);
 }
 
-// Modal Diagnostico
 function abrirModalDiagnostico(id, numOrden) {
+    limpiarErrorEn("diagError");
+    const campoDetallado = document.getElementById("diagDetallado");
+    const campoManoObra = document.getElementById("diagManoObra");
 
     document.getElementById("diagOrdenId").value = id;
-
     document.getElementById("diagNumOrden").value = numOrden;
-
-    document.getElementById("diagDetallado").value = "";
-
-    document.getElementById("diagManoObra").value = "0.00";
-
-    document.getElementById("diagRequiereRepuestos")
-        .checked = false;
-
+    campoDetallado.value = "";
+    campoDetallado.classList.remove("is-invalid");
+    document.getElementById("diagRepuestosSugeridos").value = "";
+    campoManoObra.value = "0.00";
+    campoManoObra.classList.remove("is-invalid");
+    document.getElementById("diagNuevoEstado").value = "3";
+    document.getElementById("diagRequiereRepuestos").checked = false;
     toggleRepuestosSugeridos();
 
-    const modal = document.getElementById("modalDiagnostico");
-
-    bootstrap.Modal.getOrCreateInstance(modal).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalDiagnostico")).show();
 }
 
 async function guardarDiagnostico() {
-    const ordenId = parseInt(document.getElementById('diagOrdenId').value);
-    const detallado = document.getElementById('diagDetallado').value.trim();
-    const requiereRep = document.getElementById('diagRequiereRepuestos').checked;
-    const repuestos = document.getElementById('diagRepuestosSugeridos').value.trim();
-    const manoObra = parseFloat(document.getElementById('diagManoObra').value) || 0;
-    const nuevoEstado = parseInt(document.getElementById('diagNuevoEstado').value);
+    limpiarErrorEn("diagError");
 
-    if (!detallado) {
-        alert('Por favor, ingresa el diagnóstico detallado.');
+    const ordenId = parseInt(document.getElementById("diagOrdenId").value, 10);
+    const campoDetallado = document.getElementById("diagDetallado");
+    const campoManoObra = document.getElementById("diagManoObra");
+    const detallado = campoDetallado.value.trim();
+    const requiereRep = document.getElementById("diagRequiereRepuestos").checked;
+    const repuestos = document.getElementById("diagRepuestosSugeridos").value.trim();
+    const manoObra = Number(campoManoObra.value || 0);
+    const nuevoEstado = parseInt(document.getElementById("diagNuevoEstado").value, 10);
+
+    campoDetallado.classList.remove("is-invalid");
+    campoManoObra.classList.remove("is-invalid");
+
+    if (detallado.length < 3 || detallado.length > 2000) {
+        campoDetallado.classList.add("is-invalid");
+        campoDetallado.focus();
         return;
     }
 
+    if (Number.isNaN(manoObra) || manoObra < 0 || manoObra > 99999999.99) {
+        campoManoObra.classList.add("is-invalid");
+        campoManoObra.focus();
+        return;
+    }
+
+    const boton = document.getElementById("btnGuardarDiagnostico");
+    const textoOriginal = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = "Guardando...";
+
     try {
-        const resp = await fetch('/api/tecnico/diagnostico', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+        const resp = await fetch("/api/tecnico/diagnostico", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 ordenId: ordenId,
                 diagnosticoDetallado: detallado,
@@ -151,81 +194,118 @@ async function guardarDiagnostico() {
         });
 
         if (resp.ok) {
-            location.reload();
+            window.sessionStorage.setItem("sgat_tecnico_exito", "Diagnóstico técnico registrado correctamente.");
+            window.location.reload();
         } else {
             const error = await extraerMensajeError(resp);
-            alert('Error al registrar diagnóstico: ' + error);
+            mostrarErrorEn("diagError", error);
         }
-    } catch (e) {
-        alert('Error de conexión: ' + e);
+    } catch {
+        mostrarErrorEn("diagError", "No fue posible conectar con el servidor. Inténtalo nuevamente.");
+    } finally {
+        boton.disabled = false;
+        boton.textContent = textoOriginal;
     }
 }
 
-// Modal Bitácora
 function abrirModalBitacora(id, numOrden) {
-    document.getElementById('bitacoraOrdenId').value = id;
-    document.getElementById('bitacoraNumOrden').value = numOrden;
-    document.getElementById('bitacoraNota').value = '';
-    new bootstrap.Modal(document.getElementById('modalBitacora')).show();
+    limpiarErrorEn("bitacoraError");
+    const campoNota = document.getElementById("bitacoraNota");
+    document.getElementById("bitacoraOrdenId").value = id;
+    document.getElementById("bitacoraNumOrden").value = numOrden;
+    campoNota.value = "";
+    campoNota.classList.remove("is-invalid");
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalBitacora")).show();
 }
 
 async function guardarBitacora() {
-    const ordenId = parseInt(document.getElementById('bitacoraOrdenId').value);
-    const nota = document.getElementById('bitacoraNota').value.trim();
+    limpiarErrorEn("bitacoraError");
 
-    if (!nota) {
-        alert('Por favor, ingresa la nota de la bitácora.');
+    const ordenId = parseInt(document.getElementById("bitacoraOrdenId").value, 10);
+    const campoNota = document.getElementById("bitacoraNota");
+    const nota = campoNota.value.trim();
+
+    campoNota.classList.remove("is-invalid");
+    if (nota.length < 2 || nota.length > 1000) {
+        campoNota.classList.add("is-invalid");
+        campoNota.focus();
         return;
     }
 
+    const boton = document.getElementById("btnGuardarBitacora");
+    const textoOriginal = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = "Guardando...";
+
     try {
-        const resp = await fetch('/api/tecnico/bitacora', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                ordenId: ordenId,
-                nota: nota
-            })
+        const resp = await fetch("/api/tecnico/bitacora", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ordenId: ordenId, nota: nota })
         });
 
         if (resp.ok) {
-            location.reload();
+            window.sessionStorage.setItem("sgat_tecnico_exito", "Nota agregada a la bitácora correctamente.");
+            window.location.reload();
         } else {
             const error = await extraerMensajeError(resp);
-            alert('Error al registrar nota: ' + error);
+            mostrarErrorEn("bitacoraError", error);
         }
-    } catch (e) {
-        alert('Error de conexión: ' + e);
+    } catch {
+        mostrarErrorEn("bitacoraError", "No fue posible conectar con el servidor. Inténtalo nuevamente.");
+    } finally {
+        boton.disabled = false;
+        boton.textContent = textoOriginal;
     }
 }
 
-// Modal Finalizar
 function abrirModalFinalizar(id, numOrden) {
-    document.getElementById('finOrdenId').value = id;
-    document.getElementById('finNumOrden').value = numOrden;
-    document.getElementById('finSolucion').value = '';
-    document.getElementById('finCosto').value = '';
-    new bootstrap.Modal(document.getElementById('modalFinalizar')).show();
+    limpiarErrorEn("finError");
+    const campoSolucion = document.getElementById("finSolucion");
+    const campoCosto = document.getElementById("finCosto");
+
+    document.getElementById("finOrdenId").value = id;
+    document.getElementById("finNumOrden").value = numOrden;
+    campoSolucion.value = "";
+    campoSolucion.classList.remove("is-invalid");
+    campoCosto.value = "";
+    campoCosto.classList.remove("is-invalid");
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalFinalizar")).show();
 }
 
 async function guardarFinalizacion() {
-    const ordenId = parseInt(document.getElementById('finOrdenId').value);
-    const solucion = document.getElementById('finSolucion').value.trim();
-    const costo = parseFloat(document.getElementById('finCosto').value);
+    limpiarErrorEn("finError");
 
-    if (!solucion) {
-        alert('Por favor, describe la solución aplicada.');
+    const ordenId = parseInt(document.getElementById("finOrdenId").value, 10);
+    const campoSolucion = document.getElementById("finSolucion");
+    const campoCosto = document.getElementById("finCosto");
+    const solucion = campoSolucion.value.trim();
+    const costo = Number(campoCosto.value);
+
+    campoSolucion.classList.remove("is-invalid");
+    campoCosto.classList.remove("is-invalid");
+
+    if (solucion.length < 3 || solucion.length > 2000) {
+        campoSolucion.classList.add("is-invalid");
+        campoSolucion.focus();
         return;
     }
-    if (isNaN(costo) || costo < 0) {
-        alert('Por favor, ingresa un costo final válido.');
+
+    if (campoCosto.value === "" || Number.isNaN(costo) || costo < 0 || costo > 99999999.99) {
+        campoCosto.classList.add("is-invalid");
+        campoCosto.focus();
         return;
     }
+
+    const boton = document.getElementById("btnGuardarFinalizacion");
+    const textoOriginal = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = "Guardando...";
 
     try {
-        const resp = await fetch('/api/tecnico/finalizar', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+        const resp = await fetch("/api/tecnico/finalizar", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 ordenId: ordenId,
                 solucionAplicada: solucion,
@@ -234,13 +314,17 @@ async function guardarFinalizacion() {
         });
 
         if (resp.ok) {
-            location.reload();
+            window.sessionStorage.setItem("sgat_tecnico_exito", "Reparación finalizada correctamente. La orden quedó marcada como Listo.");
+            window.location.reload();
         } else {
             const error = await extraerMensajeError(resp);
-            alert('Error al finalizar reparación: ' + error);
+            mostrarErrorEn("finError", error);
         }
-    } catch (e) {
-        alert('Error de conexión: ' + e);
+    } catch {
+        mostrarErrorEn("finError", "No fue posible conectar con el servidor. Inténtalo nuevamente.");
+    } finally {
+        boton.disabled = false;
+        boton.textContent = textoOriginal;
     }
 }
 
@@ -248,17 +332,17 @@ async function extraerMensajeError(resp) {
     const texto = await resp.text();
     try {
         const data = JSON.parse(texto);
-        if (typeof data === 'string') {
+        if (typeof data === "string") {
             return data;
         }
-        if (data && typeof data === 'object') {
+        if (data && typeof data === "object") {
             const mensajes = Object.values(data).flat().filter(Boolean);
             if (mensajes.length > 0) {
-                return mensajes.join('\n');
+                return mensajes.join(" ");
             }
         }
     } catch {
         // Texto plano
     }
-    return texto || 'Error inesperado al procesar la solicitud.';
+    return texto || "Error inesperado al procesar la solicitud.";
 }

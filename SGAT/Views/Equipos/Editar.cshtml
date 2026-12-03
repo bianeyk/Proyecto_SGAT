@@ -1,4 +1,7 @@
 @model SGAT.Web.ViewModels.Equipo.EquipoViewModel
 @{ ViewData["Title"] = "Editar equipo"; }
+@section Styles {
+    <link rel="stylesheet" href="~/css/sg-forms.css" asp-append-version="true" />
+}
 <partial name="_Formulario" model="Model" />
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }

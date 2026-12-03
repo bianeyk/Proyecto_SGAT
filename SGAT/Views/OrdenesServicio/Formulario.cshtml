@@ -4,55 +4,174 @@
     var editando = Model.IdOrdenServicio > 0;
     ViewData["Title"] = editando ? "Editar orden" : "Registrar orden";
 }
-<div class="container py-4" style="max-width:800px">
-    <a asp-action="Index">← Órdenes de servicio</a>
-    <h1>@ViewData["Title"]</h1>
-    <form asp-action="@(editando ? "Edit" : "Create")" asp-route-id="@(editando ? Model.IdOrdenServicio : (int?)null)" method="post">
-        <input asp-for="IdOrdenServicio" type="hidden" />
-        <input asp-for="Version" type="hidden" />
-        <div asp-validation-summary="All" class="text-danger" role="alert"></div>
-        @if (!editando)
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/sg-forms.css" asp-append-version="true" />
+}
+
+<div class="mt-3 mb-5">
+    <nav class="sg-breadcrumb" aria-label="Ruta de navegación">
+        <a asp-action="Index"><i class="bi bi-clipboard-check me-1" aria-hidden="true"></i>Órdenes de servicio</a>
+        @if (editando)
         {
-            <label for="buscarEquipo" class="form-label">Buscar por modelo, serial o cliente</label>
-            <div class="input-group mb-2">
-                <input id="buscarEquipo" maxlength="100" class="form-control" />
-                <button id="buscarEquipoBoton" type="button" data-url="@Url.Action("BuscarEquipos")" class="btn btn-outline-primary">Buscar equipo</button>
+            <span class="sep"><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+            <a asp-action="Details" asp-route-id="@Model.IdOrdenServicio">Detalle</a>
+        }
+        <span class="sep"><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+        <span>@ViewData["Title"]</span>
+    </nav>
+
+    <div class="sg-form-panel">
+        <div class="sg-panel-header">
+            <div class="sg-panel-header-left">
+                <div class="sg-panel-icon">
+                    <i class="bi @(editando ? "bi-pencil-square" : "bi-clipboard-plus")" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <h1 class="sg-panel-title">@ViewData["Title"]</h1>
+                    <p class="sg-panel-subtitle">
+                        @(editando
+                            ? "Actualiza la prioridad, fecha prometida u observaciones de recepción."
+                            : "Selecciona el equipo y registra el ingreso de la orden de servicio.")
+                    </p>
+                </div>
             </div>
-            <p id="mensajeEquipos" role="status"></p>
-            <label asp-for="IdEquipo"></label>
-            <select asp-for="IdEquipo" asp-items="@(new SelectList(Model.Equipos, "Id", "Nombre"))" class="form-select mb-3">
-                <option value="">Selecciona un equipo activo</option>
-            </select>
-            <span asp-validation-for="IdEquipo" class="text-danger"></span>
-            <label asp-for="Diagnostico" class="form-label"></label>
-            <textarea asp-for="Diagnostico" maxlength="2000" class="form-control mb-3"></textarea>
-        }
-        else
-        {
-            <input asp-for="IdEquipo" type="hidden" />
-            <p><strong>Equipo:</strong> @Model.Equipos.FirstOrDefault()?.Nombre</p>
-        }
-        <label asp-for="Prioridad" class="form-label"></label>
-        <select asp-for="Prioridad" class="form-select mb-3">
-            <option value="BAJA">Baja</option><option value="MEDIA">Media</option><option value="ALTA">Alta</option>
-        </select>
-        @if (!editando)
-        {
-            <label asp-for="IdEstadoServicio" class="form-label"></label>
-            <select asp-for="IdEstadoServicio" asp-items="@(new SelectList(Model.Estados, "Id", "Nombre"))" class="form-select mb-3">
-                <option value="">Selecciona el estado</option>
-            </select>
-            <div class="form-text">Por defecto, una nueva orden inicia en RECIBIDO.</div>
-            <span asp-validation-for="IdEstadoServicio" class="text-danger"></span>
-        }
-        <label asp-for="FechaPrometida" class="form-label"></label>
-        <input asp-for="FechaPrometida" class="form-control mb-3" />
-        <label asp-for="Observaciones" class="form-label"></label>
-        <textarea asp-for="Observaciones" maxlength="2000" class="form-control mb-3"></textarea>
-        <button class="btn btn-primary">Guardar</button>
-        <a asp-action="Index" class="btn btn-outline-secondary">Volver</a>
-    </form>
+        </div>
+
+        <form asp-action="@(editando ? "Edit" : "Create")"
+              asp-route-id="@(editando ? Model.IdOrdenServicio : (int?)null)"
+              method="post"
+              novalidate>
+            <input asp-for="IdOrdenServicio" type="hidden" />
+            <input asp-for="Version" type="hidden" />
+
+            <div class="sg-form-body">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger sg-validation-summary" role="alert"></div>
+
+                <div class="sg-section">
+                    <p class="sg-section-title">Equipo asociado</p>
+
+                    @if (!editando)
+                    {
+                        <div class="sg-form-group">
+                            <label for="buscarEquipo" class="sg-label">Buscar equipo por modelo, serial o cliente</label>
+                            <div class="input-group">
+                                <input id="buscarEquipo" type="search" maxlength="100" class="form-control"
+                                       placeholder="Ej. HP Pavilion, SN-1020 o nombre del cliente..." />
+                                <button id="buscarEquipoBoton" type="button" data-url="@Url.Action("BuscarEquipos")" class="btn btn-outline-primary">
+                                    <i class="bi bi-search me-1" aria-hidden="true"></i> Buscar equipo
+                                </button>
+                            </div>
+                            <p id="mensajeEquipos" class="sg-hint mb-0" role="status" aria-live="polite"></p>
+                        </div>
+
+                        <div class="sg-form-group">
+                            <label asp-for="IdEquipo" class="sg-label">
+                                Equipo <span class="sg-req">*</span>
+                            </label>
+                            <select asp-for="IdEquipo"
+                                    asp-items="@(new SelectList(Model.Equipos, "Id", "Nombre"))"
+                                    class="form-select">
+                                <option value="">Selecciona un equipo activo</option>
+                            </select>
+                            <span asp-validation-for="IdEquipo" class="text-danger small d-block"></span>
+                        </div>
+                    }
+                    else
+                    {
+                        <input asp-for="IdEquipo" type="hidden" />
+                        <div class="p-3 rounded-3 bg-light border">
+                            <span class="text-muted small d-block">Equipo asignado</span>
+                            <strong class="text-dark">@Model.Equipos.FirstOrDefault()?.Nombre</strong>
+                        </div>
+                    }
+                </div>
+
+                <div class="sg-section">
+                    <p class="sg-section-title">Detalles de la orden</p>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-4">
+                            <div class="sg-form-group">
+                                <label asp-for="Prioridad" class="sg-label">
+                                    Prioridad <span class="sg-req">*</span>
+                                </label>
+                                <select asp-for="Prioridad" class="form-select">
+                                    <option value="BAJA">Baja</option>
+                                    <option value="MEDIA">Media</option>
+                                    <option value="ALTA">Alta</option>
+                                </select>
+                                <span asp-validation-for="Prioridad" class="text-danger small d-block"></span>
+                            </div>
+                        </div>
+
+                        @if (!editando)
+                        {
+                            <div class="col-12 col-md-4">
+                                <div class="sg-form-group">
+                                    <label asp-for="IdEstadoServicio" class="sg-label">
+                                        Estado inicial <span class="sg-req">*</span>
+                                    </label>
+                                    <select asp-for="IdEstadoServicio"
+                                            asp-items="@(new SelectList(Model.Estados, "Id", "Nombre"))"
+                                            class="form-select">
+                                        <option value="">Selecciona el estado</option>
+                                    </select>
+                                    <span asp-validation-for="IdEstadoServicio" class="text-danger small d-block"></span>
+                                    <span class="sg-hint">Por defecto inicia en RECIBIDO.</span>
+                                </div>
+                            </div>
+                        }
+
+                        <div class="col-12 @(editando ? "col-md-8" : "col-md-4")">
+                            <div class="sg-form-group">
+                                <label asp-for="FechaPrometida" class="sg-label">Fecha prometida</label>
+                                <input asp-for="FechaPrometida" class="form-control" />
+                                <span asp-validation-for="FechaPrometida" class="text-danger small d-block"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (!editando)
+                    {
+                        <div class="sg-form-group">
+                            <label asp-for="Diagnostico" class="sg-label">Falla reportada / diagnóstico inicial</label>
+                            <textarea asp-for="Diagnostico" rows="3" maxlength="2000" class="form-control"
+                                      placeholder="Describe los síntomas o la falla reportada por el cliente..."></textarea>
+                            <span asp-validation-for="Diagnostico" class="text-danger small d-block"></span>
+                        </div>
+                    }
+
+                    <div class="sg-form-group">
+                        <label asp-for="Observaciones" class="sg-label">Observaciones de recepción</label>
+                        <textarea asp-for="Observaciones" rows="3" maxlength="2000" class="form-control"
+                                  placeholder="Accesorios entregados, estado físico o notas adicionales..."></textarea>
+                        <span asp-validation-for="Observaciones" class="text-danger small d-block"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sg-form-footer">
+                <button type="submit" class="btn sg-btn-primary">
+                    <i class="bi bi-save" aria-hidden="true"></i> @(editando ? "Guardar cambios" : "Registrar orden")
+                </button>
+                @if (editando)
+                {
+                    <a asp-action="Details" asp-route-id="@Model.IdOrdenServicio" class="sg-btn-secondary">
+                        <i class="bi bi-x" aria-hidden="true"></i> Cancelar
+                    </a>
+                }
+                else
+                {
+                    <a asp-action="Index" class="sg-btn-secondary">
+                        <i class="bi bi-x" aria-hidden="true"></i> Cancelar
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
 </div>
+
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/ordenes-servicio.js" asp-append-version="true"></script>

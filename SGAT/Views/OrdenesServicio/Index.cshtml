@@ -4,47 +4,214 @@
     ViewData["Title"] = "Órdenes de servicio";
     int pagina = ViewBag.Pagina;
     int paginas = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / 25m));
+    var termino = ViewBag.Termino as string;
+    int? estadoFiltro = ViewBag.Estado as int?;
+    var hayFiltros = !string.IsNullOrWhiteSpace(termino) || estadoFiltro.HasValue;
+
+    (string Clase, string Etiqueta) EstadoOrdenBadge(string? estado) => estado?.ToUpperInvariant() switch
+    {
+        "RECIBIDO" => ("recibido", "Recibido"),
+        "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
+        "BODEGA" => ("bodega", "Esperando Repuestos"),
+        "EN_REPARACION" => ("en-reparacion", "En Reparación"),
+        "LISTO" => ("listo", "Listo / Finalizado"),
+        "ENTREGADO" => ("entregado", "Entregado"),
+        "CANCELADO" => ("cancelado", "Cancelado"),
+        _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
+    };
+
+    (string Clase, string Etiqueta) PrioridadBadge(string? prioridad) => prioridad?.ToUpperInvariant() switch
+    {
+        "ALTA" => ("alta", "Alta"),
+        "MEDIA" => ("media", "Media"),
+        "BAJA" => ("baja", "Baja"),
+        _ => ("media", string.IsNullOrWhiteSpace(prioridad) ? "Media" : prioridad)
+    };
 }
-<div class="container py-4">
-    <div class="d-flex justify-content-between mb-4">
-        <h1>Órdenes de servicio</h1>
-        <a asp-action="Create" class="btn btn-primary align-self-center">Registrar orden</a>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <h1 class="sg-titulo">Órdenes de servicio</h1>
+            <p class="sg-sub">Registra, consulta y controla el ciclo de vida de las órdenes del taller.</p>
+        </div>
+        <a asp-action="Create" class="btn sg-btn-primario">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar orden
+        </a>
     </div>
-    <form method="get" class="sg-buscador row g-2 mb-3">
-        <div class="col-md-6">
-            <label for="termino" class="form-label">Código, cliente, modelo o serial</label>
-            <input id="termino" name="termino" value="@ViewBag.Termino" maxlength="100" class="form-control" />
+
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mt-3 mb-0" role="status">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <div>@TempData["Success"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
-        <div class="col-md-4">
-            <label for="estado" class="form-label">Estado</label>
-            <select id="estado" name="estado" asp-items="@(new SelectList(ViewBag.Estados, "Id", "Nombre", ViewBag.Estado))" class="form-select">
-                <option value="">Todos</option>
-            </select>
+    }
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mt-3 mb-0" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <div>@TempData["Error"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
-        <div class="col-md-2 align-self-end"><button class="btn btn-primary">Buscar</button></div>
-    </form>
-    <div class="table-responsive">
-        <table class="table table-hover">
-            <thead><tr><th>Código</th><th>Cliente / equipo</th><th>Estado</th><th>Prioridad</th><th>Ingreso</th><th></th></tr></thead>
-            <tbody>
-            @foreach (var orden in Model.Items)
+    }
+
+    <form method="get" class="sg-toolbar" data-validar-busqueda="true" role="search">
+        <div class="sg-buscador">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="termino" type="search" name="termino" value="@termino" maxlength="100"
+                   placeholder="Buscar por código, cliente, modelo o serial"
+                   aria-label="Buscar órdenes de servicio" />
+            @if (!string.IsNullOrWhiteSpace(termino))
             {
-                <tr>
-                    <td>@orden.Codigo</td><td>@orden.Cliente<div class="text-muted">@orden.Equipo</div></td>
-                    <td><span class="badge bg-primary">@orden.Estado</span></td><td>@orden.Prioridad</td><td>@orden.FechaIngreso.ToString("dd/MM/yyyy")</td>
-                    <td><a asp-action="Details" asp-route-id="@orden.IdOrdenServicio">Ver detalle</a></td>
-                </tr>
+                <a asp-action="Index" asp-route-estado="@estadoFiltro" class="sg-limpiar" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
+                    <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+                </a>
             }
-            @if (Model.Items.Count == 0) { <tr><td colspan="6">No se encontraron órdenes.</td></tr> }
-            </tbody>
-        </table>
-    </div>
-    <p>@Model.TotalCount resultados. Página @pagina de @paginas.</p>
-    <nav aria-label="Paginación de órdenes">
-        @if (pagina > 1)
-        { <a asp-route-pagina="@(pagina - 1)" asp-route-termino="@ViewBag.Termino" asp-route-estado="@ViewBag.Estado" class="btn btn-outline-secondary">Anterior</a> }
-        @if (pagina < paginas && pagina < 1000)
-        { <a asp-route-pagina="@(pagina + 1)" asp-route-termino="@ViewBag.Termino" asp-route-estado="@ViewBag.Estado" class="btn btn-outline-secondary">Siguiente</a> }
-        @if (paginas > 1000) { <p>Afina la búsqueda para acceder a los resultados posteriores a la página 1.000.</p> }
-    </nav>
+            <button type="submit" class="sg-buscar">Buscar</button>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div>
+                <label for="estado" class="visually-hidden">Estado</label>
+                <select id="estado" name="estado"
+                        asp-items="@(new SelectList(ViewBag.Estados, "Id", "Nombre", ViewBag.Estado))"
+                        class="form-select"
+                        data-auto-submit="true">
+                    <option value="">Todos los estados</option>
+                </select>
+            </div>
+
+            @if (hayFiltros)
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar
+                </a>
+            }
+        </div>
+    </form>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="sg-panel sg-vacio">
+            <div class="sg-vacio-ico">
+                <i class="bi @(hayFiltros ? "bi-search" : "bi-clipboard-check")" aria-hidden="true"></i>
+            </div>
+            @if (hayFiltros)
+            {
+                <h2>No se encontraron órdenes</h2>
+                <p>No existen órdenes de servicio que coincidan con los filtros aplicados.</p>
+                <a asp-action="Index" class="btn btn-outline-secondary">Ver todas las órdenes</a>
+            }
+            else
+            {
+                <h2>Aún no hay órdenes de servicio</h2>
+                <p>Registra la primera orden para iniciar el seguimiento técnico de un equipo.</p>
+                <a asp-action="Create" class="btn sg-btn-primario">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar orden
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="sg-panel">
+            <div class="table-responsive">
+                <table class="sg-tabla">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Cliente / Equipo</th>
+                            <th>Estado</th>
+                            <th class="d-none d-md-table-cell">Prioridad</th>
+                            <th class="d-none d-lg-table-cell">Ingreso</th>
+                            <th class="text-end"><span class="visually-hidden">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var orden in Model.Items)
+                        {
+                            var estadoBadge = EstadoOrdenBadge(orden.Estado);
+                            var prioridadBadge = PrioridadBadge(orden.Prioridad);
+                            <tr>
+                                <td class="text-nowrap">
+                                    <a asp-action="Details" asp-route-id="@orden.IdOrdenServicio" class="sg-nombre">@orden.Codigo</a>
+                                    <span class="sg-doc d-lg-none d-block">@orden.FechaIngreso.ToString("dd/MM/yyyy")</span>
+                                </td>
+                                <td>
+                                    <span class="fw-medium d-block text-break">@orden.Cliente</span>
+                                    <span class="sg-doc text-break">@orden.Equipo</span>
+                                </td>
+                                <td><span class="sg-orden-estado @estadoBadge.Clase">@estadoBadge.Etiqueta</span></td>
+                                <td class="d-none d-md-table-cell"><span class="sg-prioridad @prioridadBadge.Clase">@prioridadBadge.Etiqueta</span></td>
+                                <td class="d-none d-lg-table-cell sg-dato text-nowrap">@orden.FechaIngreso.ToString("dd/MM/yyyy")</td>
+                                <td class="text-end text-nowrap">
+                                    <div class="sg-acciones justify-content-end">
+                                        <a asp-action="Details" asp-route-id="@orden.IdOrdenServicio" class="sg-ver">Ver detalle</a>
+                                        <a asp-controller="Tecnico" asp-action="Detalle" asp-route-id="@orden.IdOrdenServicio" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex" title="Abrir ficha técnica">
+                                            <i class="bi bi-tools" aria-hidden="true"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="sg-pie">
+                Mostrando <strong>@Model.Items.Count</strong> de @Model.TotalCount @(Model.TotalCount == 1 ? "orden" : "órdenes")
+            </div>
+        </div>
+    }
+
+    @if (paginas > 1)
+    {
+        <nav aria-label="Paginación de órdenes" class="mt-3">
+            <ul class="pagination justify-content-center flex-wrap mb-0">
+                @if (pagina > 1)
+                {
+                    <li class="page-item">
+                        <a class="page-link" asp-route-pagina="@(pagina - 1)" asp-route-termino="@termino" asp-route-estado="@estadoFiltro">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    <li class="page-item disabled">
+                        <span class="page-link" aria-disabled="true"><i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior</span>
+                    </li>
+                }
+
+                <li class="page-item active">
+                    <span class="page-link" aria-current="page">Página @pagina de @paginas</span>
+                </li>
+
+                @if (pagina < paginas && pagina < 1000)
+                {
+                    <li class="page-item">
+                        <a class="page-link" asp-route-pagina="@(pagina + 1)" asp-route-termino="@termino" asp-route-estado="@estadoFiltro">
+                            Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    <li class="page-item disabled">
+                        <span class="page-link" aria-disabled="true">Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+                    </li>
+                }
+            </ul>
+            @if (paginas > 1000)
+            {
+                <p class="text-muted small text-center mt-2 mb-0">Afina la búsqueda para acceder a los resultados posteriores a la página 1.000.</p>
+            }
+        </nav>
+    }
 </div>

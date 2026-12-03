@@ -1,4 +1,12 @@
 @using SGAT.Domain.Constants
+@{
+    var autenticado = User.Identity?.IsAuthenticated == true;
+    var esAdmin = autenticado && User.IsInRole(RolesSistema.Administrador);
+    var esAdminOGerente = autenticado && (esAdmin || User.IsInRole(RolesSistema.Gerente));
+    var controlador = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var enCatalogo = controlador is "Productos" or "Marcas" or "Categorias" or "CategoriasProducto" or "CategoriasDispositivo";
+    var enAdmin = controlador is "Usuarios" or "Roles" or "Proveedores";
+}
 
 <!DOCTYPE html>
 <html lang="es">
@@ -21,184 +29,237 @@
     <link rel="stylesheet"
           href="~/css/site.css"
           asp-append-version="true" />
-          
+
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
+<body class="d-flex flex-column min-vh-100 bg-body-tertiary">
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand fw-bold text-primary" asp-area="" asp-controller="Home" asp-action="Index">
-                    <i class="bi bi-shield-check"></i> SGAT
-                </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm mb-3">
+            <div class="container-fluid px-3 px-lg-4">
+                @if (autenticado)
+                {
+                    <a class="navbar-brand fw-bold text-primary d-inline-flex align-items-center gap-1" asp-area="" asp-controller="Home" asp-action="Index">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i> SGAT
+                    </a>
+                }
+                else
+                {
+                    <a class="navbar-brand fw-bold text-primary d-inline-flex align-items-center gap-1" asp-area="" asp-controller="Account" asp-action="Login">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i> SGAT
+                    </a>
+                }
+
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Alternar navegación">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">
-                                <i class="bi bi-house me-1"></i> Inicio
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark fw-semibold" asp-area="" asp-controller="Tecnico" asp-action="Index">
-                                <i class="bi bi-tools me-1 text-primary"></i> Taller Técnico
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Usuarios" asp-action="Index">
-                                <i class="bi bi-people me-1"></i> Usuarios
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Clientes" asp-action="Index">
-                                <i class="bi bi-people me-1"></i> Clientes
-                            </a>
-                        </li>
-                        
-                        @if (User.Identity?.IsAuthenticated == true && User.IsInRole(RolesSistema.Administrador))
-                        {
+
+                <div class="collapse navbar-collapse" id="navbarSupportedContent">
+                    @if (autenticado)
+                    {
+                        <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
                             <li class="nav-item">
-                                <a class="nav-link text-dark"
-                                   asp-area=""
-                                   asp-controller="Proveedores"
-                                   asp-action="Index">
-
-                                    <i class="bi bi-truck me-1"
-                                       aria-hidden="true"></i> Proveedores
-
+                                <a class="nav-link @(controlador == "Home" ? "active fw-semibold text-primary" : "text-dark")"
+                                   aria-current="@(controlador == "Home" ? "page" : null)"
+                                   asp-area="" asp-controller="Home" asp-action="Index">
+                                    <i class="bi bi-house me-1" aria-hidden="true"></i> Inicio
                                 </a>
                             </li>
-                        }
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Productos" asp-action="Index">
-                                <i class="bi bi-box-seam me-1"></i> Productos
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Equipos" asp-action="Index"><i class="bi bi-laptop me-1"></i> Equipos</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="OrdenesServicio" asp-action="Index">
-                                <i class="bi bi-clipboard-check me-1"></i> Órdenes de servicio
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Marcas" asp-action="Index">
-                                <i class="bi bi-tags me-1"></i> Marcas
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Categorias" asp-action="Index">
-                                <i class="bi bi-collection me-1"></i> Categorías
-                            </a>
-                        </li>
-                    </ul>
-                    
-                    <ul class="navbar-nav align-items-center gap-2">
+                            <li class="nav-item">
+                                <a class="nav-link @(controlador == "Tecnico" ? "active fw-semibold text-primary" : "text-dark")"
+                                   aria-current="@(controlador == "Tecnico" ? "page" : null)"
+                                   asp-area="" asp-controller="Tecnico" asp-action="Index">
+                                    <i class="bi bi-tools me-1" aria-hidden="true"></i> Taller Técnico
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controlador == "OrdenesServicio" ? "active fw-semibold text-primary" : "text-dark")"
+                                   aria-current="@(controlador == "OrdenesServicio" ? "page" : null)"
+                                   asp-area="" asp-controller="OrdenesServicio" asp-action="Index">
+                                    <i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Órdenes
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controlador == "Clientes" ? "active fw-semibold text-primary" : "text-dark")"
+                                   aria-current="@(controlador == "Clientes" ? "page" : null)"
+                                   asp-area="" asp-controller="Clientes" asp-action="Index">
+                                    <i class="bi bi-people me-1" aria-hidden="true"></i> Clientes
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controlador == "Equipos" ? "active fw-semibold text-primary" : "text-dark")"
+                                   aria-current="@(controlador == "Equipos" ? "page" : null)"
+                                   asp-area="" asp-controller="Equipos" asp-action="Index">
+                                    <i class="bi bi-laptop me-1" aria-hidden="true"></i> Equipos
+                                </a>
+                            </li>
 
-                        @if (User.Identity?.IsAuthenticated == true)
+                            @if (esAdminOGerente)
+                            {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle @(enCatalogo ? "active fw-semibold text-primary" : "text-dark")"
+                                       href="#" id="menuCatalogo" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        <i class="bi bi-box-seam me-1" aria-hidden="true"></i> Catálogo
+                                    </a>
+                                    <ul class="dropdown-menu shadow-sm border-0" aria-labelledby="menuCatalogo">
+                                        <li>
+                                            <a class="dropdown-item @(controlador == "Productos" ? "active" : "")"
+                                               asp-area="" asp-controller="Productos" asp-action="Index">
+                                                <i class="bi bi-box-seam me-2" aria-hidden="true"></i> Productos
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item @(controlador == "Marcas" ? "active" : "")"
+                                               asp-area="" asp-controller="Marcas" asp-action="Index">
+                                                <i class="bi bi-tags me-2" aria-hidden="true"></i> Marcas
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item @(controlador is "Categorias" or "CategoriasProducto" or "CategoriasDispositivo" ? "active" : "")"
+                                               asp-area="" asp-controller="Categorias" asp-action="Index">
+                                                <i class="bi bi-collection me-2" aria-hidden="true"></i> Categorías
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </li>
+                            }
+
+                            @if (esAdmin)
+                            {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle @(enAdmin ? "active fw-semibold text-primary" : "text-dark")"
+                                       href="#" id="menuAdministracion" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        <i class="bi bi-sliders me-1" aria-hidden="true"></i> Administración
+                                    </a>
+                                    <ul class="dropdown-menu shadow-sm border-0" aria-labelledby="menuAdministracion">
+                                        <li>
+                                            <a class="dropdown-item @(controlador == "Usuarios" ? "active" : "")"
+                                               asp-area="" asp-controller="Usuarios" asp-action="Index">
+                                                <i class="bi bi-person-gear me-2" aria-hidden="true"></i> Usuarios
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item @(controlador == "Roles" ? "active" : "")"
+                                               asp-area="" asp-controller="Roles" asp-action="Index">
+                                                <i class="bi bi-shield-lock me-2" aria-hidden="true"></i> Roles
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item @(controlador == "Proveedores" ? "active" : "")"
+                                               asp-area="" asp-controller="Proveedores" asp-action="Index">
+                                                <i class="bi bi-truck me-2" aria-hidden="true"></i> Proveedores
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <div class="me-auto"></div>
+                    }
+
+                    <ul class="navbar-nav align-items-lg-center gap-2">
+                        @if (autenticado)
                         {
                             <li class="nav-item dropdown">
-
-                                <!-- Menú de cuenta -->
                                 <a class="nav-link dropdown-toggle d-flex align-items-center gap-2"
                                    href="#"
                                    id="menuUsuario"
                                    role="button"
                                    data-bs-toggle="dropdown"
                                    aria-expanded="false">
-
-                                    <i class="bi bi-person-circle fs-5 text-primary"></i>
-
-                                    <span class="fw-semibold text-dark">
-                                        Mi cuenta
-                                    </span>
+                                    <i class="bi bi-person-circle fs-5 text-primary" aria-hidden="true"></i>
+                                    <span class="fw-semibold text-dark">Mi cuenta</span>
                                 </a>
 
-                                <!-- Opciones -->
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0"
                                     aria-labelledby="menuUsuario">
-
                                     <li>
-                                        <span class="dropdown-header">
-                                            @User.Identity.Name
-                                        </span>
+                                        <span class="dropdown-header">@User.Identity?.Name</span>
                                     </li>
-
-                                    <li>
-                                        <hr class="dropdown-divider" />
-                                    </li>
-
+                                    <li><hr class="dropdown-divider" /></li>
                                     <li>
                                         <a class="dropdown-item"
                                            asp-controller="Account"
                                            asp-action="CambiarPassword">
-
-                                            <i class="bi bi-key me-2"></i>
-                                            Cambiar contraseña
+                                            <i class="bi bi-key me-2" aria-hidden="true"></i> Cambiar contraseña
                                         </a>
                                     </li>
-
-                                    <li>
-                                        <hr class="dropdown-divider" />
-                                    </li>
-
+                                    <li><hr class="dropdown-divider" /></li>
                                     <li>
                                         <form asp-controller="Account"
                                               asp-action="Logout"
                                               method="post">
-
                                             <button type="submit"
                                                     class="dropdown-item text-danger">
-
-                                                <i class="bi bi-box-arrow-right me-2"></i>
-                                                Cerrar sesión
+                                                <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i> Cerrar sesión
                                             </button>
-
                                         </form>
                                     </li>
-
                                 </ul>
                             </li>
                         }
                         else
                         {
                             <li class="nav-item">
-                                <a class="btn btn-primary btn-sm"
+                                <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
                                    asp-controller="Account"
                                    asp-action="Login">
-
-                                    <i class="bi bi-box-arrow-in-right me-1"></i>
-                                    Iniciar sesión
+                                    <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Iniciar sesión
                                 </a>
                             </li>
                         }
-
                     </ul>
                 </div>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+
+    <div class="container flex-grow-1">
+        <main role="main" class="pb-4">
             @RenderBody()
         </main>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - SGAT - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <footer class="border-top text-muted py-3 mt-auto bg-white">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+            <span>&copy; @DateTime.Now.Year - SGAT · Sistema de Gestión Administrativa y Técnica</span>
+            @if (autenticado)
+            {
+                <a class="text-decoration-none text-muted" asp-area="" asp-controller="Home" asp-action="Privacy">Privacidad</a>
+            }
         </div>
     </footer>
+
+    <!-- Modal global de confirmación reutilizable (compatible con CSP) -->
+    <div class="modal fade" id="modalConfirmacionGlobal" tabindex="-1" aria-labelledby="modalConfirmacionGlobalTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow rounded-4">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-semibold d-flex align-items-center gap-2" id="modalConfirmacionGlobalTitulo">
+                        <i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i>
+                        Confirmar acción
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body pt-2">
+                    <p class="mb-0 text-secondary" id="modalConfirmacionGlobalMensaje"></p>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" id="btnConfirmarAccionGlobal">Confirmar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="~/lib/jquery/dist/jquery.min.js" asp-append-version="true"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/shared/validacion-campos.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Scripts", required: false)
-
 </body>
 </html>

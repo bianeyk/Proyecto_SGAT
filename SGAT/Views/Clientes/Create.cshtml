@@ -10,54 +10,36 @@
           asp-append-version="true" />
 }
 
-<div class="container sg-form-page mt-4 mb-5">
-
+<div class="sg-form-page mx-auto mt-3 mb-5">
     <a asp-action="Index" class="sg-volver">
-        <i class="bi bi-arrow-left"></i> Clientes
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Clientes
     </a>
 
     <h1 class="sg-titulo">Crear cliente</h1>
 
     <p class="sg-sub">
-        Registra los datos del cliente para asociarle
-        equipos y órdenes de servicio.
+        Registra los datos del cliente para asociarle equipos y órdenes de servicio.
     </p>
 
     <form asp-action="Create" method="post" novalidate>
-
-        @Html.AntiForgeryToken()
-
         <div class="sg-panel">
-
             <div class="sg-cuerpo">
-
                 <div asp-validation-summary="ModelOnly"
                      class="sg-resumen"
                      role="alert">
                 </div>
 
                 <partial name="_ClienteForm" model="Model" />
-
             </div>
 
             <div class="sg-pie">
-
-                <a asp-action="Index"
-                   class="btn sg-btn-ghost">
-                    Cancelar
-                </a>
-
-                <button type="submit"
-                        class="btn sg-btn-primario">
-                    Guardar cliente
+                <a asp-action="Index" class="btn sg-btn-ghost">Cancelar</a>
+                <button type="submit" class="btn sg-btn-primario">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar cliente
                 </button>
-
             </div>
-
         </div>
-
     </form>
-
 </div>
 
 @section Scripts {

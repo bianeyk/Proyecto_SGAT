@@ -5,26 +5,52 @@
     ViewData["EsEdicion"] = true;
 }
 
-<div class="container mt-4">
-    <div class="card shadow-sm">
-        <div class="card-header bg-primary text-white"><h4 class="mb-0">Editar cliente</h4></div>
-        <div class="card-body">
-            <form asp-action="Edit" asp-route-id="@Model.IdCliente" method="post">
-                @Html.AntiForgeryToken()
-                <input asp-for="IdCliente" type="hidden" />
-                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+@section Styles {
+    <link rel="stylesheet"
+          href="~/css/clientes/create.css"
+          asp-append-version="true" />
+}
+
+<div class="sg-form-page mx-auto mt-3 mb-5">
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a asp-action="Index" class="text-decoration-none">Clientes</a></li>
+            <li class="breadcrumb-item">
+                <a asp-action="Details" asp-route-id="@Model.IdCliente" class="text-decoration-none">
+                    @(string.IsNullOrWhiteSpace(Model.Nombre) ? "Detalle" : Model.Nombre)
+                </a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">Editar</li>
+        </ol>
+    </nav>
+
+    <h1 class="sg-titulo">Editar cliente</h1>
+    <p class="sg-sub">Actualiza la información de contacto y estado del cliente.</p>
+
+    <form asp-action="Edit" asp-route-id="@Model.IdCliente" method="post" novalidate>
+        <input asp-for="IdCliente" type="hidden" />
+
+        <div class="sg-panel">
+            <div class="sg-cuerpo">
+                <div asp-validation-summary="ModelOnly" class="sg-resumen" role="alert"></div>
+
                 <div class="mb-3">
                     <label asp-for="NumDocumento" class="form-label"></label>
-                    <input value="@Model.NumDocumento" class="form-control" readonly />
+                    <input id="NumDocumento" value="@Model.NumDocumento" class="form-control bg-light text-muted" readonly />
+                    <span class="form-text">El número de documento no puede modificarse después del registro.</span>
                 </div>
+
                 <partial name="_ClienteForm" model="Model" />
-                <div class="mt-4">
-                    <button type="submit" class="btn btn-primary">Guardar cambios</button>
-                    <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
-                </div>
-            </form>
+            </div>
+
+            <div class="sg-pie">
+                <a asp-action="Details" asp-route-id="@Model.IdCliente" class="btn sg-btn-ghost">Cancelar</a>
+                <button type="submit" class="btn sg-btn-primario">
+                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i> Guardar cambios
+                </button>
+            </div>
         </div>
-    </div>
+    </form>
 </div>
 
 @section Scripts {

@@ -6,68 +6,30 @@
 }
 
 @section Styles {
-    <link rel="stylesheet"
-          href="~/css/shared/modulos.css"
-          asp-append-version="true" />
-
-    <link rel="stylesheet"
-          href="~/css/proveedores/index.css"
-          asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
 }
 
-<div class="container sg-modulo sg-proveedores mt-4 mb-5">
-    <a asp-action="Index"
-       class="sg-ver d-inline-block mb-3">
-
-        <i class="bi bi-arrow-left"
-           aria-hidden="true"></i>
-        Proveedores
-
+<div class="sg-modulo sg-modulo-form sg-proveedores mx-auto mt-3 mb-5">
+    <a asp-action="Index" class="sg-volver">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Proveedores
     </a>
 
-    <h1 class="sg-titulo">
-        Crear proveedor
-    </h1>
+    <h1 class="sg-titulo">Crear proveedor</h1>
+    <p class="sg-sub">Registra la información comercial y de contacto del proveedor.</p>
 
-    <p class="sg-sub">
-        Registra la información comercial y de contacto
-        del proveedor.
-    </p>
-
-    <form asp-action="Create"
-          method="post"
-          asp-antiforgery="true"
-          class="mt-4">
-
+    <form asp-action="Create" method="post" asp-antiforgery="true" class="mt-4" novalidate>
         <div class="sg-panel">
-
-            <div class="p-4">
-
-                <div asp-validation-summary="ModelOnly"
-                     class="text-danger mb-3"
-                     role="alert">
-                </div>
+            <div class="p-3 p-sm-4">
+                <div asp-validation-summary="ModelOnly" class="mb-3" role="alert"></div>
 
                 <h2 class="h5 mb-3">
-
-                    <i class="bi bi-building me-2"
-                       aria-hidden="true"></i>
-
-                    Información comercial
-
+                    <i class="bi bi-building me-2 text-primary" aria-hidden="true"></i> Información comercial
                 </h2>
 
-                @* Identificación *@
                 <div class="row g-3 mb-3">
-
                     <div class="col-12 col-md-6">
-
-                        <label asp-for="Nit"
-                               class="form-label fw-medium">
-                        </label>
-
-                        <span class="text-danger"
-                              aria-hidden="true">*</span>
+                        <label asp-for="Nit" class="form-label fw-medium"></label>
+                        <span class="text-danger" aria-hidden="true">*</span>
 
                         <input asp-for="Nit"
                                class="form-control"
@@ -77,54 +39,25 @@
                                aria-describedby="nitAyuda"
                                required />
 
-                        <div id="nitAyuda"
-                             class="form-text">
-
-                            Identificación nacional o extranjera.
-                            No podrá modificarse después del registro.
-
+                        <div id="nitAyuda" class="form-text">
+                            Identificación nacional o extranjera. No podrá modificarse después del registro.
                         </div>
 
-                        <span asp-validation-for="Nit"
-                              class="text-danger small">
-                        </span>
-
+                        <span asp-validation-for="Nit" class="text-danger small d-block"></span>
                     </div>
-
                 </div>
 
-                @* Campos comunes *@
-                <partial name="_FormularioProveedor"
-                         model="Model" />
-
+                <partial name="_FormularioProveedor" model="Model" />
             </div>
 
-            <div class="sg-pie d-flex flex-wrap
-                justify-content-end gap-2">
-
-                <a asp-action="Index"
-                   class="btn btn-outline-secondary">
-
-                    Cancelar
-
-                </a>
-
-                <button type="submit"
-                        class="btn sg-btn-primario">
-
-                    <i class="bi bi-save"
-                       aria-hidden="true"></i>
-
-                    Guardar proveedor
-
+            <div class="sg-pie sg-pie-acciones d-flex flex-wrap justify-content-end gap-2">
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn sg-btn-primario">
+                    <i class="bi bi-save" aria-hidden="true"></i> Guardar proveedor
                 </button>
-
             </div>
-
         </div>
-
     </form>
-
 </div>
 
 @section Scripts {

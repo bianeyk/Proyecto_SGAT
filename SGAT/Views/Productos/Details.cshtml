@@ -1,44 +1,49 @@
 @model SGAT.Web.ViewModels.Producto.ProductoDetalleViewModel
 
 @{
-    ViewData["Title"] = "Detalle del producto";
+    ViewData["Title"] = Model.Nombre;
+
+    string FormatearCondicion(string? condicion) => condicion?.ToUpperInvariant() switch
+    {
+        "NUEVO" => "Nuevo",
+        "USADO" => "Usado",
+        "REACONDICIONADO" => "Reacondicionado",
+        _ => string.IsNullOrWhiteSpace(condicion) ? "—" : condicion
+    };
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/sg-forms.css" asp-append-version="true" />
 }
 
-<div class="container mt-4 mb-5">
-
+<div class="mt-3 mb-5">
     <nav class="sg-breadcrumb" aria-label="Ruta de navegación">
-        <a asp-action="Index"><i class="bi bi-box-seam me-1"></i>Productos</a>
-        <span class="sep"><i class="bi bi-chevron-right"></i></span>
+        <a asp-action="Index"><i class="bi bi-box-seam me-1" aria-hidden="true"></i>Productos</a>
+        <span class="sep"><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
         <span>@Model.Nombre</span>
     </nav>
 
     @if (TempData["Success"] is not null)
     {
-        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 mb-3" role="alert">
-            <i class="bi bi-check-circle-fill"></i>
+        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 mb-3" role="status">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
             <div>@TempData["Success"]</div>
-            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
     }
     @if (TempData["Error"] is not null)
     {
         <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 mb-3" role="alert">
-            <i class="bi bi-exclamation-triangle-fill"></i>
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
             <div>@TempData["Error"]</div>
-            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
     }
 
     <div class="sg-detail-panel">
-
-        @* ── Cabecera ── *@
         <div class="sg-panel-header">
             <div class="sg-panel-header-left">
-                <div class="sg-panel-icon"><i class="bi bi-box-seam-fill"></i></div>
+                <div class="sg-panel-icon"><i class="bi bi-box-seam-fill" aria-hidden="true"></i></div>
                 <div>
                     <h1 class="sg-panel-title">@Model.Nombre</h1>
                     @if (!string.IsNullOrWhiteSpace(Model.Codigo))
@@ -56,13 +61,9 @@
             </span>
         </div>
 
-        @* ── Cuerpo en dos columnas ── *@
         <div class="sg-detail-body">
             <div class="sg-detail-grid">
-
-                @* Columna izquierda: datos generales *@
                 <div class="sg-detail-col">
-
                     <div class="sg-detail-section">
                         <p class="sg-detail-section-title">Información general</p>
                         <dl class="sg-dl">
@@ -91,10 +92,10 @@
                             </dd>
 
                             <dt>Condición</dt>
-                            <dd><span class="sg-chip">@Model.Condicion</span></dd>
+                            <dd><span class="sg-chip">@FormatearCondicion(Model.Condicion)</span></dd>
 
                             <dt>Descripción</dt>
-                            <dd>
+                            <dd class="text-break">
                                 @if (string.IsNullOrWhiteSpace(Model.Descripcion))
                                 {
                                     <span class="sg-empty-val">Sin descripción</span>
@@ -114,12 +115,9 @@
                             <dd>@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd>
                         </dl>
                     </div>
-
                 </div>
 
-                @* Columna derecha: precios y stock *@
                 <div class="sg-detail-col">
-
                     <div class="sg-detail-section">
                         <p class="sg-detail-section-title">Precios</p>
 
@@ -162,20 +160,18 @@
                         @if (Model.StockBajo)
                         {
                             <div class="sg-stock-alert">
-                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                                 Stock bajo — el nivel actual (@Model.StockActual) es igual o inferior al mínimo (@Model.StockMinimo).
                             </div>
                         }
                     </div>
-
                 </div>
             </div>
         </div>
 
-        @* ── Pie con acciones ── *@
         <div class="sg-detail-footer">
             <a asp-action="Edit" asp-route-id="@Model.IdProducto" class="sg-btn-edit">
-                <i class="bi bi-pencil"></i> Editar
+                <i class="bi bi-pencil" aria-hidden="true"></i> Editar
             </a>
 
             @if (Model.Activo)
@@ -183,30 +179,29 @@
                 <form asp-action="ActivarDesactivar"
                       asp-route-id="@Model.IdProducto"
                       method="post"
-                      class="d-inline"
-                      data-confirmacion="¿Dar de baja este producto?">
-
-                    @Html.AntiForgeryToken()
-
+                      class="d-inline m-0"
+                      data-confirmacion="¿Desea dar de baja el producto '@Model.Nombre'?">
                     <button type="submit" class="sg-btn-danger">
-                        <i class="bi bi-slash-circle"></i> Dar de baja
+                        <i class="bi bi-slash-circle" aria-hidden="true"></i> Dar de baja
                     </button>
                 </form>
             }
             else
             {
-                <form asp-action="ActivarDesactivar" asp-route-id="@Model.IdProducto" method="post" class="d-inline">
-                    @Html.AntiForgeryToken()
+                <form asp-action="ActivarDesactivar"
+                      asp-route-id="@Model.IdProducto"
+                      method="post"
+                      class="d-inline m-0"
+                      data-confirmacion="¿Desea reactivar el producto '@Model.Nombre'?">
                     <button type="submit" class="sg-btn-success">
-                        <i class="bi bi-check-circle"></i> Reactivar
+                        <i class="bi bi-check-circle" aria-hidden="true"></i> Reactivar
                     </button>
                 </form>
             }
 
             <a asp-action="Index" class="sg-btn-secondary ms-auto">
-                <i class="bi bi-arrow-left"></i> Volver
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
             </a>
         </div>
-
     </div>
 </div>
