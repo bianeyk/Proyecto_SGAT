@@ -16,10 +16,12 @@ namespace SGAT.Application.Services
         private const int EstadoListoId = 4;
 
         private readonly ITecnicoRepository _tecnicoRepo;
+        private readonly IFechaServidorService _fechaServidor;
 
-        public TecnicoService(ITecnicoRepository tecnicoRepo)
+        public TecnicoService(ITecnicoRepository tecnicoRepo, IFechaServidorService fechaServidor)
         {
             _tecnicoRepo = tecnicoRepo;
+            _fechaServidor = fechaServidor;
         }
 
         public async Task<IEnumerable<OrdenTecnicoResumenDto>> ObtenerOrdenesAsync(int? estadoId = null, string? tecnicoId = null, CancellationToken cancellationToken = default)
@@ -88,13 +90,14 @@ namespace SGAT.Application.Services
                 return false;
             }
 
+            var ahoraServidor = await _fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken);
             var tecnicoId = string.IsNullOrWhiteSpace(dto.TecnicoId) ? orden!.IdUsuarioCrea : dto.TecnicoId;
-            await CrearOActualizarInicioDiagnosticoAsync(orden!, dto, tecnicoId, cancellationToken);
+            await CrearOActualizarInicioDiagnosticoAsync(orden!, dto, tecnicoId, ahoraServidor, cancellationToken);
 
             orden!.IdEstadoServicio = EstadoDiagnosticoId;
 
             var notaTexto = "Diagnóstico técnico iniciado.";
-            await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, cancellationToken);
+            await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, ahoraServidor, cancellationToken);
 
             return await _tecnicoRepo.SaveChangesAsync(cancellationToken);
         }
@@ -113,18 +116,19 @@ namespace SGAT.Application.Services
                 return false;
             }
 
+            var ahoraServidor = await _fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken);
             var tecnicoId = ResolverUsuarioResponsable(orden!, usuarioId);
-            await GuardarDiagnosticoAsync(orden!, dto, tecnicoId, cancellationToken);
+            await GuardarDiagnosticoAsync(orden!, dto, tecnicoId, ahoraServidor, cancellationToken);
 
             orden!.IdEstadoServicio = dto.NuevoEstado;
             orden.Diagnostico = dto.DiagnosticoDetallado;
             if (dto.NuevoEstado == EstadoListoId)
             {
-                orden.FechaCierre = DateTime.UtcNow;
+                orden.FechaCierre = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
             }
 
             var notaTexto = $"Diagnóstico actualizado: {dto.DiagnosticoDetallado}. Nuevo estado: {nombreEstado}. Requiere repuestos: {(dto.RequiereRepuestos ? "Sí" : "No")}.";
-            await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, cancellationToken);
+            await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, ahoraServidor, cancellationToken);
 
             return await _tecnicoRepo.SaveChangesAsync(cancellationToken);
         }
@@ -137,8 +141,9 @@ namespace SGAT.Application.Services
                 return false;
             }
 
+            var ahoraServidor = await _fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken);
             var tecnicoId = ResolverUsuarioResponsable(orden!, usuarioId);
-            await RegistrarSeguimientoAsync(orden!, tecnicoId, dto.Nota, cancellationToken);
+            await RegistrarSeguimientoAsync(orden!, tecnicoId, dto.Nota, ahoraServidor, cancellationToken);
 
             return await _tecnicoRepo.SaveChangesAsync(cancellationToken);
         }
@@ -151,15 +156,16 @@ namespace SGAT.Application.Services
                 return false;
             }
 
+            var ahoraServidor = await _fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken);
             var tecnicoId = ResolverUsuarioResponsable(orden!, usuarioId);
-            await GuardarCierreDiagnosticoAsync(orden!, dto, tecnicoId, cancellationToken);
+            await GuardarCierreDiagnosticoAsync(orden!, dto, tecnicoId, ahoraServidor, cancellationToken);
 
             orden!.IdEstadoServicio = EstadoListoId;
             orden.CostoTotal = dto.CostoFinal;
-            orden.FechaCierre = DateTime.UtcNow;
+            orden.FechaCierre = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
 
             var notaTexto = $"Reparación finalizada con éxito. Solución: {dto.SolucionAplicada}. Costo total: {dto.CostoFinal:N2}.";
-            await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, cancellationToken);
+            await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, ahoraServidor, cancellationToken);
 
             return await _tecnicoRepo.SaveChangesAsync(cancellationToken);
         }
@@ -179,17 +185,18 @@ namespace SGAT.Application.Services
             return orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
         }
 
-        private async Task CrearOActualizarInicioDiagnosticoAsync(OrdenServicio orden, IniciarDiagnosticoDto dto, string tecnicoId, CancellationToken cancellationToken)
+        private async Task CrearOActualizarInicioDiagnosticoAsync(OrdenServicio orden, IniciarDiagnosticoDto dto, string tecnicoId, DateTime ahoraServidor, CancellationToken cancellationToken)
         {
             if (orden.DiagnosticoTecnico is null)
             {
+                var fechaInicio = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
                 await _tecnicoRepo.AddDiagnosticoAsync(new DiagnosticoTecnico
                 {
                     OrdenId = dto.OrdenId,
                     TecnicoId = tecnicoId,
                     FallaReportada = dto.FallaReportada ?? orden.Diagnostico ?? orden.Observaciones,
                     DiagnosticoDetallado = "Inicio de diagnóstico técnico.",
-                    FechaInicio = DateTime.UtcNow
+                    FechaInicio = fechaInicio
                 }, cancellationToken);
                 return;
             }
@@ -201,10 +208,11 @@ namespace SGAT.Application.Services
             }
         }
 
-        private async Task GuardarDiagnosticoAsync(OrdenServicio orden, RegistrarDiagnosticoDto dto, string tecnicoId, CancellationToken cancellationToken)
+        private async Task GuardarDiagnosticoAsync(OrdenServicio orden, RegistrarDiagnosticoDto dto, string tecnicoId, DateTime ahoraServidor, CancellationToken cancellationToken)
         {
             if (orden.DiagnosticoTecnico is null)
             {
+                var fechaInicio = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
                 await _tecnicoRepo.AddDiagnosticoAsync(new DiagnosticoTecnico
                 {
                     OrdenId = dto.OrdenId,
@@ -215,7 +223,7 @@ namespace SGAT.Application.Services
                     RepuestosSugeridos = dto.RepuestosSugeridos,
                     CostoManoDeObra = dto.CostoManoDeObra,
                     CostoTotalEstimado = dto.CostoManoDeObra,
-                    FechaInicio = DateTime.UtcNow
+                    FechaInicio = fechaInicio
                 }, cancellationToken);
                 return;
             }
@@ -227,10 +235,11 @@ namespace SGAT.Application.Services
             orden.DiagnosticoTecnico.CostoTotalEstimado = dto.CostoManoDeObra;
         }
 
-        private async Task GuardarCierreDiagnosticoAsync(OrdenServicio orden, FinalizarReparacionDto dto, string tecnicoId, CancellationToken cancellationToken)
+        private async Task GuardarCierreDiagnosticoAsync(OrdenServicio orden, FinalizarReparacionDto dto, string tecnicoId, DateTime ahoraServidor, CancellationToken cancellationToken)
         {
             if (orden.DiagnosticoTecnico is null)
             {
+                var fecha = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
                 await _tecnicoRepo.AddDiagnosticoAsync(new DiagnosticoTecnico
                 {
                     OrdenId = dto.OrdenId,
@@ -239,27 +248,28 @@ namespace SGAT.Application.Services
                     DiagnosticoDetallado = orden.Diagnostico ?? "Reparación finalizada.",
                     SolucionAplicada = dto.SolucionAplicada,
                     CostoTotalEstimado = dto.CostoFinal,
-                    FechaInicio = DateTime.UtcNow,
-                    FechaFinalizacion = DateTime.UtcNow
+                    FechaInicio = fecha,
+                    FechaFinalizacion = fecha
                 }, cancellationToken);
                 return;
             }
 
             orden.DiagnosticoTecnico.SolucionAplicada = dto.SolucionAplicada;
-            orden.DiagnosticoTecnico.FechaFinalizacion = DateTime.UtcNow;
+            orden.DiagnosticoTecnico.FechaFinalizacion = ahoraServidor < orden.DiagnosticoTecnico.FechaInicio
+                ? orden.DiagnosticoTecnico.FechaInicio
+                : ahoraServidor;
             orden.DiagnosticoTecnico.CostoTotalEstimado = dto.CostoFinal;
         }
 
-        private async Task RegistrarSeguimientoAsync(OrdenServicio orden, string usuarioId, string notaTexto, CancellationToken cancellationToken)
+        private async Task RegistrarSeguimientoAsync(OrdenServicio orden, string usuarioId, string notaTexto, DateTime ahoraServidor, CancellationToken cancellationToken)
         {
-            var ahora = DateTime.UtcNow;
             var notaBitacora = notaTexto.Length > 1000 ? notaTexto[..1000] : notaTexto;
 
             await _tecnicoRepo.AddBitacoraAsync(new BitacoraTecnica
             {
                 OrdenId = orden.IdOrdenServicio,
                 Nota = notaBitacora,
-                FechaRegistro = ahora
+                FechaRegistro = ahoraServidor
             }, cancellationToken);
 
             await _tecnicoRepo.AddHistorialAsync(new HistorialServicio
@@ -268,7 +278,7 @@ namespace SGAT.Application.Services
                 IdEstadoServicio = orden.IdEstadoServicio,
                 IdUsuario = usuarioId,
                 Comentario = notaTexto,
-                CreatedAt = ahora
+                CreatedAt = ahoraServidor
             }, cancellationToken);
         }
 

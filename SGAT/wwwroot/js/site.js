@@ -83,6 +83,37 @@
         }
     });
 
+    // Alterna la visibilidad de campos de contraseña y mantiene el estado hasta nuevo clic.
+    document.addEventListener("click", function (evento) {
+        const boton = evento.target instanceof Element
+            ? evento.target.closest("button[data-toggle-password]")
+            : null;
+        if (!boton) {
+            return;
+        }
+
+        const campoId = boton.dataset.togglePassword;
+        const campo = campoId
+            ? document.getElementById(campoId)
+            : boton.closest(".input-group")?.querySelector("input");
+
+        if (!(campo instanceof HTMLInputElement)) {
+            return;
+        }
+
+        const mostrar = campo.type === "password";
+        campo.type = mostrar ? "text" : "password";
+        boton.setAttribute("aria-pressed", mostrar ? "true" : "false");
+        boton.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+        boton.setAttribute("title", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+
+        const icono = boton.querySelector("i");
+        if (icono) {
+            icono.classList.toggle("bi-eye", !mostrar);
+            icono.classList.toggle("bi-eye-slash", mostrar);
+        }
+    });
+
     // Evita recorte de menús desplegables dentro de tablas (.table-responsive / .sg-panel).
     document.addEventListener("DOMContentLoaded", function () {
         if (typeof bootstrap === "undefined" || !bootstrap.Dropdown) {

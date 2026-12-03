@@ -10,7 +10,9 @@ using System.Data;
 namespace SGAT.Application.Services;
 
 public sealed class OrdenServicioService(
-    IOrdenServicioRepository repository, ITransactionManager transactions) : IOrdenServicioService
+    IOrdenServicioRepository repository,
+    ITransactionManager transactions,
+    IFechaServidorService fechaServidor) : IOrdenServicioService
 {
     public Task<PagedResult<OrdenServicioDto>> ConsultarAsync(FiltroOrdenDto filtro, CancellationToken cancellationToken = default)
     {
@@ -43,22 +45,23 @@ public sealed class OrdenServicioService(
         var estados = await EstadosAsync();
         var estado = estados.SingleOrDefault(e => e.Id == dto.IdEstadoServicio)
             ?? throw new ArgumentException("Selecciona un estado válido del catálogo.");
-        var orden = await ConstruirOrdenAsync(dto, idUsuarioCrea, estado.Id);
-        RegistrarHistorial(orden, idUsuarioCrea, "Orden registrada.");
+        var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
+        var orden = await ConstruirOrdenAsync(dto, idUsuarioCrea, estado.Id, ahoraServidor);
+        RegistrarHistorial(orden, idUsuarioCrea, "Orden registrada.", ahoraServidor);
         await repository.PersistirAsync(orden, default);
         await transaction.CommitAsync();
         return (await DetalleAsync(orden.IdOrdenServicio))!;
     }
 
-    private async Task<OrdenServicio> ConstruirOrdenAsync(CrearOrdenServicioDto dto, string usuario, int estado)
+    private async Task<OrdenServicio> ConstruirOrdenAsync(CrearOrdenServicioDto dto, string usuario, int estado, DateTime ahoraServidor)
     {
-        ValidarFecha(dto.FechaPrometida, DateTime.Today);
+        ValidarFechaPrometidaCreacion(dto.FechaPrometida, ahoraServidor.Date);
         return new OrdenServicio
         {
             IdEquipo = dto.IdEquipo, IdUsuarioCrea = usuario, IdEstadoServicio = estado,
             Codigo = await repository.GenerarCodigoAsync(), Prioridad = Prioridad(dto.Prioridad),
-            FechaPrometida = dto.FechaPrometida, Diagnostico = Texto(dto.Diagnostico, 2000),
-            Observaciones = Texto(dto.Observaciones, 2000)
+            FechaIngreso = ahoraServidor, FechaPrometida = dto.FechaPrometida?.Date,
+            Diagnostico = Texto(dto.Diagnostico, 2000), Observaciones = Texto(dto.Observaciones, 2000)
         };
     }
 
@@ -66,11 +69,12 @@ public sealed class OrdenServicioService(
     {
         ValidarUsuario(dto.Usuario);
         var orden = await ObtenerEditableAsync(id, dto.Version, cancellationToken);
-        ValidarFecha(dto.FechaPrometida, orden.FechaIngreso.Date);
+        var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken);
+        ValidarFechaPrometidaEdicion(dto.FechaPrometida, orden.FechaPrometida, orden.FechaIngreso.Date, ahoraServidor.Date);
         orden.Prioridad = Prioridad(dto.Prioridad);
-        orden.FechaPrometida = dto.FechaPrometida;
+        orden.FechaPrometida = dto.FechaPrometida?.Date;
         orden.Observaciones = Texto(dto.Observaciones, 2000);
-        RegistrarHistorial(orden, dto.Usuario, "Datos de recepción actualizados.");
+        RegistrarHistorial(orden, dto.Usuario, "Datos de recepción actualizados.", ahoraServidor);
         await repository.PersistirAsync(orden, cancellationToken);
     }
 
@@ -85,8 +89,9 @@ public sealed class OrdenServicioService(
         ValidarTransicion(actual, destino);
         if (destino == "CANCELADO" && await repository.TieneMovimientosAsync(id, default))
             throw new InvalidOperationException("No se puede cancelar una orden con facturas, pagos o productos asociados.");
-        AplicarEstado(orden, dto, destino!);
-        RegistrarHistorial(orden, idUsuario, Texto(dto.Comentario, 1000) ?? $"Cambio a {destino}.");
+        var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
+        AplicarEstado(orden, dto, destino!, ahoraServidor);
+        RegistrarHistorial(orden, idUsuario, Texto(dto.Comentario, 1000) ?? $"Cambio a {destino}.", ahoraServidor);
         await repository.PersistirAsync(orden, default);
         await transaction.CommitAsync();
         return true;
@@ -118,24 +123,39 @@ public sealed class OrdenServicioService(
         if (!permitido) throw new ArgumentException("La transición de estado no está permitida.");
     }
 
-    private static void AplicarEstado(OrdenServicio orden, CambiarEstadoDto dto, string destino)
+    private static void AplicarEstado(OrdenServicio orden, CambiarEstadoDto dto, string destino, DateTime ahoraServidor)
     {
         orden.IdEstadoServicio = dto.IdEstadoServicio;
-        if (destino is "LISTO" or "ENTREGADO" or "CANCELADO") orden.FechaCierre = DateTime.Now;
+        if (destino is "LISTO" or "ENTREGADO" or "CANCELADO")
+            orden.FechaCierre = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
     }
 
-    private static void RegistrarHistorial(OrdenServicio orden, string usuario, string comentario) =>
+    private static void RegistrarHistorial(OrdenServicio orden, string usuario, string comentario, DateTime ahoraServidor) =>
         orden.HistorialesServicio.Add(new HistorialServicio
-        { IdEstadoServicio = orden.IdEstadoServicio, IdUsuario = usuario, Comentario = comentario });
+        { IdEstadoServicio = orden.IdEstadoServicio, IdUsuario = usuario, Comentario = comentario, CreatedAt = ahoraServidor });
 
     private static PrioridadEnum Prioridad(string? valor) =>
         Enum.TryParse<PrioridadEnum>(valor, out var prioridad) && Enum.IsDefined(prioridad)
             ? prioridad : throw new ArgumentException("Selecciona una prioridad válida.");
 
-    private static void ValidarFecha(DateTime? fecha, DateTime minimo)
+    private static void ValidarFechaPrometidaCreacion(DateTime? fecha, DateTime hoyServidor)
     {
-        if (fecha.HasValue && fecha.Value.Date < minimo)
-            throw new ArgumentException("La fecha prometida no puede ser anterior al ingreso.");
+        if (!fecha.HasValue) return;
+        if (fecha.Value.Date < hoyServidor)
+            throw new ArgumentException("La fecha prometida debe ser mayor o igual a la fecha actual.");
+        if (fecha.Value.Date > hoyServidor.AddYears(2))
+            throw new ArgumentException("La fecha prometida no puede superar los 2 años desde la fecha actual.");
+    }
+
+    private static void ValidarFechaPrometidaEdicion(DateTime? fecha, DateTime? fechaAnterior, DateTime fechaIngreso, DateTime hoyServidor)
+    {
+        if (!fecha.HasValue) return;
+        if (fecha.Value.Date < fechaIngreso)
+            throw new ArgumentException("La fecha prometida no puede ser anterior a la fecha de ingreso.");
+        if (fecha.Value.Date != fechaAnterior?.Date && fecha.Value.Date < hoyServidor)
+            throw new ArgumentException("La nueva fecha prometida debe ser mayor o igual a la fecha actual.");
+        if (fecha.Value.Date > hoyServidor.AddYears(2))
+            throw new ArgumentException("La fecha prometida no puede superar los 2 años desde la fecha actual.");
     }
 
     private static void ValidarUsuario(string usuario)

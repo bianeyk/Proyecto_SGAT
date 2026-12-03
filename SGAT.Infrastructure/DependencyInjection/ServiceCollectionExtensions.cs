@@ -39,6 +39,9 @@ namespace SGAT.Infrastructure.DependencyInjection
             // Servicio de envío de correos.
             services.AddScoped<IEmailService, EmailService>();
 
+            // Servicio de fecha y hora del servidor de base de datos.
+            services.AddScoped<IFechaServidorService, FechaServidorService>();
+
             services.AddScoped<IClienteRepository, ClienteRepository>();
             services.AddScoped<IEquipoRepository, EquipoRepository>();
             services.AddScoped<ICategoriaDispositivoRepository, CategoriaDispositivoRepository>();
