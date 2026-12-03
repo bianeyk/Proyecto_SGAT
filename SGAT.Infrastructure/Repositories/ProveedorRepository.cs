@@ -83,7 +83,7 @@ namespace SGAT.Infrastructure.Repositories
                 var nitBusqueda = termino.ToUpperInvariant();
 
                 query = query.Where(p =>
-                    p.Nombre.StartsWith(termino)
+                    p.Nombre.Contains(termino)
                     || p.Nit.StartsWith(nitBusqueda));
             }
 

@@ -9,5 +9,7 @@
         public bool Activo { get; init; }
 
         public bool SoloIcono { get; init; }
+
+        public ProveedorFiltroViewModel Filtro { get; init; } = new();
     }
 }

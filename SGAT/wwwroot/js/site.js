@@ -111,3 +111,29 @@ document.addEventListener("submit", function (evento) {
         evento.preventDefault();
     }
 });
+// Envío automático de formularios al cambiar filtros.
+(function () {
+
+    const formularios = document.querySelectorAll(
+        'form[data-filtros-automaticos="true"]'
+    );
+
+    formularios.forEach(function (formulario) {
+
+        const filtros = formulario.querySelectorAll(
+            'select[data-auto-submit="true"]'
+        );
+
+        filtros.forEach(function (filtro) {
+
+            filtro.addEventListener("change", function () {
+
+                formulario.requestSubmit();
+
+            });
+
+        });
+
+    });
+
+})();

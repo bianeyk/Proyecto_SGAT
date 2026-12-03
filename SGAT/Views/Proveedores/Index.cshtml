@@ -173,7 +173,12 @@
           method="get"
           role="search"
           class="sg-toolbar"
-          data-validar-busqueda="true">
+          data-validar-busqueda="true"
+          data-filtros-automaticos="true">
+
+        <input type="hidden"
+               name="Pagina"
+               value="1" />
 
         @* Buscador *@
         <div class="sg-buscador">
@@ -200,56 +205,45 @@
 
         @* Filtro por estado *@
         <div>
-
             <label for="filtroActivo"
                    class="visually-hidden">
-
                 Estado
-
             </label>
 
             <select id="filtroActivo"
                     name="Activo"
-                    class="form-select">
+                    class="form-select"
+                    data-auto-submit="true">
 
                 <option value=""
                         selected="@(!filtro.Activo.HasValue)">
-
                     Todos
-
                 </option>
 
                 <option value="true"
                         selected="@(filtro.Activo == true)">
-
                     Activos
-
                 </option>
 
                 <option value="false"
                         selected="@(filtro.Activo == false)">
-
                     Inactivos
-
                 </option>
 
             </select>
-
         </div>
 
         @* Tamaño de página *@
         <div>
-
             <label for="tamanoPagina"
                    class="visually-hidden">
-
                 Registros por página
-
             </label>
 
             <select id="tamanoPagina"
                     name="TamanoPagina"
-                    class="form-select">
+                    class="form-select"
+                    data-auto-submit="true">
 
                 @foreach (var tamano in
                     PaginacionProveedor.TamanosPermitidos)
@@ -263,7 +257,6 @@
                 }
 
             </select>
-
         </div>
 
         @* Limpiar filtros *@
@@ -491,7 +484,8 @@
                                                      IdProveedor = proveedor.IdProveedor,
                                                      Nombre = proveedor.Nombre,
                                                      Activo = proveedor.Activo,
-                                                     SoloIcono = true
+                                                     SoloIcono = true,
+                                                     Filtro = Model.Filtro
                                                  })" />
 
                                     </div>
