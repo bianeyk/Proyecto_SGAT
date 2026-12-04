@@ -11,9 +11,9 @@ public partial class OrdenServicioRepository
     private static readonly Expression<Func<OrdenServicio, OrdenServicioDto>> Proyeccion = o => new()
     {
         IdOrdenServicio = o.IdOrdenServicio, IdEquipo = o.IdEquipo,
-        IdEstadoServicio = o.IdEstadoServicio, Codigo = o.Codigo,
+        IdEstadoServicio = o.Equipo.IdEstadoServicio, Codigo = o.Codigo,
         Cliente = o.Equipo.Cliente.Nombre, Equipo = o.Equipo.Marca.Nombre + " " + o.Equipo.Modelo + " / " + o.Equipo.Serial,
-        Estado = o.EstadoServicio.Nombre, Prioridad = o.Prioridad.ToString(),
+        Estado = o.Equipo.EstadoServicio.Nombre, Prioridad = o.Prioridad.ToString(),
         CostoTotal = o.CostoTotal, Abono = o.Abono, FechaIngreso = o.FechaIngreso,
         FechaPrometida = o.FechaPrometida, FechaCierre = o.FechaCierre,
         Diagnostico = o.Diagnostico, Observaciones = o.Observaciones,
@@ -24,7 +24,7 @@ public partial class OrdenServicioRepository
     public async Task<PagedResult<OrdenServicioDto>> ConsultarAsync(FiltroOrdenDto filtro, CancellationToken cancellationToken)
     {
         var query = _dbSet.AsNoTracking();
-        if (filtro.Estado.HasValue) query = query.Where(o => o.IdEstadoServicio == filtro.Estado);
+        if (filtro.Estado.HasValue) query = query.Where(o => o.Equipo.IdEstadoServicio == filtro.Estado);
         if (!string.IsNullOrEmpty(filtro.Termino))
             query = query.Where(o => o.Codigo.StartsWith(filtro.Termino) ||
                 o.Equipo.Cliente.Nombre.StartsWith(filtro.Termino) ||
@@ -52,7 +52,9 @@ public partial class OrdenServicioRepository
     }
 
     public Task<OrdenServicio?> ObtenerAsync(int id, CancellationToken cancellationToken) =>
-        _dbSet.SingleOrDefaultAsync(o => o.IdOrdenServicio == id, cancellationToken);
+        _dbSet.Include(o => o.Equipo)
+            .ThenInclude(e => e.EstadoServicio)
+            .SingleOrDefaultAsync(o => o.IdOrdenServicio == id, cancellationToken);
 
     public async Task<IReadOnlyList<OrdenServicioDto>> ListarAsync(string? usuario, CancellationToken cancellationToken)
     {
@@ -76,6 +78,9 @@ public partial class OrdenServicioRepository
 
     public Task<bool> EquipoActivoAsync(int id, CancellationToken cancellationToken) =>
         _context.Equipos.AnyAsync(e => e.IdEquipo == id && e.Activo && e.Cliente.Activo, cancellationToken);
+
+    public Task<Equipo?> ObtenerEquipoAsync(int id, CancellationToken cancellationToken) =>
+        _context.Equipos.SingleOrDefaultAsync(e => e.IdEquipo == id, cancellationToken);
 
     public Task<bool> TieneMovimientosAsync(int id, CancellationToken cancellationToken) =>
         _dbSet.AnyAsync(o => o.IdOrdenServicio == id && (o.Facturas.Any() ||

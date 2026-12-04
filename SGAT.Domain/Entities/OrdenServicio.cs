@@ -11,8 +11,6 @@ namespace SGAT.Domain.Entities
 
         public int IdEquipo { get; set; }
         public string IdUsuarioCrea { get; set; } = string.Empty;
-        public int IdEstadoServicio { get; set; }
-
         public string Codigo { get; set; } = string.Empty;
         public byte[] Version { get; set; } = [];
         public string? Diagnostico { get; set; }
@@ -29,7 +27,6 @@ namespace SGAT.Domain.Entities
         public Equipo Equipo { get; set; } = null!;
         public ApplicationUser UsuarioCrea { get; set; } = null!;
         //revisar
-        public EstadoServicio EstadoServicio { get; set; } = null!;
         public DiagnosticoTecnico? DiagnosticoTecnico { get; set; }
         public ICollection<BitacoraTecnica> Bitacoras { get; set; } = new List<BitacoraTecnica>();
         public ICollection<OrdenServicioDetalle> Detalles { get; set; } = new List<OrdenServicioDetalle>();

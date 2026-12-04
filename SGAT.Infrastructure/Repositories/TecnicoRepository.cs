@@ -26,14 +26,15 @@ namespace SGAT.Infrastructure.Repositories
                     .ThenInclude(e => e.CategoriaDispositivo)
                 .Include(o => o.Equipo)
                     .ThenInclude(e => e.Marca)
-                .Include(o => o.EstadoServicio)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
                 .Include(o => o.DiagnosticoTecnico)
                 .AsQueryable();
 
             if (estadoId.HasValue)
             {
-                query = query.Where(o => o.IdEstadoServicio == estadoId.Value);
+                query = query.Where(o => o.Equipo.IdEstadoServicio == estadoId.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(tecnicoId))
@@ -56,7 +57,8 @@ namespace SGAT.Infrastructure.Repositories
                     .ThenInclude(e => e.CategoriaDispositivo)
                 .Include(o => o.Equipo)
                     .ThenInclude(e => e.Marca)
-                .Include(o => o.EstadoServicio)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
                 .Include(o => o.DiagnosticoTecnico)
                     .ThenInclude(d => d!.Tecnico)
@@ -71,7 +73,8 @@ namespace SGAT.Infrastructure.Repositories
         public async Task<OrdenServicio?> GetOrdenParaActualizacionAsync(int ordenId, CancellationToken cancellationToken = default)
         {
             return await _context.OrdenesServicio
-                .Include(o => o.EstadoServicio)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.DiagnosticoTecnico)
                 .FirstOrDefaultAsync(o => o.IdOrdenServicio == ordenId, cancellationToken);
         }

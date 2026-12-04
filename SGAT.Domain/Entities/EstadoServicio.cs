@@ -11,7 +11,7 @@ namespace SGAT.Domain.Entities
         public string Nombre { get; set; } = string.Empty;
         public string? Descripcion { get; set; }
 
-        public ICollection<OrdenServicio> OrdenesServicio { get; set; } = new List<OrdenServicio>();
+        public ICollection<Equipo> Equipos { get; set; } = new List<Equipo>();
         public ICollection<HistorialServicio> HistorialesServicio { get; set; } = new List<HistorialServicio>();
     }
 }

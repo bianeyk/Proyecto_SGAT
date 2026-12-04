@@ -5,6 +5,18 @@
     var termino = ViewBag.Termino as string;
     var hayBusqueda = !string.IsNullOrWhiteSpace(termino);
     var totalPaginas = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / 25m));
+
+    (string Clase, string Etiqueta) EstadoServicioBadge(string? estado) => estado?.ToUpperInvariant() switch
+    {
+        "RECIBIDO" => ("recibido", "Recibido"),
+        "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
+        "BODEGA" => ("bodega", "Esperando Repuestos"),
+        "EN_REPARACION" => ("en-reparacion", "En Reparación"),
+        "LISTO" => ("listo", "Listo / Finalizado"),
+        "ENTREGADO" => ("entregado", "Entregado"),
+        "CANCELADO" => ("cancelado", "Cancelado"),
+        _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
+    };
 }
 
 @section Styles {
@@ -90,13 +102,15 @@
                             <th>Equipo</th>
                             <th class="d-none d-md-table-cell">Serial</th>
                             <th class="d-none d-lg-table-cell">Cliente</th>
-                            <th>Estado</th>
+                            <th>Estado del servicio</th>
+                            <th>Estado equipo</th>
                             <th class="text-end"><span class="visually-hidden">Acciones</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var e in Model.Items)
                         {
+                            var estadoServicio = EstadoServicioBadge(e.EstadoServicio);
                             <tr class="@(e.Activo ? "" : "sg-inactiva")">
                                 <td>
                                     <a asp-action="Details" asp-route-id="@e.IdEquipo" class="sg-nombre d-block text-break">@e.Marca @e.Modelo</a>
@@ -109,6 +123,9 @@
                                 <td class="d-none d-lg-table-cell sg-dato">
                                     <a asp-controller="Clientes" asp-action="Details" asp-route-id="@e.IdCliente">@e.Cliente</a>
                                     <span class="sg-doc d-block">@e.Documento</span>
+                                </td>
+                                <td>
+                                    <span class="sg-orden-estado @estadoServicio.Clase">@estadoServicio.Etiqueta</span>
                                 </td>
                                 <td>
                                     <span class="sg-estado @(e.Activo ? "activo" : "inactivo")">

@@ -5,6 +5,7 @@ public sealed class EquipoDto
     public int IdEquipo { get; init; }
     public int IdCliente { get; init; }
     public int IdCategoriaDispositivo { get; init; }
+    public int IdEstadoServicio { get; init; }
     public int IdMarca { get; init; }
     public string Cliente { get; init; } = "";
     public bool ClienteActivo { get; init; }
@@ -15,6 +16,7 @@ public sealed class EquipoDto
     public string? Serial { get; init; }
     public bool SerialGenerado { get; init; }
     public string? Descripcion { get; init; }
+    public string EstadoServicio { get; init; } = "";
     public bool Activo { get; init; }
     public bool TieneOrdenes { get; init; }
     public DateTime CreatedAt { get; init; }

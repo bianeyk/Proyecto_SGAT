@@ -26,6 +26,18 @@ namespace SGAT.Infrastructure.Data
         public DbSet<EstadoServicio> EstadosServicio => Set<EstadoServicio>();
         public DbSet<Factura> Facturas => Set<Factura>();
         public DbSet<FacturaDetalle> FacturaDetalles => Set<FacturaDetalle>();
+        public DbSet<FacturaFactus> FacturasFactus => Set<FacturaFactus>();
+
+        // EF Core guarda estos componentes con su factura; las consultas individuales son de solo lectura.
+        public IQueryable<ClienteFacturaFactus> ClientesFacturaFactus =>
+            FacturasFactus.AsNoTracking().Select(f => f.Cliente);
+        public IQueryable<PagoFacturaFactus> PagosFacturaFactus =>
+            FacturasFactus.AsNoTracking().SelectMany(f => f.Pagos);
+        public IQueryable<ItemFacturaFactus> ItemsFacturaFactus =>
+            FacturasFactus.AsNoTracking().SelectMany(f => f.Items);
+        public IQueryable<ImpuestoFacturaFactus> ImpuestosFacturaFactus =>
+            ItemsFacturaFactus.SelectMany(i => i.Impuestos);
+
         public DbSet<GarantiaCliente> GarantiasCliente => Set<GarantiaCliente>();
         public DbSet<GarantiaProveedor> GarantiasProveedor => Set<GarantiaProveedor>();
         public DbSet<HistorialServicio> HistorialServicios => Set<HistorialServicio>();

@@ -3,6 +3,18 @@
     var cliente = Model.Cliente;
     ViewData["Title"] = cliente.Nombre;
     var paginas = Math.Max(1, (int)Math.Ceiling(Model.Equipos.TotalCount / 25m));
+
+    (string Clase, string Etiqueta) EstadoServicioBadge(string? estado) => estado?.ToUpperInvariant() switch
+    {
+        "RECIBIDO" => ("recibido", "Recibido"),
+        "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
+        "BODEGA" => ("bodega", "Esperando Repuestos"),
+        "EN_REPARACION" => ("en-reparacion", "En Reparación"),
+        "LISTO" => ("listo", "Listo / Finalizado"),
+        "ENTREGADO" => ("entregado", "Entregado"),
+        "CANCELADO" => ("cancelado", "Cancelado"),
+        _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
+    };
 }
 
 @section Styles {
@@ -159,13 +171,15 @@
                         <tr>
                             <th>Equipo</th>
                             <th class="d-none d-sm-table-cell">Serial</th>
-                            <th>Estado</th>
+                            <th>Estado del servicio</th>
+                            <th>Estado equipo</th>
                             <th class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var e in Model.Equipos.Items)
                         {
+                            var estadoServicio = EstadoServicioBadge(e.EstadoServicio);
                             <tr class="@(e.Activo ? "" : "sg-inactiva")">
                                 <td>
                                     <a asp-controller="Equipos" asp-action="Details" asp-route-id="@e.IdEquipo" class="sg-nombre d-block">@e.Marca @e.Modelo</a>
@@ -174,6 +188,9 @@
                                 </td>
                                 <td class="d-none d-sm-table-cell sg-dato">
                                     @(string.IsNullOrWhiteSpace(e.Serial) ? "Sin serial" : e.Serial)
+                                </td>
+                                <td>
+                                    <span class="sg-orden-estado @estadoServicio.Clase">@estadoServicio.Etiqueta</span>
                                 </td>
                                 <td>
                                     <span class="sg-estado @(e.Activo ? "activo" : "inactivo")">

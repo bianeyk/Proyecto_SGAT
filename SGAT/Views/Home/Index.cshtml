@@ -72,6 +72,20 @@
         @if (esAdminOGerente)
         {
             <div class="col-12 col-sm-6 col-lg-4">
+                <a asp-controller="Facturas" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <span class="sg-home-icon bg-primary bg-opacity-10 text-primary flex-shrink-0">
+                            <i class="bi bi-receipt" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h2 class="h6 fw-semibold text-dark mb-1">Facturas</h2>
+                            <p class="small text-muted mb-0">Emisión, gestión de facturas locales y facturación electrónica Factus.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-4">
                 <a asp-controller="Productos" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
                     <div class="d-flex align-items-start gap-3">
                         <span class="sg-home-icon bg-warning bg-opacity-10 text-warning flex-shrink-0">

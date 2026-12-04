@@ -16,6 +16,7 @@
         "CANCELADO" => ("cancelado", "Cancelado"),
         _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
     };
+    var estadoServicioEquipo = EstadoOrdenBadge(e.EstadoServicio);
 }
 
 @section Styles {
@@ -82,6 +83,10 @@
                             <span class="badge bg-light text-secondary border ms-1">Generado por SGAT</span>
                         }
                     </dd>
+                </div>
+                <div class="col-12 col-md-6">
+                    <dt>Estado del servicio</dt>
+                    <dd><span class="sg-orden-estado @estadoServicioEquipo.Clase">@estadoServicioEquipo.Etiqueta</span></dd>
                 </div>
                 <div class="col-12 col-md-6">
                     <dt>Registro / Última modificación</dt>

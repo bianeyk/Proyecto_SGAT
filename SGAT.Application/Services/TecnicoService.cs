@@ -36,8 +36,8 @@ namespace SGAT.Application.Services
                 Marca = o.Equipo?.Marca?.Nombre ?? "Genérica",
                 Modelo = o.Equipo?.Modelo ?? "N/A",
                 FallaReportada = o.DiagnosticoTecnico?.FallaReportada ?? o.Diagnostico ?? o.Observaciones,
-                Estado = o.EstadoServicio?.Nombre ?? "Sin estado",
-                EstadoValor = o.IdEstadoServicio,
+                Estado = o.Equipo?.EstadoServicio?.Nombre ?? "Sin estado",
+                EstadoValor = o.Equipo?.IdEstadoServicio ?? 0,
                 FechaIngreso = o.FechaIngreso
             });
         }
@@ -54,8 +54,8 @@ namespace SGAT.Application.Services
             {
                 Id = o.IdOrdenServicio,
                 NumeroOrden = o.Codigo,
-                Estado = o.EstadoServicio?.Nombre ?? "Sin estado",
-                EstadoValor = o.IdEstadoServicio,
+                Estado = o.Equipo?.EstadoServicio?.Nombre ?? "Sin estado",
+                EstadoValor = o.Equipo?.IdEstadoServicio ?? 0,
                 Prioridad = o.Prioridad.ToString(),
                 FechaIngreso = o.FechaIngreso,
                 FechaPrometida = o.FechaPrometida,
@@ -94,7 +94,7 @@ namespace SGAT.Application.Services
             var tecnicoId = string.IsNullOrWhiteSpace(dto.TecnicoId) ? orden!.IdUsuarioCrea : dto.TecnicoId;
             await CrearOActualizarInicioDiagnosticoAsync(orden!, dto, tecnicoId, ahoraServidor, cancellationToken);
 
-            orden!.IdEstadoServicio = EstadoDiagnosticoId;
+            orden!.Equipo.IdEstadoServicio = EstadoDiagnosticoId;
 
             var notaTexto = "Diagnóstico técnico iniciado.";
             await RegistrarSeguimientoAsync(orden, tecnicoId, notaTexto, ahoraServidor, cancellationToken);
@@ -120,7 +120,7 @@ namespace SGAT.Application.Services
             var tecnicoId = ResolverUsuarioResponsable(orden!, usuarioId);
             await GuardarDiagnosticoAsync(orden!, dto, tecnicoId, ahoraServidor, cancellationToken);
 
-            orden!.IdEstadoServicio = dto.NuevoEstado;
+            orden!.Equipo.IdEstadoServicio = dto.NuevoEstado;
             orden.Diagnostico = dto.DiagnosticoDetallado;
             if (dto.NuevoEstado == EstadoListoId)
             {
@@ -160,7 +160,7 @@ namespace SGAT.Application.Services
             var tecnicoId = ResolverUsuarioResponsable(orden!, usuarioId);
             await GuardarCierreDiagnosticoAsync(orden!, dto, tecnicoId, ahoraServidor, cancellationToken);
 
-            orden!.IdEstadoServicio = EstadoListoId;
+            orden!.Equipo.IdEstadoServicio = EstadoListoId;
             orden.CostoTotal = dto.CostoFinal;
             orden.FechaCierre = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
 
@@ -172,7 +172,7 @@ namespace SGAT.Application.Services
 
         private static bool EsOrdenEditable(OrdenServicio? orden)
         {
-            return orden is not null && orden.EstadoServicio?.Nombre is not ("CANCELADO" or "ENTREGADO");
+            return orden is not null && orden.Equipo is not null && orden.Equipo.EstadoServicio?.Nombre is not ("CANCELADO" or "ENTREGADO");
         }
 
         private static string ResolverUsuarioResponsable(OrdenServicio orden, string? usuarioId)
@@ -275,7 +275,7 @@ namespace SGAT.Application.Services
             await _tecnicoRepo.AddHistorialAsync(new HistorialServicio
             {
                 IdOrdenServicio = orden.IdOrdenServicio,
-                IdEstadoServicio = orden.IdEstadoServicio,
+                IdEstadoServicio = orden.Equipo.IdEstadoServicio,
                 IdUsuario = usuarioId,
                 Comentario = notaTexto,
                 CreatedAt = ahoraServidor

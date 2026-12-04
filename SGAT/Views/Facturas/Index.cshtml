@@ -1,0 +1,39 @@
+@model IEnumerable<SGAT.Application.DTOs.Factura.FacturaDto>
+@{ ViewData["Title"] = "Facturas"; }
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1>Facturas</h1>
+        <a asp-action="Create" class="btn btn-primary">Nueva factura</a>
+    </div>
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+    <div class="table-responsive"><table class="table table-striped align-middle">
+        <thead><tr><th>Número</th><th>Cliente</th><th>Fecha</th><th>Total</th><th>Saldo</th><th>Estado</th><th>Electrónica</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var f in Model)
+        {
+            <tr>
+                <td>@f.NumeroFactura</td><td>@f.Cliente</td><td>@f.FechaFactura.ToString("yyyy-MM-dd")</td>
+                <td>@f.Total.ToString("C")</td><td>@f.SaldoPendiente.ToString("C")</td><td>@f.Estado</td>
+                <td>@(f.FacturaElectronicaEstado ?? "No solicitada")</td>
+                <td class="text-nowrap">
+                    <a asp-action="Details" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-primary">Ver</a>
+                    @if (f.Estado != "ANULADA" && f.FacturaElectronicaEstado != "VALIDADA")
+                    {
+                        <a asp-action="Edit" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-secondary">Editar</a>
+                        <form asp-action="Delete" asp-route-id="@f.IdFactura" method="post" class="d-inline" data-confirmacion="¿Desea eliminar esta factura?">
+                            @Html.AntiForgeryToken()<button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+</div>

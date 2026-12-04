@@ -79,6 +79,16 @@
                                     <i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Órdenes
                                 </a>
                             </li>
+                            @if (esAdminOGerente)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @(controlador == "Facturas" ? "active fw-semibold text-primary" : "text-dark")"
+                                       aria-current="@(controlador == "Facturas" ? "page" : null)"
+                                       asp-area="" asp-controller="Facturas" asp-action="Index">
+                                        <i class="bi bi-receipt me-1" aria-hidden="true"></i> Facturas
+                                    </a>
+                                </li>
+                            }
                             <li class="nav-item">
                                 <a class="nav-link @(controlador == "Clientes" ? "active fw-semibold text-primary" : "text-dark")"
                                    aria-current="@(controlador == "Clientes" ? "page" : null)"

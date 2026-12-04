@@ -59,5 +59,29 @@ namespace SGAT.Infrastructure.Repositories
             var count = await _dbSet.CountAsync();
             return $"FAC-{(count + 1):D6}";
         }
+
+        public async Task<IReadOnlyList<Factura>> GetTodasConDetallesAsync(CancellationToken cancellationToken) =>
+            await _dbSet.AsNoTracking()
+                .Include(f => f.Cliente)
+                .Include(f => f.Detalles)
+                .OrderByDescending(f => f.FechaFactura)
+                .ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<Cliente>> GetClientesActivosAsync(CancellationToken cancellationToken) =>
+            await _context.Clientes.AsNoTracking().Where(c => c.Activo)
+                .OrderBy(c => c.Nombre).ToListAsync(cancellationToken);
+
+        public async Task<IReadOnlyList<Producto>> GetProductosActivosAsync(CancellationToken cancellationToken) =>
+            await _context.Productos.AsNoTracking().Where(p => p.Activo && p.StockActual > p.StockReservado)
+                .OrderBy(p => p.Nombre).ToListAsync(cancellationToken);
+
+        public Task<Cliente?> GetClienteActivoAsync(int idCliente, CancellationToken cancellationToken) =>
+            _context.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.IdCliente == idCliente && c.Activo, cancellationToken);
+
+        public async Task PersistirAsync(Factura factura, CancellationToken cancellationToken)
+        {
+            if (factura.IdFactura == 0) await _dbSet.AddAsync(factura, cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
+        }
     }
 }
