@@ -485,14 +485,13 @@
                                         </a>
 
                                         @* Activar o inactivar *@
-                                        <partial name="_AccionEstadoProveedor"
-                                                 model="@(new ProveedorEstadoViewModel
-                                                 {
-                                                     IdProveedor = proveedor.IdProveedor,
-                                                     Nombre = proveedor.Nombre,
-                                                     Activo = proveedor.Activo,
-                                                     SoloIcono = true
-                                                 })" />
+                                         @await Html.PartialAsync("_AccionEstadoProveedor", new ProveedorEstadoViewModel
+                                         {
+                                             IdProveedor = proveedor.IdProveedor,
+                                             Nombre = proveedor.Nombre,
+                                             Activo = proveedor.Activo,
+                                             SoloIcono = true
+                                         })
 
                                     </div>
 
@@ -522,7 +521,6 @@
     }
 
     @* Paginación *@
-    <partial name="_Paginacion"
-             model="Model" />
+    <partial name="_Paginacion" model="@(Model)" />
 
 </div>

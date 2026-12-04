@@ -10,8 +10,14 @@
         <h1 class="mb-0">@Model.Codigo</h1>
         <span class="badge bg-primary fs-6">@Model.Estado</span>
     </div>
-    @if (TempData["Success"] is not null) { <div class="alert alert-success" role="status">@TempData["Success"]</div> }
-    @if (TempData["Error"] is not null) { <div class="alert alert-danger" role="alert">@TempData["Error"]</div> }
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success" role="status">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["Error"]</div>
+    }
     <dl class="row">
         <dt class="col-sm-3">Cliente</dt><dd class="col-sm-9">@Model.Cliente</dd>
         <dt class="col-sm-3">Equipo</dt><dd class="col-sm-9"><a asp-controller="Equipos" asp-action="Details" asp-route-id="@Model.IdEquipo">@Model.Equipo</a></dd>
@@ -38,7 +44,9 @@
                     @foreach (var estado in (IReadOnlyList<OpcionOrdenDto>)ViewBag.Estados)
                     {
                         if (estado.Id != Model.IdEstadoServicio)
-                        { <option value="@estado.Id">@estado.Nombre</option> }
+                        {
+                            <option value="@estado.Id">@estado.Nombre</option>
+                        }
                     }
                 </select>
                 <label for="Comentario">Comentario</label>

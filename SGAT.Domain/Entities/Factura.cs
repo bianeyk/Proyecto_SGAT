@@ -25,6 +25,13 @@ namespace SGAT.Domain.Entities
         public EstadoFacturaEnum Estado { get; set; } = EstadoFacturaEnum.PENDIENTE;
         public string? Observaciones { get; set; }
         public int GarantiaDias { get; set; } = 0;
+        public bool FacturaElectronicaSolicitada { get; set; }
+        public string? ReferenciaFactus { get; set; }
+        public string? NumeroFacturaFactus { get; set; }
+        public string? EstadoFacturaFactus { get; set; }
+        public string? CufeFactus { get; set; }
+        public string? RespuestaFactus { get; set; }
+        public string? SolicitudFactusJson { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;
 

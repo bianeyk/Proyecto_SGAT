@@ -169,7 +169,6 @@
                                         {
                                             <form asp-action="ActivarDesactivar"
                                                   asp-route-id="@marca.IdMarca"
-                                                  asp-antiforgery="true"
                                                   method="post"
                                                   class="sg-accion-form"
                                                   data-confirmacion="¿Dar de baja esta marca? Los productos que la usan conservarán el dato, pero no aparecerá en los desplegables.">
@@ -187,7 +186,6 @@
                                         {
                                             <form asp-action="ActivarDesactivar"
                                                   asp-route-id="@marca.IdMarca"
-                                                  asp-antiforgery="true"
                                                   method="post"
                                                   class="sg-accion-form">
 
@@ -242,8 +240,6 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/shared/filtro-estado.js"
-            asp-append-version="true">
-    </script>
+    <script src="~/js/shared/filtro-estado.js"></script>
 }
 

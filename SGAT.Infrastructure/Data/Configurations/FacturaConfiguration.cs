@@ -31,6 +31,14 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasDefaultValue(EstadoFacturaEnum.PENDIENTE);
             builder.Property(f => f.Observaciones).HasColumnType("varchar(max)");
             builder.Property(f => f.GarantiaDias).HasDefaultValue(0);
+            builder.Property(f => f.FacturaElectronicaSolicitada).HasDefaultValue(false);
+            builder.Property(f => f.ReferenciaFactus).HasMaxLength(100);
+            builder.HasIndex(f => f.ReferenciaFactus).IsUnique().HasFilter("[ReferenciaFactus] IS NOT NULL");
+            builder.Property(f => f.NumeroFacturaFactus).HasMaxLength(50);
+            builder.Property(f => f.EstadoFacturaFactus).HasMaxLength(30);
+            builder.Property(f => f.CufeFactus).HasMaxLength(200);
+            builder.Property(f => f.RespuestaFactus).HasColumnType("varchar(max)");
+            builder.Property(f => f.SolicitudFactusJson).HasColumnType("varchar(max)");
             builder.Property(f => f.CreatedAt).HasDefaultValueSql("GETDATE()");
 
             builder.HasOne(f => f.Cliente)

@@ -9,19 +9,19 @@
         <button class="btn btn-primary">Buscar</button><a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
     </form>
     <div class="table-responsive"><table class="table align-middle">
-        <thead><tr><th>Equipo</th><th>Serial</th><th>Cliente</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Equipo</th><th>Serial</th><th>Cliente</th><th>Estado del servicio</th><th>Estado equipo</th><th>Acciones</th></tr></thead>
         <tbody>
         @foreach (var e in Model.Items)
         {
             <tr><td>@e.Marca @e.Modelo</td><td>@(e.Serial ?? "Sin serial")</td>
-                <td>@e.Cliente — @e.Documento</td><td>@(e.Activo ? "Activo" : "Inactivo")</td>
+                <td>@e.Cliente — @e.Documento</td><td><span class="badge bg-primary">@e.EstadoServicio</span></td><td>@(e.Activo ? "Activo" : "Inactivo")</td>
                 <td><a asp-action="Details" asp-route-id="@e.IdEquipo">Hoja de vida</a>
                     <a class="ms-2" asp-controller="Clientes" asp-action="Details" asp-route-id="@e.IdCliente">Ver cliente</a>
                     @if (e.Activo && e.ClienteActivo)
                     { <a class="ms-2" asp-controller="OrdenesServicio" asp-action="Create" asp-route-idEquipo="@e.IdEquipo">Nueva orden</a> }
                 </td></tr>
         }
-        @if (Model.Items.Count == 0) { <tr><td colspan="5">No se encontraron equipos.</td></tr> }
+        @if (Model.Items.Count == 0) { <tr><td colspan="6">No se encontraron equipos.</td></tr> }
         </tbody>
     </table></div>
     <nav aria-label="Paginación de equipos" class="d-flex gap-3">

@@ -43,19 +43,22 @@ public sealed class OrdenServicioService(
         var estados = await EstadosAsync();
         var estado = estados.SingleOrDefault(e => e.Id == dto.IdEstadoServicio)
             ?? throw new ArgumentException("Selecciona un estado válido del catálogo.");
-        var orden = await ConstruirOrdenAsync(dto, idUsuarioCrea, estado.Id);
+        var equipo = await repository.ObtenerEquipoAsync(dto.IdEquipo, default)
+            ?? throw new ArgumentException("El equipo no existe.");
+        equipo.IdEstadoServicio = estado.Id;
+        var orden = await ConstruirOrdenAsync(dto, idUsuarioCrea);
         RegistrarHistorial(orden, idUsuarioCrea, "Orden registrada.");
         await repository.PersistirAsync(orden, default);
         await transaction.CommitAsync();
         return (await DetalleAsync(orden.IdOrdenServicio))!;
     }
 
-    private async Task<OrdenServicio> ConstruirOrdenAsync(CrearOrdenServicioDto dto, string usuario, int estado)
+    private async Task<OrdenServicio> ConstruirOrdenAsync(CrearOrdenServicioDto dto, string usuario)
     {
         ValidarFecha(dto.FechaPrometida, DateTime.Today);
         return new OrdenServicio
         {
-            IdEquipo = dto.IdEquipo, IdUsuarioCrea = usuario, IdEstadoServicio = estado,
+            IdEquipo = dto.IdEquipo, IdUsuarioCrea = usuario,
             Codigo = await repository.GenerarCodigoAsync(), Prioridad = Prioridad(dto.Prioridad),
             FechaPrometida = dto.FechaPrometida, Diagnostico = Texto(dto.Diagnostico, 2000),
             Observaciones = Texto(dto.Observaciones, 2000)
@@ -80,7 +83,7 @@ public sealed class OrdenServicioService(
         await using var transaction = await transactions.BeginTransactionAsync(IsolationLevel.Serializable);
         var orden = await ObtenerEditableAsync(id, dto.Version, default);
         var estados = await EstadosAsync();
-        var actual = estados.Single(e => e.Id == orden.IdEstadoServicio).Nombre;
+        var actual = estados.Single(e => e.Id == orden.Equipo.IdEstadoServicio).Nombre;
         var destino = estados.SingleOrDefault(e => e.Id == dto.IdEstadoServicio)?.Nombre;
         ValidarTransicion(actual, destino);
         if (destino == "CANCELADO" && await repository.TieneMovimientosAsync(id, default))
@@ -98,7 +101,7 @@ public sealed class OrdenServicioService(
             ?? throw new KeyNotFoundException("Orden no encontrada.");
         if (string.IsNullOrEmpty(version) || version != Convert.ToBase64String(orden.Version))
             throw new InvalidOperationException("La orden cambió. Recarga la página antes de guardar.");
-        var estado = (await EstadosAsync(cancellationToken)).Single(e => e.Id == orden.IdEstadoServicio).Nombre;
+        var estado = (await EstadosAsync(cancellationToken)).Single(e => e.Id == orden.Equipo.IdEstadoServicio).Nombre;
         if (estado is "ENTREGADO" or "CANCELADO")
             throw new InvalidOperationException("Una orden entregada o cancelada conserva su historial y no se puede modificar.");
         return orden;
@@ -120,13 +123,13 @@ public sealed class OrdenServicioService(
 
     private static void AplicarEstado(OrdenServicio orden, CambiarEstadoDto dto, string destino)
     {
-        orden.IdEstadoServicio = dto.IdEstadoServicio;
+        orden.Equipo.IdEstadoServicio = dto.IdEstadoServicio;
         if (destino is "LISTO" or "ENTREGADO" or "CANCELADO") orden.FechaCierre = DateTime.Now;
     }
 
     private static void RegistrarHistorial(OrdenServicio orden, string usuario, string comentario) =>
         orden.HistorialesServicio.Add(new HistorialServicio
-        { IdEstadoServicio = orden.IdEstadoServicio, IdUsuario = usuario, Comentario = comentario });
+        { IdEstadoServicio = orden.Equipo.IdEstadoServicio, IdUsuario = usuario, Comentario = comentario });
 
     private static PrioridadEnum Prioridad(string? valor) =>
         Enum.TryParse<PrioridadEnum>(valor, out var prioridad) && Enum.IsDefined(prioridad)

@@ -21,7 +21,8 @@ namespace SGAT.Infrastructure.Repositories
             return await _dbSet
                 .Include(o => o.Equipo)
                 .Include(o => o.UsuarioCrea)
-                .Include(o => o.EstadoServicio)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.Detalles)
                 .Include(o => o.DetallesProducto)
                     .ThenInclude(dp => dp.Producto)
@@ -38,7 +39,6 @@ namespace SGAT.Infrastructure.Repositories
             return await _dbSet
                 .Where(o => o.Equipo.IdCliente == idCliente)
                 .Include(o => o.Equipo)
-                .Include(o => o.EstadoServicio)
                 .OrderByDescending(o => o.FechaIngreso)
                 .ToListAsync();
         }
@@ -46,8 +46,9 @@ namespace SGAT.Infrastructure.Repositories
         public async Task<IEnumerable<OrdenServicio>> GetByEstadoAsync(int idEstado)
         {
             return await _dbSet
-                .Where(o => o.IdEstadoServicio == idEstado)
+                .Where(o => o.Equipo.IdEstadoServicio == idEstado)
                 .Include(o => o.Equipo)
+                    .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
                 .OrderByDescending(o => o.FechaIngreso)
                 .ToListAsync();
@@ -58,7 +59,7 @@ namespace SGAT.Infrastructure.Repositories
             return await _dbSet
                 .Where(o => o.IdUsuarioCrea == idUsuario)
                 .Include(o => o.Equipo)
-                .Include(o => o.EstadoServicio)
+                    .ThenInclude(e => e.EstadoServicio)
                 .OrderByDescending(o => o.FechaIngreso)
                 .ToListAsync();
         }

@@ -690,6 +690,11 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<int>("IdCliente")
                         .HasColumnType("int");
 
+                    b.Property<int>("IdEstadoServicio")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<int>("IdMarca")
                         .HasColumnType("int");
 
@@ -726,6 +731,8 @@ namespace SGAT.Infrastructure.Migrations
                     b.HasIndex("IdCategoriaDispositivo");
 
                     b.HasIndex("IdCliente");
+
+                    b.HasIndex("IdEstadoServicio");
 
                     b.HasIndex("IdMarca");
 
@@ -781,12 +788,25 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETDATE()");
 
+                    b.Property<string>("CufeFactus")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("PENDIENTE");
+
+                    b.Property<string>("EstadoFacturaFactus")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<bool>("FacturaElectronicaSolicitada")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<DateTime>("FechaFactura")
                         .ValueGeneratedOnAdd()
@@ -824,13 +844,27 @@ namespace SGAT.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("NumeroFacturaFactus")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("Observaciones")
+                        .HasColumnType("varchar(max)");
+
+                    b.Property<string>("ReferenciaFactus")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RespuestaFactus")
                         .HasColumnType("varchar(max)");
 
                     b.Property<decimal>("SaldoPendiente")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0m);
+
+                    b.Property<string>("SolicitudFactusJson")
+                        .HasColumnType("varchar(max)");
 
                     b.Property<decimal>("Subtotal")
                         .ValueGeneratedOnAdd()
@@ -852,6 +886,10 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.HasIndex("NumeroFactura")
                         .IsUnique();
+
+                    b.HasIndex("ReferenciaFactus")
+                        .IsUnique()
+                        .HasFilter("[ReferenciaFactus] IS NOT NULL");
 
                     b.ToTable("Facturas", t =>
                         {
@@ -909,6 +947,11 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasComputedColumnSql("[Cantidad] * [PrecioUnitario]", true);
 
+                    b.Property<decimal>("TarifaImpuesto")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(5,2)")
+                        .HasDefaultValue(19m);
+
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -932,6 +975,16 @@ namespace SGAT.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_FacturaDetalle_Tipo", "[Tipo] IN ('PRODUCTO','SERVICIO')");
                         });
+                });
+
+            modelBuilder.Entity("SGAT.Domain.Entities.FacturaFactus", b =>
+                {
+                    b.Property<string>("CodigoReferencia")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("CodigoReferencia");
+
+                    b.ToTable("FacturasFactus");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.GarantiaCliente", b =>
@@ -1237,11 +1290,6 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<string>("Diagnostico")
                         .HasColumnType("varchar(max)");
 
-                    b.Property<int>("EstadoOrden")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
                     b.Property<DateTime?>("FechaCierre")
                         .HasColumnType("datetime2");
 
@@ -1254,9 +1302,6 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("IdEquipo")
-                        .HasColumnType("int");
-
-                    b.Property<int>("IdEstadoServicio")
                         .HasColumnType("int");
 
                     b.Property<string>("IdUsuarioCrea")
@@ -1286,8 +1331,6 @@ namespace SGAT.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("IdEquipo");
-
-                    b.HasIndex("IdEstadoServicio");
 
                     b.HasIndex("IdUsuarioCrea");
 
@@ -1836,6 +1879,12 @@ namespace SGAT.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("SGAT.Domain.Entities.EstadoServicio", "EstadoServicio")
+                        .WithMany("Equipos")
+                        .HasForeignKey("IdEstadoServicio")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("SGAT.Domain.Entities.Marca", "Marca")
                         .WithMany("Equipos")
                         .HasForeignKey("IdMarca")
@@ -1851,6 +1900,8 @@ namespace SGAT.Infrastructure.Migrations
                     b.Navigation("CategoriaDispositivo");
 
                     b.Navigation("Cliente");
+
+                    b.Navigation("EstadoServicio");
 
                     b.Navigation("Marca");
 
@@ -1913,6 +1964,147 @@ namespace SGAT.Infrastructure.Migrations
                     b.Navigation("OrdenServicioDetalle");
 
                     b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("SGAT.Domain.Entities.FacturaFactus", b =>
+                {
+                    b.OwnsOne("SGAT.Domain.Entities.ClienteFacturaFactus", "Cliente", b1 =>
+                        {
+                            b1.Property<string>("FacturaFactusCodigoReferencia")
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<string>("CodigoOrganizacionLegal")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("CodigoTipoDocumento")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Identificacion")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.HasKey("FacturaFactusCodigoReferencia");
+
+                            b1.ToTable("FacturasFactus");
+
+                            b1.WithOwner()
+                                .HasForeignKey("FacturaFactusCodigoReferencia");
+                        });
+
+                    b.OwnsMany("SGAT.Domain.Entities.ItemFacturaFactus", "Items", b1 =>
+                        {
+                            b1.Property<string>("FacturaFactusCodigoReferencia")
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int");
+
+                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+
+                            b1.Property<decimal>("Cantidad")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<string>("CodigoEstandar")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("CodigoReferencia")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("CodigoUnidadMedida")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Nombre")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<decimal>("Precio")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.HasKey("FacturaFactusCodigoReferencia", "Id");
+
+                            b1.ToTable("FacturasFactusItems", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("FacturaFactusCodigoReferencia");
+
+                            b1.OwnsMany("SGAT.Domain.Entities.ImpuestoFacturaFactus", "Impuestos", b2 =>
+                                {
+                                    b2.Property<string>("ItemFacturaFactusFacturaFactusCodigoReferencia")
+                                        .HasColumnType("nvarchar(450)");
+
+                                    b2.Property<int>("ItemFacturaFactusId")
+                                        .HasColumnType("int");
+
+                                    b2.Property<int>("Id")
+                                        .ValueGeneratedOnAdd()
+                                        .HasColumnType("int");
+
+                                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b2.Property<int>("Id"));
+
+                                    b2.Property<string>("Codigo")
+                                        .IsRequired()
+                                        .HasColumnType("nvarchar(max)");
+
+                                    b2.Property<decimal>("Tarifa")
+                                        .HasPrecision(5, 2)
+                                        .HasColumnType("decimal(5,2)");
+
+                                    b2.HasKey("ItemFacturaFactusFacturaFactusCodigoReferencia", "ItemFacturaFactusId", "Id");
+
+                                    b2.ToTable("FacturasFactusItemsImpuestos", (string)null);
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("ItemFacturaFactusFacturaFactusCodigoReferencia", "ItemFacturaFactusId");
+                                });
+
+                            b1.Navigation("Impuestos");
+                        });
+
+                    b.OwnsMany("SGAT.Domain.Entities.PagoFacturaFactus", "Pagos", b1 =>
+                        {
+                            b1.Property<string>("FacturaFactusCodigoReferencia")
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int");
+
+                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+
+                            b1.Property<string>("CodigoMetodoPago")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("FormaPago")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<decimal>("Monto")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.HasKey("FacturaFactusCodigoReferencia", "Id");
+
+                            b1.ToTable("FacturasFactusPagos", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("FacturaFactusCodigoReferencia");
+                        });
+
+                    b.Navigation("Cliente")
+                        .IsRequired();
+
+                    b.Navigation("Items");
+
+                    b.Navigation("Pagos");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.GarantiaCliente", b =>
@@ -2017,12 +2209,6 @@ namespace SGAT.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("SGAT.Domain.Entities.EstadoServicio", "EstadoServicio")
-                        .WithMany("OrdenesServicio")
-                        .HasForeignKey("IdEstadoServicio")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
                     b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioCrea")
                         .WithMany("OrdenesCreadas")
                         .HasForeignKey("IdUsuarioCrea")
@@ -2030,8 +2216,6 @@ namespace SGAT.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Equipo");
-
-                    b.Navigation("EstadoServicio");
 
                     b.Navigation("UsuarioCrea");
                 });
@@ -2212,9 +2396,9 @@ namespace SGAT.Infrastructure.Migrations
 
             modelBuilder.Entity("SGAT.Domain.Entities.EstadoServicio", b =>
                 {
-                    b.Navigation("HistorialesServicio");
+                    b.Navigation("Equipos");
 
-                    b.Navigation("OrdenesServicio");
+                    b.Navigation("HistorialesServicio");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.Factura", b =>

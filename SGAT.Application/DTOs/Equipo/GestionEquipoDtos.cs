@@ -1,7 +1,7 @@
 namespace SGAT.Application.DTOs.Equipo;
 
 public sealed record EquipoListadoDto(int IdEquipo, int IdCliente, string Cliente, string Documento,
-    string Marca, string Modelo, string? Serial, bool Activo, bool ClienteActivo);
+    string Marca, string Modelo, string? Serial, string EstadoServicio, bool Activo, bool ClienteActivo);
 
 public sealed record OrdenEquipoDto(int Id, string Codigo, DateTime Ingreso, string Estado);
 

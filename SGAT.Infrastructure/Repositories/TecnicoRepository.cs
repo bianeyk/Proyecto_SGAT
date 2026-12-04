@@ -25,14 +25,15 @@ namespace SGAT.Infrastructure.Repositories
                     .ThenInclude(e => e.CategoriaDispositivo)
                 .Include(o => o.Equipo)
                     .ThenInclude(e => e.Marca)
-                .Include(o => o.EstadoServicio)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
                 .Include(o => o.DiagnosticoTecnico)
                 .AsQueryable();
 
             if (estadoId.HasValue)
             {
-                query = query.Where(o => o.IdEstadoServicio == estadoId.Value);
+                query = query.Where(o => o.Equipo.IdEstadoServicio == estadoId.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(tecnicoId))
@@ -54,7 +55,8 @@ namespace SGAT.Infrastructure.Repositories
                     .ThenInclude(e => e.CategoriaDispositivo)
                 .Include(o => o.Equipo)
                     .ThenInclude(e => e.Marca)
-                .Include(o => o.EstadoServicio)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
                 .Include(o => o.DiagnosticoTecnico)
                     .ThenInclude(d => d!.Tecnico)

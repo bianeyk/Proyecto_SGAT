@@ -12,8 +12,14 @@
         <a asp-action="Index" asp-route-tipo="producto" class="nav-link @(producto ? "active" : "")" aria-current="@(producto ? "page" : null)">Categorías de Productos</a>
         <a asp-action="Index" asp-route-tipo="dispositivo" class="nav-link @(!producto ? "active" : "")" aria-current="@(!producto ? "page" : null)">Categorías de Equipos / Dispositivos</a>
     </nav>
-    @if (TempData["Success"] is not null) { <div class="alert alert-success" role="status">@TempData["Success"]</div> }
-    @if (TempData["Error"] is not null) { <div class="alert alert-danger" role="alert">@TempData["Error"]</div> }
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success" role="status">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["Error"]</div>
+    }
     <p>@(producto ? "Inventario de productos" : "Equipos del taller") · @Model.Total categorías · @Model.Activas activas · @Model.Inactivas inactivas</p>
     <form asp-action="Index" method="get" class="sg-buscador d-flex gap-2 mb-3">
         <input type="hidden" name="tipo" value="@Model.Tipo" />

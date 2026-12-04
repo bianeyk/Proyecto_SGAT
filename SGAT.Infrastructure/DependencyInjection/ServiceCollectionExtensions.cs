@@ -38,6 +38,8 @@ namespace SGAT.Infrastructure.DependencyInjection
 
             // Servicio de envío de correos.
             services.AddScoped<IEmailService, EmailService>();
+            services.AddSingleton<FactusTokenCache>();
+            services.AddScoped<IFactusTokenProvider, FactusTokenProvider>();
 
             services.AddScoped<IClienteRepository, ClienteRepository>();
             services.AddScoped<IEquipoRepository, EquipoRepository>();

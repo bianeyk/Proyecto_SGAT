@@ -14,8 +14,10 @@ public sealed class EquipoRepository(ApplicationDbContext context) : GenericRepo
     {
         IdEquipo = e.IdEquipo, IdCliente = e.IdCliente, IdMarca = e.IdMarca,
         IdCategoriaDispositivo = e.IdCategoriaDispositivo,
+        IdEstadoServicio = e.IdEstadoServicio,
         Cliente = e.Cliente.Nombre, DocumentoCliente = e.Cliente.NumDoc, ClienteActivo = e.Cliente.Activo,
         Marca = e.Marca.Nombre, Categoria = e.CategoriaDispositivo.Nombre,
+        EstadoServicio = e.EstadoServicio.Nombre,
         Modelo = e.Modelo, Serial = e.Serial, SerialGenerado = e.SerialGenerado, Descripcion = e.Descripcion,
         Activo = e.Activo, TieneOrdenes = e.OrdenesServicio.Any(),
         CreatedAt = e.CreatedAt, UpdatedAt = e.UpdatedAt,
@@ -67,7 +69,8 @@ public sealed class EquipoRepository(ApplicationDbContext context) : GenericRepo
             Items = await query.OrderBy(e => e.Modelo).ThenBy(e => e.IdEquipo)
                 .Skip((pagina - 1) * 25).Take(25)
                 .Select(e => new EquipoListadoDto(e.IdEquipo, e.IdCliente, e.Cliente.Nombre, e.Cliente.NumDoc,
-                    e.Marca.Nombre, e.Modelo, e.Serial, e.Activo, e.Cliente.Activo)).ToListAsync(ct)
+                    e.Marca.Nombre, e.Modelo, e.Serial, e.EstadoServicio.Nombre,
+                    e.Activo, e.Cliente.Activo)).ToListAsync(ct)
         };
     }
 
@@ -80,7 +83,7 @@ public sealed class EquipoRepository(ApplicationDbContext context) : GenericRepo
         var total = await ordenes.CountAsync(ct);
         var historial = await ordenes.OrderByDescending(o => o.FechaIngreso).ThenByDescending(o => o.IdOrdenServicio)
             .Skip((pagina - 1) * 25).Take(25)
-            .Select(o => new OrdenEquipoDto(o.IdOrdenServicio, o.Codigo, o.FechaIngreso, o.EstadoServicio.Nombre))
+            .Select(o => new OrdenEquipoDto(o.IdOrdenServicio, o.Codigo, o.FechaIngreso, o.Equipo.EstadoServicio.Nombre))
             .ToListAsync(ct);
         return new(equipo, historial, total);
     }

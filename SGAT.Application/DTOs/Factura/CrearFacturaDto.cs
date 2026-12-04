@@ -11,6 +11,20 @@ namespace SGAT.Application.DTOs.Factura
         public string MetodoPago { get; set; } = string.Empty;
         public string? Observaciones { get; set; }
         public int GarantiaDias { get; set; } = 0;
+        public DateTime FechaFactura { get; set; } = DateTime.Today;
+        public decimal AbonoInicial { get; set; }
+        public bool FacturaElectronica { get; set; }
+        public string CodigoDocumentoCliente { get; set; } = "13";
+        public string CodigoOrganizacionLegal { get; set; } = "2";
+        public string CodigoTributoCliente { get; set; } = "ZZ";
+        public string CodigoMunicipioCliente { get; set; } = string.Empty;
+        public string ResponsabilidadesCliente { get; set; } = "R-99-PN";
+        public string? RazonSocialCliente { get; set; }
+        public string? NombresCliente { get; set; }
+        public string? ApellidosCliente { get; set; }
+        public string? FechaVencimiento { get; set; }
+        public string FormaPagoFactus { get; set; } = "1";
+        public string MetodoPagoFactus { get; set; } = "10";
         public List<CrearFacturaDetalleDto> Detalles { get; set; } = new();
     }
 }

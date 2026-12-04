@@ -12,6 +12,7 @@ namespace SGAT.Domain.Entities
         public int IdCliente { get; set; }
         public int IdCategoriaDispositivo { get; set; }
         public int IdMarca { get; set; }
+        public int IdEstadoServicio { get; set; } = 1;
 
         public string Modelo { get; set; } = string.Empty;
         public string? Serial { get; set; }
@@ -28,6 +29,7 @@ namespace SGAT.Domain.Entities
         public Cliente Cliente { get; set; } = null!;
         public CategoriaDispositivo CategoriaDispositivo { get; set; } = null!;
         public Marca Marca { get; set; } = null!;
+        public EstadoServicio EstadoServicio { get; set; } = null!;
         public ICollection<OrdenServicio> OrdenesServicio { get; set; } = new List<OrdenServicio>();
     }
 }

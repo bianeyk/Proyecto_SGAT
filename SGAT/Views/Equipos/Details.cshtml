@@ -12,7 +12,8 @@
         <dt class="col-sm-3">Categoría</dt><dd class="col-sm-9">@e.Categoria</dd>
         <dt class="col-sm-3">Serial</dt><dd class="col-sm-9">@(e.Serial ?? "Sin serial") @(e.SerialGenerado ? "(generado por SGAT)" : "")</dd>
         <dt class="col-sm-3">Descripción</dt><dd class="col-sm-9">@(e.Descripcion ?? "Sin descripción")</dd>
-        <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">@(e.Activo ? "Activo" : "Inactivo")</dd>
+        <dt class="col-sm-3">Estado del equipo</dt><dd class="col-sm-9">@(e.Activo ? "Activo" : "Inactivo")</dd>
+        <dt class="col-sm-3">Estado del servicio</dt><dd class="col-sm-9"><span class="badge bg-primary">@e.EstadoServicio</span></dd>
         <dt class="col-sm-3">Registro</dt><dd class="col-sm-9">@e.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd>
         <dt class="col-sm-3">Última modificación</dt><dd class="col-sm-9">@e.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</dd>
     </dl>

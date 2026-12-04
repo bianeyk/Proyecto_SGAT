@@ -12,6 +12,8 @@ using SGAT.Web.ModelBinding;
 using System.Threading.RateLimiting;
 using System.Security.Claims;
 using SGAT.Web.Security;
+using SGAT.Application.Interfaces.Services;
+using SGAT.Infrastructure.Services;
 
 
 var currentDir = Directory.GetCurrentDirectory();
@@ -198,6 +200,20 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 // Add services to the container.
+builder.Services.AddHttpClient<IFactusService, FactusService>(cliente =>
+{
+    cliente.BaseAddress = new Uri(builder.Configuration.GetValue<bool>("Factus:Produccion")
+        ? "https://api.factus.com.co/"
+        : "https://api-sandbox.factus.com.co/");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+
+builder.Services.AddHttpClient<IFactusAuthService, FactusAuthService>(cliente =>
+{
+    cliente.BaseAddress = new Uri(builder.Configuration.GetValue<bool>("Factus:Produccion")
+        ? "https://api.factus.com.co/"
+        : "https://api-sandbox.factus.com.co/");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+
 builder.Services.AddControllersWithViews(options =>
 {
     options.ModelBinderProviders.Insert(0, new StringTrimmingModelBinderProvider());

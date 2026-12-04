@@ -40,11 +40,6 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasForeignKey(o => o.IdUsuarioCrea)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            builder.HasOne(o => o.EstadoServicio)
-                .WithMany(e => e.OrdenesServicio)
-                .HasForeignKey(o => o.IdEstadoServicio)
-                .OnDelete(DeleteBehavior.NoAction);
-
             builder.ToTable(t => t.HasCheckConstraint(
                 "CK_OrdenServicio_Prioridad",
                 "[Prioridad] IN ('BAJA','MEDIA','ALTA')"));

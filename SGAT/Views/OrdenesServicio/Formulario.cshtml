@@ -3,15 +3,21 @@
 @{
     var editando = Model.IdOrdenServicio > 0;
     ViewData["Title"] = editando ? "Editar orden" : "Registrar orden";
+    var equipo = Model.Equipos.FirstOrDefault()?.Nombre;
 }
 <div class="container py-4" style="max-width:800px">
     <a asp-action="Index">← Órdenes de servicio</a>
     <h1>@ViewData["Title"]</h1>
-    <form asp-action="@(editando ? "Edit" : "Create")" asp-route-id="@(editando ? Model.IdOrdenServicio : (int?)null)" method="post">
-        <input asp-for="IdOrdenServicio" type="hidden" />
-        <input asp-for="Version" type="hidden" />
+    <form asp-action="@(editando ? "Edit" : "Create")" method="post">
+        <input name="IdOrdenServicio" value="@Model.IdOrdenServicio" type="hidden" />
+        <input name="Version" value="@Model.Version" type="hidden" />
         <div asp-validation-summary="All" class="text-danger" role="alert"></div>
-        @if (!editando)
+        @if (editando)
+        {
+            <input name="IdEquipo" value="@Model.IdEquipo" type="hidden" />
+            <p><strong>Equipo:</strong> @equipo</p>
+        }
+        else
         {
             <label for="buscarEquipo" class="form-label">Buscar por modelo, serial o cliente</label>
             <div class="input-group mb-2">
@@ -19,36 +25,41 @@
                 <button id="buscarEquipoBoton" type="button" data-url="@Url.Action("BuscarEquipos")" class="btn btn-outline-primary">Buscar equipo</button>
             </div>
             <p id="mensajeEquipos" role="status"></p>
-            <label asp-for="IdEquipo"></label>
-            <select asp-for="IdEquipo" asp-items="@(new SelectList(Model.Equipos, "Id", "Nombre"))" class="form-select mb-3">
+            <label for="IdEquipo">Equipo</label>
+            <select id="IdEquipo" name="IdEquipo" class="form-select mb-3">
                 <option value="">Selecciona un equipo activo</option>
+                @foreach (var item in Model.Equipos)
+                {
+                    <option value="@item.Id">@item.Nombre</option>
+                }
             </select>
             <span asp-validation-for="IdEquipo" class="text-danger"></span>
-            <label asp-for="Diagnostico" class="form-label"></label>
-            <textarea asp-for="Diagnostico" maxlength="2000" class="form-control mb-3"></textarea>
+            <label for="Diagnostico" class="form-label">Diagnóstico</label>
+            <textarea id="Diagnostico" name="Diagnostico" maxlength="2000" class="form-control mb-3">@Model.Diagnostico</textarea>
         }
-        else
-        {
-            <input asp-for="IdEquipo" type="hidden" />
-            <p><strong>Equipo:</strong> @Model.Equipos.FirstOrDefault()?.Nombre</p>
-        }
-        <label asp-for="Prioridad" class="form-label"></label>
-        <select asp-for="Prioridad" class="form-select mb-3">
-            <option value="BAJA">Baja</option><option value="MEDIA">Media</option><option value="ALTA">Alta</option>
+        <label for="Prioridad" class="form-label">Prioridad</label>
+        <select id="Prioridad" name="Prioridad" class="form-select mb-3">
+            <option value="BAJA">Baja</option>
+            <option value="MEDIA">Media</option>
+            <option value="ALTA">Alta</option>
         </select>
         @if (!editando)
         {
-            <label asp-for="IdEstadoServicio" class="form-label"></label>
-            <select asp-for="IdEstadoServicio" asp-items="@(new SelectList(Model.Estados, "Id", "Nombre"))" class="form-select mb-3">
+            <label for="IdEstadoServicio" class="form-label">Estado del servicio</label>
+            <select id="IdEstadoServicio" name="IdEstadoServicio" class="form-select mb-3">
                 <option value="">Selecciona el estado</option>
+                @foreach (var estado in Model.Estados)
+                {
+                    <option value="@estado.Id">@estado.Nombre</option>
+                }
             </select>
             <div class="form-text">Por defecto, una nueva orden inicia en RECIBIDO.</div>
             <span asp-validation-for="IdEstadoServicio" class="text-danger"></span>
         }
-        <label asp-for="FechaPrometida" class="form-label"></label>
-        <input asp-for="FechaPrometida" class="form-control mb-3" />
-        <label asp-for="Observaciones" class="form-label"></label>
-        <textarea asp-for="Observaciones" maxlength="2000" class="form-control mb-3"></textarea>
+        <label for="FechaPrometida" class="form-label">Fecha prometida</label>
+        <input id="FechaPrometida" name="FechaPrometida" value="@Model.FechaPrometida" class="form-control mb-3" />
+        <label for="Observaciones" class="form-label">Observaciones</label>
+        <textarea id="Observaciones" name="Observaciones" maxlength="2000" class="form-control mb-3">@Model.Observaciones</textarea>
         <button class="btn btn-primary">Guardar</button>
         <a asp-action="Index" class="btn btn-outline-secondary">Volver</a>
     </form>

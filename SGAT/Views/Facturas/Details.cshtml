@@ -1,0 +1,53 @@
+@model SGAT.Application.DTOs.Factura.FacturaDto
+@{ ViewData["Title"] = "Detalle de factura"; }
+<div class="container py-4">
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+    <h1>Factura @Model.NumeroFactura</h1>
+    <dl class="row">
+        <dt class="col-sm-3">Cliente</dt><dd class="col-sm-9">@Model.Cliente</dd>
+        <dt class="col-sm-3">Fecha</dt><dd class="col-sm-9">@Model.FechaFactura</dd>
+        <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">@Model.Estado</dd>
+        <dt class="col-sm-3">Subtotal</dt><dd class="col-sm-9">@Model.Subtotal.ToString("C")</dd>
+        <dt class="col-sm-3">Total</dt><dd class="col-sm-9">@Model.Total.ToString("C")</dd>
+        <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@Model.SaldoPendiente.ToString("C")</dd>
+        <dt class="col-sm-3">Estado Factus</dt><dd class="col-sm-9">@(Model.FacturaElectronicaEstado ?? "No solicitada")</dd>
+        <dt class="col-sm-3">Número Factus / CUFE</dt><dd class="col-sm-9">@Model.NumeroFacturaFactus / @Model.CufeFactus</dd>
+    </dl>
+    <table class="table"><thead><tr><th>Tipo</th><th>Descripción</th><th>Cantidad</th><th>Precio unitario</th><th>Total línea</th></tr></thead><tbody>
+    @foreach (var d in Model.Detalles)
+    {
+        var subtotalLinea = d.Cantidad * d.PrecioUnitario;
+        var totalLinea = Model.FacturaElectronicaEstado is null
+            ? subtotalLinea
+            : subtotalLinea + d.ValorImpuesto;
+        <tr>
+            <td>@(d.Tipo)</td>
+            <td>@(d.Descripcion)</td>
+            <td>@(d.Cantidad)</td>
+            <td>@(d.PrecioUnitario.ToString("C"))</td>
+            <td>@(totalLinea.ToString("C"))</td>
+        </tr>
+    }
+    </tbody></table>
+    @if (!string.IsNullOrWhiteSpace(Model.RespuestaFactus))
+    {
+        <details class="mb-3"><summary>Respuesta Factus</summary><pre class="text-wrap">@Model.RespuestaFactus</pre></details>
+    }
+    <a asp-action="Index" class="btn btn-secondary">Volver</a>
+    @if (Model.Estado != "ANULADA" && Model.FacturaElectronicaEstado != "VALIDADA")
+    {
+        <a asp-action="Edit" asp-route-id="@Model.IdFactura" class="btn btn-outline-primary">Editar</a>
+        <form asp-action="Anular" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-warning">Anular</button></form>
+        @if (Model.FacturaElectronicaEstado?.StartsWith("ERROR") == true)
+        {
+            <form asp-action="ReintentarFactus" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-success">Reintentar Factus</button></form>
+        }
+    }
+</div>
