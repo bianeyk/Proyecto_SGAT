@@ -32,9 +32,23 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasForeignKey(g => g.IdFacturaDetalle)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            builder.ToTable(t => t.HasCheckConstraint(
-                "CK_GarantiaCliente_Estado",
-                "[Estado] IN ('ACTIVA','VENCIDA','ANULADA','PROCESO')"));
+            builder.HasOne(g => g.GarantiaClienteAnterior).WithMany()
+                .HasForeignKey(g => g.IdGarantiaClienteAnterior).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(g => g.LoteProducto).WithMany()
+                .HasForeignKey(g => g.IdLoteProducto).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(g => g.OrdenServicioOrigen).WithMany()
+                .HasForeignKey(g => g.IdOrdenServicioOrigen).OnDelete(DeleteBehavior.NoAction);
+
+            builder.HasIndex(g => g.IdGarantiaClienteAnterior).IsUnique()
+                .HasFilter("[IdGarantiaClienteAnterior] IS NOT NULL");
+
+            builder.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_GarantiaCliente_Estado",
+                    "[Estado] IN ('ACTIVA','VENCIDA','ANULADA','PROCESO','SUSTITUIDA')");
+                t.HasCheckConstraint("CK_GarantiaCliente_Anterior",
+                    "[IdGarantiaClienteAnterior] <> [IdGarantiaCliente]");
+            });
         }
     }
 }

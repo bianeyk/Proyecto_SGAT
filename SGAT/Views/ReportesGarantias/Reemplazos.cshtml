@@ -1,0 +1,24 @@
+@using SGAT.Application.DTOs.Garantias
+@using SGAT.Web.ViewModels.Garantias
+@model ListadoGarantiasViewModel<MovimientoGarantiasDto>
+@{
+    ViewData["Title"] = "Costos de reemplazos";
+}
+<a asp-action="Index" class="btn btn-outline-secondary mb-3">Volver a reportes</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-sm-5"><label for="producto" class="form-label">Producto</label><input id="producto" class="form-control" name="idProducto" type="number" min="1" value="@Model.Filtro.IdProducto" /></div>
+    <div class="col-sm-auto"><button class="btn btn-primary">Filtrar</button></div>
+</form>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Fecha</th><th>Serial</th><th>Cantidad</th><th>Costo aplicado</th></tr></thead>
+        <tbody>
+        @foreach (var fila in Model.Resultado.Items)
+        {
+            <tr><td>@fila.Fecha.ToString("dd/MM/yyyy")</td><td>@(fila.Serial ?? "—")</td><td>@fila.Cantidad</td><td>@((fila.Cantidad * fila.CostoUnitarioAplicado)?.ToString("N2") ?? "Sin dato")</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+<partial name="_PaginacionGarantias" model="Model.Filtro.Paginacion(Model.Resultado.TotalCount)" />

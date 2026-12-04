@@ -36,7 +36,9 @@ namespace SGAT.Infrastructure.Repositories
         public async Task<IEnumerable<OrdenServicio>> GetByClienteAsync(int idCliente)
         {
             return await _dbSet
-                .Where(o => o.Equipo.IdCliente == idCliente)
+                .Where(o => o.GarantiaCliente != null
+                    ? o.GarantiaCliente.FacturaDetalle.Factura.IdCliente == idCliente
+                    : o.Equipo != null && o.Equipo.IdCliente == idCliente)
                 .Include(o => o.Equipo)
                 .Include(o => o.EstadoServicio)
                 .OrderByDescending(o => o.FechaIngreso)

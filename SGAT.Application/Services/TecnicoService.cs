@@ -3,6 +3,7 @@ using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Domain.Entities;
 using SGAT.Domain.Enums;
+using SGAT.SGAT.Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,7 +28,8 @@ namespace SGAT.Application.Services
             {
                 Id = o.IdOrdenServicio,
                 NumeroOrden = o.Codigo,
-                Dispositivo = o.Equipo?.CategoriaDispositivo?.Nombre ?? o.Equipo?.Descripcion ?? "Sin especificar",
+                Dispositivo = ProductoCubierto(o)?.Nombre ?? o.Equipo?.CategoriaDispositivo?.Nombre
+                    ?? o.Equipo?.Descripcion ?? "Sin especificar",
                 Marca = o.Equipo?.Marca?.Nombre ?? "Genérica",
                 Modelo = o.Equipo?.Modelo ?? "N/A",
                 FallaReportada = o.DiagnosticoTecnico?.FallaReportada ?? o.Diagnostico ?? o.Observaciones,
@@ -37,10 +39,12 @@ namespace SGAT.Application.Services
             });
         }
 
-        public async Task<DetalleOrdenTecnicoDto?> ObtenerDetalleOrdenAsync(int id)
+        public async Task<DetalleOrdenTecnicoDto?> ObtenerDetalleOrdenAsync(int id, string? tecnicoId = null)
         {
             var o = await _tecnicoRepo.GetDetalleOrdenAsync(id);
-            if (o == null) return null;
+            if (o == null || !PuedeAcceder(o, tecnicoId)) return null;
+            var cliente = o.GarantiaCliente?.FacturaDetalle.Factura.Cliente ?? o.Equipo?.Cliente;
+            var producto = ProductoCubierto(o);
 
             // Combinar y ordenar historial de bitácora técnica e historial de servicio
             var notasBitacora = o.Bitacoras.Select(b => new BitacoraTecnicaItemDto
@@ -77,21 +81,23 @@ namespace SGAT.Application.Services
                 FechaIngreso = o.FechaIngreso,
                 FechaPrometida = o.FechaPrometida,
                 Observaciones = o.Observaciones,
+                EsGarantiaProducto = o.TipoAtencion == TipoAtencionOrdenServicioEnum.GARANTIA_PRODUCTO,
+                CoberturaGarantia = o.CoberturaGarantia?.ToString(),
                 Cliente = new ClienteTecnicoDto
                 {
-                    Id = o.Equipo?.Cliente?.IdCliente ?? 0,
-                    Nombre = o.Equipo?.Cliente?.Nombre ?? "No registrado",
-                    NumDoc = o.Equipo?.Cliente?.NumDoc ?? string.Empty,
-                    Telefono = o.Equipo?.Cliente?.Telefono ?? string.Empty,
-                    Email = o.Equipo?.Cliente?.Email
+                    Id = cliente?.IdCliente ?? 0,
+                    Nombre = cliente?.Nombre ?? "No registrado",
+                    NumDoc = cliente?.NumDoc ?? string.Empty,
+                    Telefono = cliente?.Telefono ?? string.Empty,
+                    Email = cliente?.Email
                 },
                 Equipo = new EquipoTecnicoDto
                 {
                     Id = o.Equipo?.IdEquipo ?? 0,
                     Categoria = o.Equipo?.CategoriaDispositivo?.Nombre ?? "Sin categoría",
                     Marca = o.Equipo?.Marca?.Nombre ?? "Genérica",
-                    Modelo = o.Equipo?.Modelo ?? string.Empty,
-                    Serial = o.Equipo?.Serial,
+                    Modelo = o.Equipo?.Modelo ?? producto?.Nombre ?? string.Empty,
+                    Serial = o.Equipo?.Serial ?? SerialVerificado(o.GarantiaCliente),
                     Descripcion = o.Equipo?.Descripcion
                 },
                 DiagnosticoActual = o.DiagnosticoTecnico == null ? null : new DiagnosticoTecnicoDetalleDto
@@ -113,10 +119,12 @@ namespace SGAT.Application.Services
             };
         }
 
-        public async Task<bool> IniciarDiagnosticoAsync(IniciarDiagnosticoDto dto)
+        public async Task<bool> IniciarDiagnosticoAsync(IniciarDiagnosticoDto dto, string? tecnicoId = null, string? actorId = null)
         {
             var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
-            if (orden == null) return false;
+            if (orden == null || !PuedeAcceder(orden, tecnicoId)) return false;
+            if (tecnicoId is not null && tecnicoId != dto.TecnicoId) return false;
+            if (AtencionCerrada(orden)) return false;
 
             if (orden.DiagnosticoTecnico == null)
             {
@@ -160,7 +168,7 @@ namespace SGAT.Application.Services
             {
                 IdOrdenServicio = dto.OrdenId,
                 IdEstadoServicio = orden.IdEstadoServicio,
-                IdUsuario = dto.TecnicoId,
+                IdUsuario = actorId ?? dto.TecnicoId,
                 Comentario = notaTexto,
                 CreatedAt = DateTime.UtcNow
             });
@@ -168,12 +176,15 @@ namespace SGAT.Application.Services
             return await _tecnicoRepo.SaveChangesAsync();
         }
 
-        public async Task<bool> RegistrarDiagnosticoAsync(RegistrarDiagnosticoDto dto)
+        public async Task<bool> RegistrarDiagnosticoAsync(RegistrarDiagnosticoDto dto, string? tecnicoAsignado = null, string? actorId = null)
         {
             var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
-            if (orden == null) return false;
+            if (orden == null || !PuedeAcceder(orden, tecnicoAsignado)) return false;
+            if (AtencionCerrada(orden) || dto.NuevoEstado is not (EstadoOrden.EnDiagnostico
+                or EstadoOrden.EsperandoRepuestos or EstadoOrden.EnReparacion or EstadoOrden.NoReparable)) return false;
 
             var tecnicoId = orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
+            var manoObra = orden.IdGarantiaCliente is not null ? orden.DiagnosticoTecnico?.CostoManoDeObra ?? 0 : dto.CostoManoDeObra;
 
             if (orden.DiagnosticoTecnico == null)
             {
@@ -185,8 +196,8 @@ namespace SGAT.Application.Services
                     DiagnosticoDetallado = dto.DiagnosticoDetallado,
                     RequiereRepuestos = dto.RequiereRepuestos,
                     RepuestosSugeridos = dto.RepuestosSugeridos,
-                    CostoManoDeObra = dto.CostoManoDeObra,
-                    CostoTotalEstimado = dto.CostoManoDeObra,
+                    CostoManoDeObra = manoObra,
+                    CostoTotalEstimado = manoObra,
                     FechaInicio = DateTime.UtcNow
                 };
                 await _tecnicoRepo.AddDiagnosticoAsync(diag);
@@ -196,8 +207,11 @@ namespace SGAT.Application.Services
                 orden.DiagnosticoTecnico.DiagnosticoDetallado = dto.DiagnosticoDetallado;
                 orden.DiagnosticoTecnico.RequiereRepuestos = dto.RequiereRepuestos;
                 orden.DiagnosticoTecnico.RepuestosSugeridos = dto.RepuestosSugeridos;
-                orden.DiagnosticoTecnico.CostoManoDeObra = dto.CostoManoDeObra;
-                orden.DiagnosticoTecnico.CostoTotalEstimado = dto.CostoManoDeObra;
+                if (orden.IdGarantiaCliente is null)
+                {
+                    orden.DiagnosticoTecnico.CostoManoDeObra = manoObra;
+                    orden.DiagnosticoTecnico.CostoTotalEstimado = manoObra;
+                }
                 _tecnicoRepo.UpdateDiagnostico(orden.DiagnosticoTecnico);
             }
 
@@ -205,6 +219,8 @@ namespace SGAT.Application.Services
             orden.EstadoOrden = dto.NuevoEstado;
             orden.IdEstadoServicio = MapearAEstadoServicioId(dto.NuevoEstado);
             orden.Diagnostico = dto.DiagnosticoDetallado;
+            if (orden.IdGarantiaCliente.HasValue && dto.NuevoEstado == EstadoOrden.NoReparable)
+                orden.FechaCierre = DateTime.UtcNow;
             _tecnicoRepo.UpdateOrden(orden);
 
             var notaTexto = $"Diagnóstico actualizado: {dto.DiagnosticoDetallado}. Nuevo estado: {dto.NuevoEstado}. Requiere repuestos: {(dto.RequiereRepuestos ? "Sí" : "No")}.";
@@ -222,7 +238,7 @@ namespace SGAT.Application.Services
             {
                 IdOrdenServicio = dto.OrdenId,
                 IdEstadoServicio = orden.IdEstadoServicio,
-                IdUsuario = tecnicoId,
+                IdUsuario = actorId ?? tecnicoId,
                 Comentario = notaTexto,
                 CreatedAt = DateTime.UtcNow
             });
@@ -230,10 +246,12 @@ namespace SGAT.Application.Services
             return await _tecnicoRepo.SaveChangesAsync();
         }
 
-        public async Task<bool> AgregarNotaBitacoraAsync(AgregarNotaBitacoraDto dto)
+        public async Task<bool> AgregarNotaBitacoraAsync(AgregarNotaBitacoraDto dto, string? tecnicoAsignado = null, string? actorId = null)
         {
             var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
-            if (orden == null) return false;
+            if (orden == null || !PuedeAcceder(orden, tecnicoAsignado)) return false;
+            // La escritura de la orden comprueba su rowversion ante reasignaciones concurrentes.
+            _tecnicoRepo.UpdateOrden(orden);
 
             var tecnicoId = orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
 
@@ -251,7 +269,7 @@ namespace SGAT.Application.Services
             {
                 IdOrdenServicio = dto.OrdenId,
                 IdEstadoServicio = orden.IdEstadoServicio,
-                IdUsuario = tecnicoId,
+                IdUsuario = actorId ?? tecnicoId,
                 Comentario = dto.Nota,
                 CreatedAt = DateTime.UtcNow
             });
@@ -259,10 +277,11 @@ namespace SGAT.Application.Services
             return await _tecnicoRepo.SaveChangesAsync();
         }
 
-        public async Task<bool> FinalizarReparacionAsync(FinalizarReparacionDto dto)
+        public async Task<bool> FinalizarReparacionAsync(FinalizarReparacionDto dto, string? tecnicoAsignado = null, string? actorId = null)
         {
             var orden = await _tecnicoRepo.GetDetalleOrdenAsync(dto.OrdenId);
-            if (orden == null) return false;
+            if (orden == null || !PuedeAcceder(orden, tecnicoAsignado)) return false;
+            if (AtencionCerrada(orden)) return false;
 
             var tecnicoId = orden.DiagnosticoTecnico?.TecnicoId ?? orden.IdUsuarioCrea;
 
@@ -270,18 +289,22 @@ namespace SGAT.Application.Services
             {
                 orden.DiagnosticoTecnico.SolucionAplicada = dto.SolucionAplicada;
                 orden.DiagnosticoTecnico.FechaFinalizacion = DateTime.UtcNow;
-                orden.DiagnosticoTecnico.CostoTotalEstimado = dto.CostoFinal;
+                if (orden.IdGarantiaCliente is null)
+                    orden.DiagnosticoTecnico.CostoTotalEstimado = dto.CostoFinal;
                 _tecnicoRepo.UpdateDiagnostico(orden.DiagnosticoTecnico);
             }
 
             // Sincronizar ambos estados y cierre
             orden.EstadoOrden = EstadoOrden.Finalizado;
             orden.IdEstadoServicio = MapearAEstadoServicioId(EstadoOrden.Finalizado);
-            orden.CostoTotal = dto.CostoFinal;
+            if (orden.IdGarantiaCliente is null)
+                orden.CostoTotal = dto.CostoFinal;
             orden.FechaCierre = DateTime.UtcNow;
             _tecnicoRepo.UpdateOrden(orden);
 
-            var notaTexto = $"Reparación finalizada con éxito. Solución: {dto.SolucionAplicada}. Costo total: {dto.CostoFinal:N2}.";
+            var notaTexto = $"Reparación finalizada con éxito. Solución: {dto.SolucionAplicada}.";
+            if (orden.IdGarantiaCliente is null)
+                notaTexto += $" Costo total: {dto.CostoFinal:N2}.";
 
             await _tecnicoRepo.AddBitacoraAsync(new BitacoraTecnica
             {
@@ -295,12 +318,40 @@ namespace SGAT.Application.Services
             {
                 IdOrdenServicio = dto.OrdenId,
                 IdEstadoServicio = orden.IdEstadoServicio,
-                IdUsuario = tecnicoId,
+                IdUsuario = actorId ?? tecnicoId,
                 Comentario = notaTexto,
                 CreatedAt = DateTime.UtcNow
             });
 
             return await _tecnicoRepo.SaveChangesAsync();
+        }
+
+        private static bool PuedeAcceder(OrdenServicio orden, string? tecnicoId)
+            => tecnicoId is null || orden.DiagnosticoTecnico?.TecnicoId == tecnicoId;
+
+        private static bool AtencionCerrada(OrdenServicio orden)
+            => orden.IdGarantiaCliente.HasValue
+                && (orden.FechaEntrega.HasValue || orden.EstadoOrden is EstadoOrden.Finalizado or EstadoOrden.NoReparable);
+
+        private static Producto? ProductoCubierto(OrdenServicio orden)
+        {
+            var garantia = orden.GarantiaCliente;
+            if (orden.TipoAtencion != TipoAtencionOrdenServicioEnum.GARANTIA_PRODUCTO || garantia is null)
+                return null;
+
+            return garantia.LoteProducto?.Producto ?? (garantia.IdGarantiaClienteAnterior is null
+                ? garantia.FacturaDetalle.LoteProducto?.Producto ?? garantia.FacturaDetalle.Producto
+                : null);
+        }
+
+        private static string? SerialVerificado(GarantiaCliente? garantia)
+        {
+            if (garantia?.LoteProducto is { EsIndividualizado: true } unidad)
+                return unidad.Serial;
+            if (garantia is { IdLoteProducto: null, IdGarantiaClienteAnterior: null,
+                FacturaDetalle: { Cantidad: 1, LoteProducto: { EsIndividualizado: true } loteFacturado } })
+                return loteFacturado.Serial;
+            return null;
         }
 
         /// <summary>

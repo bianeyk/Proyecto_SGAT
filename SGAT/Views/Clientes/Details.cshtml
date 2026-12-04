@@ -41,6 +41,11 @@
                 }
             }
             <a asp-action="Index" class="btn btn-secondary">Volver</a>
+            @if (User.IsInRole("Gerente") || User.IsInRole("Administrador"))
+            {
+                <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idCliente="@Model.IdCliente"
+                   class="btn btn-outline-primary">Ver garantías</a>
+            }
             @if (Model.Activo)
             {
                 <a asp-controller="Equipos" asp-action="Create" asp-route-idCliente="@Model.IdCliente" class="btn btn-outline-primary">Registrar equipo</a>

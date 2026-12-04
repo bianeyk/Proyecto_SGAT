@@ -1,6 +1,8 @@
 @model IEnumerable<SGAT.Application.DTOs.Tecnico.OrdenTecnicoResumenDto>
 @using SGAT.Domain.Enums
 
+<div id="token-tecnico" hidden>@Html.AntiForgeryToken()</div>
+
 @{
     ViewData["Title"] = "Taller Técnico";
     var ordenes = Model.ToList();

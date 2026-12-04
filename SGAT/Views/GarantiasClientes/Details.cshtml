@@ -1,0 +1,54 @@
+@using SGAT.SGAT.Domain.Enums
+@using SGAT.Application.Services.Garantias
+@model SGAT.Web.ViewModels.Garantias.DetalleClienteGarantiaViewModel
+@{
+    var detalle = Model.Detalle.Detalle;
+    var g = detalle.Garantia;
+    ViewData["Title"] = $"Garantía de cliente #{g.IdGarantiaCliente}";
+}
+<a asp-action="Index" asp-route-idCliente="@g.IdCliente" class="btn btn-outline-secondary mb-3">Volver a garantías del cliente</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<dl class="row">
+    <dt class="col-sm-4">Producto o servicio</dt><dd class="col-sm-8">@g.Descripcion</dd>
+    <dt class="col-sm-4">Factura</dt><dd class="col-sm-8">@g.IdFactura</dd>
+    <dt class="col-sm-4">Serial registrado</dt><dd class="col-sm-8">@(g.Serial ?? "—")</dd>
+    <dt class="col-sm-4">Cobertura original</dt><dd class="col-sm-8">@g.FechaInicio.ToString("dd/MM/yyyy") a @g.FechaFinOriginal.ToString("dd/MM/yyyy") · @g.GarantiaDias días</dd>
+    <dt class="col-sm-4">Vigencia efectiva</dt><dd class="col-sm-8">@Model.Detalle.Vigencia.Estado · @(Model.Detalle.Vigencia.Vence?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+    @if (detalle.IdGarantiaClienteAnterior is int anterior)
+    {
+        <dt class="col-sm-4">Garantía anterior</dt><dd class="col-sm-8"><a asp-action="Details" asp-route-id="@anterior">#@anterior</a></dd>
+    }
+</dl>
+<h2 class="h5">Atenciones</h2>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Orden</th><th>Ingreso</th><th>Cobertura</th><th>Estado</th><th>Entrega</th><th>Costo interno registrado</th></tr></thead>
+        <tbody>
+        @foreach (var o in Model.Detalle.Atenciones.Items)
+        {
+            <tr>
+                <td><a asp-action="Atencion" asp-route-id="@o.IdOrdenServicio">@o.Codigo</a></td>
+                <td>@o.FechaIngreso.ToString("dd/MM/yyyy")</td><td>@o.CoberturaGarantia</td><td>@o.EstadoOrden</td>
+                <td>@(o.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                <td>@(ConsultaGarantiasService.NetoAtencion(o.Costos)?.ToString("N2") ?? "Sin dato completo")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<partial name="_PaginacionGarantias" model="Model.Paginacion" />
+@if (g.Estado is not (EstadoGarantiaEnum.ANULADA or EstadoGarantiaEnum.SUSTITUIDA)
+    && (g.UnidadVerificada || (detalle.TipoFacturado == "SERVICIO" && detalle.IdOrdenServicioFacturada.HasValue)))
+{
+    <section class="card card-body mt-4">
+        <h2 class="h5">Registrar atención</h2>
+        <form asp-action="CrearAtencion" method="post">
+            <input name="IdGarantiaCliente" type="hidden" value="@g.IdGarantiaCliente" />
+            <input name="Operacion" type="hidden" value="@Guid.NewGuid()" />
+            <label for="observaciones" class="form-label">Motivo de la atención</label>
+            <textarea class="form-control mb-3" id="observaciones" name="Observaciones" maxlength="255"></textarea>
+            <button class="btn btn-primary">Crear orden</button>
+        </form>
+    </section>
+}

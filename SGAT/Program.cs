@@ -5,6 +5,7 @@ using SGAT.Domain.Entities;
 using SGAT.Infrastructure.Data;
 using SGAT.Infrastructure.Seed;
 using SGAT.Application.DependencyInjection;
+using SGAT.Application.Interfaces.Services;
 using SGAT.Infrastructure.DependencyInjection;
 using SGAT.Web.Middleware;
 using SGAT.Infrastructure.Identity;
@@ -56,6 +57,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 // 2. REGISTRAR CAPA DE APLICACIÓN (Tus servicios)
 builder.Services.AddApplication();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IGarantiasContexto, GarantiasContextoWeb>();
 
 
 //	Registrar el Servicio de Identity (Dependency Injection)

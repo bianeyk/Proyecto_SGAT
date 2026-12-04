@@ -139,7 +139,7 @@ async function guardarDiagnostico() {
     try {
         const resp = await fetch('/api/tecnico/diagnostico', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': document.querySelector("#token-tecnico input").value },
             body: JSON.stringify({
                 ordenId: ordenId,
                 diagnosticoDetallado: detallado,
@@ -181,7 +181,7 @@ async function guardarBitacora() {
     try {
         const resp = await fetch('/api/tecnico/bitacora', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': document.querySelector("#token-tecnico input").value },
             body: JSON.stringify({
                 ordenId: ordenId,
                 nota: nota
@@ -225,7 +225,7 @@ async function guardarFinalizacion() {
     try {
         const resp = await fetch('/api/tecnico/finalizar', {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': document.querySelector("#token-tecnico input").value },
             body: JSON.stringify({
                 ordenId: ordenId,
                 solucionAplicada: solucion,

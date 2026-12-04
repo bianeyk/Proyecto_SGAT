@@ -1,0 +1,141 @@
+using SGAT.Application.DTOs.Garantias;
+using SGAT.Application.DTOs.Paginacion;
+using SGAT.Application.Interfaces.Repositories;
+using SGAT.Application.Interfaces.Services;
+using SGAT.SGAT.Domain.Enums;
+
+namespace SGAT.Application.Services.Garantias;
+
+public sealed record VigenciaGarantiaDto(string Estado, DateTime? Vence);
+public sealed record CoberturaClienteDto(GarantiaClienteResumenDto Cobertura, VigenciaGarantiaDto Vigencia);
+public sealed record DetalleCoberturaDto(GarantiaClienteDetalleDto Detalle, VigenciaGarantiaDto Vigencia,
+    PagedResult<AtencionGarantiaResumenDto> Atenciones);
+
+public sealed class ConsultaGarantiasService(
+    IGarantiasRepository garantias, IInventarioGarantiasRepository inventario, IGarantiasContexto contexto)
+{
+    public Task<PagedResult<GarantiaProveedorResumenDto>> ProveedoresAsync(
+        FiltroGarantiasProveedorDto filtro, CancellationToken ct)
+        => ConsultarAsync(() => garantias.BuscarProveedorAsync(filtro, ct));
+
+    public Task<GarantiaProveedorDetalleDto?> ProveedorAsync(int id, CancellationToken ct)
+        => ConsultarAsync(() => garantias.ObtenerProveedorAsync(id, ct));
+
+    public Task<PagedResult<CostoReclamoProveedorDto>> CostosAsync(FiltroGarantiasProveedorDto filtro, CancellationToken ct)
+        => ConsultarAsync(() => garantias.ConsultarCostosProveedorAsync(filtro, ct));
+
+    public Task<AtencionGarantiaDetalleDto?> AtencionAsync(int id, CancellationToken ct)
+        => ConsultarAsync(() => garantias.ObtenerAtencionAsync(id, ct));
+
+    public Task<PagedResult<LoteGarantiasDto>> LotesAsync(FiltroLotesGarantiasDto filtro, CancellationToken ct)
+        => ConsultarAsync(() => inventario.BuscarLotesAsync(filtro, ct));
+
+    public Task<LoteGarantiasDto?> LoteAsync(int id, CancellationToken ct)
+        => ConsultarAsync(() => inventario.ObtenerLoteAsync(id, ct));
+
+    public Task<PagedResult<MovimientoGarantiasDto>> MovimientosAsync(FiltroMovimientosGarantiasDto filtro, CancellationToken ct)
+        => ConsultarAsync(() => inventario.BuscarMovimientosAsync(filtro, ct));
+
+    private Task<T> ConsultarAsync<T>(Func<Task<T>> consulta)
+        => contexto.IdGestor is not null ? consulta() : throw new UnauthorizedAccessException();
+
+    public async Task<PagedResult<CoberturaClienteDto>> ClientesAsync(FiltroGarantiasClienteDto filtro, CancellationToken ct)
+    {
+        var pagina = await ConsultarAsync(() => garantias.BuscarClienteAsync(filtro, ct));
+        if (pagina.Items.Count == 0)
+            return new PagedResult<CoberturaClienteDto> { TotalCount = pagina.TotalCount };
+        var ids = pagina.Items.Select(g => g.IdGarantiaCliente).ToArray();
+        var suspensiones = (await garantias.ConsultarSuspensionesAsync(ids, ct)).ToLookup(s => s.IdGarantiaCliente);
+        var hoy = GestionGarantiasService.AhoraColombia();
+        return new PagedResult<CoberturaClienteDto>
+        {
+            TotalCount = pagina.TotalCount,
+            Items = pagina.Items.Select(g => new CoberturaClienteDto(g, VigenciaCliente(g, suspensiones[g.IdGarantiaCliente], hoy))).ToList()
+        };
+    }
+
+    public async Task<DetalleCoberturaDto?> ClienteAsync(FiltroAtencionesGarantiaDto filtro, CancellationToken ct)
+    {
+        var ficha = await ConsultarAsync(() => garantias.ObtenerClienteAsync(filtro.IdGarantiaCliente, ct));
+        if (ficha is null)
+            return null;
+        var suspensiones = await garantias.ConsultarSuspensionesAsync(filtro.IdGarantiaCliente, ct);
+        var ordenes = await garantias.BuscarAtencionesAsync(filtro, ct);
+        return new(ficha, VigenciaCliente(ficha.Garantia, suspensiones, GestionGarantiasService.AhoraColombia()), ordenes);
+    }
+
+    public static VigenciaGarantiaDto VigenciaProveedor(LoteGarantiasDto lote)
+    {
+        if (!lote.IdCompraDetalle.HasValue)
+            return new("No aplica", null);
+        if (!lote.IdProveedor.HasValue)
+            return new("Pendiente de verificación", null);
+        if (lote.GarantiaProveedorDias == 0)
+            return new("Sin cobertura registrada", null);
+        if (!lote.EsIndividualizado)
+            return new("Pendiente de verificación", lote.FechaFinGarantiaProveedor);
+        return Clasificar(lote.FechaFinGarantiaProveedor, GestionGarantiasService.AhoraColombia());
+    }
+
+    internal static VigenciaGarantiaDto VigenciaCliente(
+        GarantiaClienteResumenDto garantia, IEnumerable<SuspensionGarantiaDto> suspensiones, DateTime ahora)
+    {
+        if (garantia.Estado is EstadoGarantiaEnum.ANULADA or EstadoGarantiaEnum.SUSTITUIDA)
+            return new(garantia.Estado == EstadoGarantiaEnum.ANULADA ? "Anulada" : "Sustituida", null);
+        if (garantia.GarantiaDias <= 0)
+            return new("Sin cobertura registrada", null);
+        var intervalos = suspensiones.Where(i => i.Cobertura == CoberturaGarantiaEnum.APROBADA && i.Inicio < ahora)
+            .Select(i => (Inicio: i.Inicio > garantia.FechaInicio ? i.Inicio : garantia.FechaInicio,
+                Fin: i.Fin is DateTime fin && fin < ahora ? fin : ahora));
+        var vence = garantia.FechaFinOriginal;
+        var anterior = garantia.FechaInicio;
+        foreach (var (inicio, fin) in intervalos.OrderBy(i => i.Inicio))
+        {
+            if (inicio > vence)
+                break;
+            var desde = inicio > anterior ? inicio : anterior;
+            if (fin <= desde)
+                continue;
+            vence += fin - desde;
+            anterior = fin;
+        }
+        return ahora < garantia.FechaInicio ? new("Aún no inicia", vence) : Clasificar(vence, ahora);
+    }
+
+    private static VigenciaGarantiaDto Clasificar(DateTime? fecha, DateTime ahora)
+        => fecha is not DateTime vence ? new("Pendiente de verificación", null)
+            : new(vence < ahora ? "Vencida" : vence <= ahora.AddDays(30) ? "Próxima a vencer" : "Vigente", vence);
+
+    public static decimal? NetoProveedor(CostosGarantiaProveedorDto costos)
+        => costos.CostoEnvio + costos.CostoRetorno - costos.ValorRecuperado;
+
+    public static decimal? NetoAtencion(CostosAtencionGarantiaDto costos)
+        => costos.CostoManoObraInterna + costos.CostoServicioExterno + costos.OtrosCostosGarantia;
+
+    public async Task<decimal?> NetoDocumentadoAsync(AtencionGarantiaResumenDto atencion, CancellationToken ct)
+    {
+        if (atencion.FechaEntrega is null || NetoAtencion(atencion.Costos) is not decimal internos)
+            return null;
+        var datos = await ConsultarAsync(() => garantias.ConsultarEconomiaOrdenAsync(atencion.IdOrdenServicio, ct));
+        var proveedor = datos.CostosProveedor.Select(NetoProveedor).ToArray();
+        if (proveedor.Any(n => n is null) || !InventarioCompleto(datos))
+            return null;
+        return internos + datos.Movimientos.Sum(m => m.CostoUnitario * m.Cantidad) + proveedor.Sum();
+    }
+
+    private static bool InventarioCompleto(EconomiaOrdenGarantiaDto datos)
+    {
+        if (datos.Movimientos.Any(m => m.IdLote is null || m.CostoUnitario is null || m.Operacion is null || m.Linea is null)
+            || datos.Movimientos.Select(m => (m.Operacion, m.Linea)).Distinct().Count() != datos.Movimientos.Count)
+            return false;
+
+        var consumidos = datos.Movimientos.Where(m => m.Tipo == TipoMovimientoEnum.CONSUMO_SERVICIO)
+            .GroupBy(m => m.IdLote.GetValueOrDefault())
+            .ToDictionary(g => g.Key, g => g.Sum(m => (long)m.Cantidad));
+        var reemplazos = datos.Movimientos.Where(m => m.Tipo == TipoMovimientoEnum.SALIDA_REEMPLAZO_CLIENTE).ToArray();
+        return consumidos.Count == datos.RepuestosEntregados.Count
+            && datos.RepuestosEntregados.All(r => consumidos.GetValueOrDefault(r.IdLote) == r.Cantidad)
+            && reemplazos.All(m => m.Cantidad == 1)
+            && datos.Reemplazos.Order().SequenceEqual(reemplazos.Select(m => m.IdLote).Order());
+    }
+}

@@ -1,0 +1,37 @@
+@model SGAT.Web.ViewModels.Garantias.TransporteGrupoGarantiasViewModel
+@{
+    ViewData["Title"] = "Distribuir transporte agrupado";
+}
+<a asp-action="Index" class="btn btn-outline-secondary mb-3">Volver a reclamos</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<p>Reparta el total documentado entre todas las unidades. Use cero si una unidad no asumió costo y deje el concepto en blanco si aún es desconocido.</p>
+<form asp-action="Transporte" method="post">
+    <input type="hidden" name="ReferenciaEnvio" value="@Model.Referencia" />
+    <div class="row g-3 mb-3">
+        <div class="col-sm"><label for="documento" class="form-label">Documento</label><input id="documento" name="Documento" maxlength="100" class="form-control" required /></div>
+        <div class="col-sm"><label for="totalEnvio" class="form-label">Total del envío</label><input id="totalEnvio" name="TotalEnvioDocumentado" inputmode="decimal" class="form-control" /></div>
+        <div class="col-sm"><label for="totalRetorno" class="form-label">Total del retorno</label><input id="totalRetorno" name="TotalRetornoDocumentado" inputmode="decimal" class="form-control" /></div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead><tr><th>Unidad</th><th>Envío asignado</th><th>Retorno asignado</th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Reclamos.Count; i++)
+            {
+                var r = Model.Reclamos[i];
+                <tr>
+                    <td>
+                        <input type="hidden" name="Asignaciones[@i].IdReclamo" value="@r.IdGarantiaProveedor" />
+                        <input type="hidden" name="Asignaciones[@i].Version" value="@Convert.ToBase64String(r.Version ?? [])" />
+                        #@r.IdGarantiaProveedor · @r.Producto · @r.Serial
+                    </td>
+                    <td><input name="Asignaciones[@i].Envio" inputmode="decimal" class="form-control" aria-label="Envío asignado al reclamo @r.IdGarantiaProveedor" /></td>
+                    <td><input name="Asignaciones[@i].Retorno" inputmode="decimal" class="form-control" aria-label="Retorno asignado al reclamo @r.IdGarantiaProveedor" /></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <button class="btn btn-primary">Confirmar reparto</button>
+</form>

@@ -1,0 +1,35 @@
+@using SGAT.Application.DTOs.Garantias
+@using SGAT.SGAT.Domain.Enums
+@using SGAT.Web.ViewModels.Garantias
+@model ListadoGarantiasViewModel<GarantiaProveedorResumenDto>
+@{
+    ViewData["Title"] = "Garantías de proveedores";
+}
+<div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+    <h1 class="h3 mb-0">@ViewData["Title"]</h1>
+    <a asp-action="Create" class="btn btn-primary">Registrar reclamo</a>
+</div>
+<partial name="_GarantiasMensajes" />
+<form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-sm"><label for="proveedor" class="form-label">Proveedor</label><input id="proveedor" class="form-control" name="idProveedor" type="number" min="1" value="@Model.Filtro.IdProveedor" /></div>
+    <div class="col-sm"><label for="producto" class="form-label">Producto</label><input id="producto" class="form-control" name="idProducto" type="number" min="1" value="@Model.Filtro.IdProducto" /></div>
+    <div class="col-sm"><label asp-for="Filtro.Estado" class="form-label">Estado</label><select asp-for="Filtro.Estado" name="estado" asp-items="Html.GetEnumSelectList<EstadoGarantiaProveedorEnum>()" class="form-select"><option value="">Todos</option></select></div>
+    <div class="col-sm-auto"><button class="btn btn-primary">Buscar</button></div>
+</form>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Reclamo</th><th>Proveedor</th><th>Producto / serial</th><th>Estado</th><th>Grupo de envío</th></tr></thead>
+        <tbody>
+        @foreach (var reclamo in Model.Resultado.Items)
+        {
+            <tr>
+                <td><a asp-action="Details" asp-route-id="@reclamo.IdGarantiaProveedor">#@reclamo.IdGarantiaProveedor</a></td>
+                <td>@reclamo.Proveedor</td><td>@reclamo.Producto / @(reclamo.Serial ?? "—")</td>
+                <td><span class="badge text-bg-secondary">@(reclamo.Estado?.ToString() ?? "Por verificar")</span></td>
+                <td>@(reclamo.ReferenciaEnvio?.ToString() ?? "—")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<partial name="_PaginacionGarantias" model="Model.Filtro.Paginacion(Model.Resultado.TotalCount)" />

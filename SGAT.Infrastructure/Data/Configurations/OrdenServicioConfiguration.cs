@@ -24,6 +24,7 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.Property(o => o.Prioridad)
                 .HasConversion<string>()
                 .HasMaxLength(10)
+                .HasSentinel(PrioridadEnum.MEDIA)
                 .HasDefaultValue(PrioridadEnum.MEDIA);
 
             builder.Property(o => o.EstadoOrden)
@@ -32,10 +33,23 @@ namespace SGAT.Infrastructure.Data.Configurations
 
             builder.Property(o => o.FechaIngreso).HasDefaultValueSql("GETDATE()");
             builder.Property(o => o.Observaciones).HasColumnType("varchar(max)");
+            builder.Property(o => o.TipoAtencion).HasConversion<string>().HasMaxLength(20);
+            builder.Property(o => o.CoberturaGarantia).HasConversion<string>().HasMaxLength(10);
+            builder.Property(o => o.MotivoDecisionCobertura).HasMaxLength(255);
+            builder.Property(o => o.IdUsuarioDecisionCobertura).HasMaxLength(450);
+            builder.Property(o => o.FechaDecisionCobertura).HasColumnType("datetime2");
+            builder.Property(o => o.FechaInicioSuspension).HasColumnType("datetime2");
+            builder.Property(o => o.FechaFinSuspension).HasColumnType("datetime2");
+            builder.Property(o => o.FechaEntrega).HasColumnType("datetime2");
+            builder.Property(o => o.CostoManoObraInterna).HasPrecision(18, 2);
+            builder.Property(o => o.CostoServicioExterno).HasPrecision(18, 2);
+            builder.Property(o => o.OtrosCostosGarantia).HasPrecision(18, 2);
+            builder.Property(o => o.Version).IsRowVersion();
 
             builder.HasOne(o => o.Equipo)
                 .WithMany(e => e.OrdenesServicio)
                 .HasForeignKey(o => o.IdEquipo)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.NoAction);
 
             builder.HasOne(o => o.UsuarioCrea)
@@ -48,9 +62,25 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasForeignKey(o => o.IdEstadoServicio)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            builder.ToTable(t => t.HasCheckConstraint(
-                "CK_OrdenServicio_Prioridad",
-                "[Prioridad] IN ('BAJA','MEDIA','ALTA')"));
+            builder.HasOne(o => o.GarantiaCliente).WithMany()
+                .HasForeignKey(o => o.IdGarantiaCliente).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(o => o.UsuarioDecisionCobertura).WithMany()
+                .HasForeignKey(o => o.IdUsuarioDecisionCobertura).OnDelete(DeleteBehavior.NoAction);
+
+            builder.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_OrdenServicio_Prioridad", "[Prioridad] IN ('BAJA','MEDIA','ALTA')");
+                t.HasCheckConstraint("CK_OrdenServicio_TipoAtencion",
+                    "[TipoAtencion] IN ('SERVICIO_NORMAL','GARANTIA_PRODUCTO','GARANTIA_SERVICIO')");
+                t.HasCheckConstraint("CK_OrdenServicio_Equipo",
+                    "[IdEquipo] IS NOT NULL OR ([TipoAtencion] IS NOT NULL AND [TipoAtencion] = 'GARANTIA_PRODUCTO')");
+                t.HasCheckConstraint("CK_OrdenServicio_Cobertura", "[CoberturaGarantia] IN ('PENDIENTE','APROBADA','RECHAZADA')");
+                t.HasCheckConstraint("CK_OrdenServicio_Suspension",
+                    "[FechaFinSuspension] IS NULL OR ([FechaInicioSuspension] IS NOT NULL " +
+                    "AND [FechaFinSuspension] >= [FechaInicioSuspension])");
+                t.HasCheckConstraint("CK_OrdenServicio_CostosGarantia",
+                    "[CostoManoObraInterna] >= 0 AND [CostoServicioExterno] >= 0 AND [OtrosCostosGarantia] >= 0");
+            });
         }
     }
 }

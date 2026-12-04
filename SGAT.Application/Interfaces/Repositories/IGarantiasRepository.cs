@@ -1,0 +1,27 @@
+using SGAT.Application.DTOs.Garantias;
+using SGAT.Application.DTOs.Paginacion;
+
+namespace SGAT.Application.Interfaces.Repositories;
+
+public interface IGarantiasRepository
+{
+    Task<PagedResult<GarantiaProveedorResumenDto>> BuscarProveedorAsync(
+        FiltroGarantiasProveedorDto filtro, CancellationToken cancellationToken = default);
+    Task<GarantiaProveedorDetalleDto?> ObtenerProveedorAsync(int id, CancellationToken cancellationToken = default);
+    Task<bool> TieneReclamoAbiertoAsync(int idLoteProducto, CancellationToken cancellationToken = default);
+    Task<PagedResult<CostoReclamoProveedorDto>> ConsultarCostosProveedorAsync(
+        FiltroGarantiasProveedorDto filtro, CancellationToken cancellationToken = default);
+    Task<PagedResult<GarantiaClienteResumenDto>> BuscarClienteAsync(
+        FiltroGarantiasClienteDto filtro, CancellationToken cancellationToken = default);
+    Task<GarantiaClienteDetalleDto?> ObtenerClienteAsync(int id, CancellationToken cancellationToken = default);
+    Task<GarantiaClienteDetalleDto?> ObtenerRenovacionAsync(
+        int idGarantiaAnterior, CancellationToken cancellationToken = default);
+    Task<PagedResult<AtencionGarantiaResumenDto>> BuscarAtencionesAsync(
+        FiltroAtencionesGarantiaDto filtro, CancellationToken cancellationToken = default);
+    Task<AtencionGarantiaDetalleDto?> ObtenerAtencionAsync(int idOrdenServicio, CancellationToken cancellationToken = default);
+    Task<EconomiaOrdenGarantiaDto> ConsultarEconomiaOrdenAsync(int idOrdenServicio, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SuspensionGarantiaDto>> ConsultarSuspensionesAsync(
+        int idGarantiaCliente, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SuspensionGarantiaDto>> ConsultarSuspensionesAsync(
+        IReadOnlyCollection<int> idsGarantias, CancellationToken cancellationToken = default);
+}

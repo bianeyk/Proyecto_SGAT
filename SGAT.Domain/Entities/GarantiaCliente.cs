@@ -10,6 +10,9 @@ namespace SGAT.Domain.Entities
         public int IdGarantiaCliente { get; set; }
 
         public int IdFacturaDetalle { get; set; }
+        public int? IdGarantiaClienteAnterior { get; set; }
+        public int? IdLoteProducto { get; set; }
+        public int? IdOrdenServicioOrigen { get; set; }
 
         public DateTime FechaInicio { get; set; } = DateTime.Now;
         public int GarantiaDias { get; set; }
@@ -21,5 +24,8 @@ namespace SGAT.Domain.Entities
 
         // Navegacion
         public FacturaDetalle FacturaDetalle { get; set; } = null!;
+        public GarantiaCliente? GarantiaClienteAnterior { get; set; }
+        public LoteProducto? LoteProducto { get; set; }
+        public OrdenServicio? OrdenServicioOrigen { get; set; }
     }
 }

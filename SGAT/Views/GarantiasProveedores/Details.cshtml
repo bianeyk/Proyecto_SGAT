@@ -1,0 +1,110 @@
+@using SGAT.SGAT.Domain.Enums
+@model SGAT.Web.ViewModels.Garantias.DetalleProveedorViewModel
+@{
+    var g = Model.Detalle;
+    var r = g.Reclamo;
+    var version = Convert.ToBase64String(g.Version);
+    ViewData["Title"] = $"Reclamo #{r.IdGarantiaProveedor}";
+}
+<a asp-action="Index" class="btn btn-outline-secondary mb-3">Volver a reclamos</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<p><span class="badge text-bg-secondary">@(r.Estado?.ToString() ?? "Por verificar")</span></p>
+<dl class="row">
+    <dt class="col-sm-4">Proveedor</dt><dd class="col-sm-8">@r.Proveedor</dd>
+    <dt class="col-sm-4">Unidad original</dt><dd class="col-sm-8"><a asp-controller="ProductosDefectuosos" asp-action="Details" asp-route-id="@r.IdLoteProducto">@r.Producto · @(r.Serial ?? "Sin serial verificado")</a></dd>
+    <dt class="col-sm-4">Vigencia de proveedor</dt><dd class="col-sm-8">@Model.Vigencia.Estado · @(Model.Vigencia.Vence?.ToString("dd/MM/yyyy") ?? "—")</dd>
+    <dt class="col-sm-4">Motivo</dt><dd class="col-sm-8">@g.MotivoReclamo</dd>
+    <dt class="col-sm-4">Grupo y fecha de envío</dt><dd class="col-sm-8">@(r.ReferenciaEnvio?.ToString() ?? "—") · @(r.FechaEnvio?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+    <dt class="col-sm-4">Respuesta final</dt><dd class="col-sm-8">@(g.TipoResolucion?.ToString() ?? "—") · @(g.FechaRespuesta?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+    <dt class="col-sm-4">Recepción física</dt><dd class="col-sm-8">@(g.FechaRecepcion?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+    <dt class="col-sm-4">Destino físico</dt><dd class="col-sm-8">@(g.DestinoFisico?.ToString() ?? "—") · @(g.FechaDestinoEfectivo?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+    <dt class="col-sm-4">Reemplazo</dt><dd class="col-sm-8">@(g.SerialReemplazo ?? "—")</dd>
+    <dt class="col-sm-4">Transporte asignado</dt><dd class="col-sm-8">Envío @(g.Costos.CostoEnvio?.ToString("N2") ?? "sin dato") · Retorno @(g.Costos.CostoRetorno?.ToString("N2") ?? "sin dato")</dd>
+    <dt class="col-sm-4">Recuperación documentada</dt><dd class="col-sm-8">@(g.Costos.ValorRecuperado?.ToString("N2") ?? "Sin dato") · @(g.Costos.ReferenciaDocumento ?? "—")</dd>
+</dl>
+@if (Model.EsEnvioAgrupado && r.ReferenciaEnvio is Guid referencia)
+{
+    <a asp-action="Transporte" asp-route-referencia="@referencia" class="btn btn-outline-secondary mb-3">Distribuir transporte agrupado</a>
+}
+@if (!Model.InventarioDisponible)
+{
+    <div class="alert alert-info">El despacho, la recepción y el destino físico requieren la integración con Inventario.</div>
+}
+@if (r.Estado == EstadoGarantiaProveedorEnum.PENDIENTE_ENVIO)
+{
+    @if (Model.InventarioDisponible)
+    {
+        <a asp-action="Grupo" asp-route-id="@r.IdProveedor" class="btn btn-outline-primary mb-3">Agrupar envíos del proveedor</a>
+    }
+    <details class="card card-body mb-3">
+        <summary class="fw-semibold">Anular reclamo</summary>
+        <form asp-action="Anular" asp-route-id="@r.IdGarantiaProveedor" method="post" class="mt-3">
+            <input name="Version" type="hidden" value="@version" />
+            <label for="anulacion" class="form-label">Justificación</label>
+            <textarea id="anulacion" name="Motivo" class="form-control mb-3" required maxlength="255"></textarea>
+            <button class="btn btn-danger">Confirmar anulación</button>
+        </form>
+    </details>
+}
+@if (r.Estado is EstadoGarantiaProveedorEnum.ENVIADO or EstadoGarantiaProveedorEnum.EN_PROCESO)
+{
+    @if (r.Estado == EstadoGarantiaProveedorEnum.ENVIADO)
+    {
+        <details class="card card-body mb-3">
+            <summary class="fw-semibold">Marcar en proceso</summary>
+            <form asp-action="Proceso" asp-route-id="@r.IdGarantiaProveedor" method="post" class="mt-3">
+                <input name="Version" type="hidden" value="@version" />
+                <label for="procesoObservacion" class="form-label">Observación</label>
+                <textarea id="procesoObservacion" name="Observacion" class="form-control mb-3" maxlength="255"></textarea>
+                <button class="btn btn-primary">Confirmar cambio</button>
+            </form>
+        </details>
+    }
+    <details class="card card-body mb-3">
+        <summary class="fw-semibold">Registrar respuesta final</summary>
+        <form asp-action="Respuesta" asp-route-id="@r.IdGarantiaProveedor" method="post" class="row g-3 mt-2">
+            <input name="Version" type="hidden" value="@version" />
+            <div class="col-md-6"><label for="resolucion" class="form-label">Resolución</label><select name="TipoResolucion" id="resolucion" asp-items="Html.GetEnumSelectList<TipoResolucionGarantiaProveedorEnum>()" class="form-select" required><option value="">Seleccione</option></select></div>
+            <div class="col-md-6"><label for="respuesta" class="form-label">Fecha y hora de respuesta</label><input id="respuesta" name="FechaRespuesta" type="datetime-local" class="form-control" required /></div>
+            <div class="col-md-6"><label for="unidadReemplazo" class="form-label">Unidad de reemplazo existente</label><input id="unidadReemplazo" name="IdLoteProductoReemplazo" type="number" min="1" class="form-control" /></div>
+            <div class="col-md-6"><label for="documento" class="form-label">Documento de compensación</label><input id="documento" name="ReferenciaDocumentoCompensacion" maxlength="100" class="form-control" /></div>
+            @if (!Model.EsEnvioAgrupado)
+            {
+                <div class="col-md-4"><label for="costoEnvio" class="form-label">Envío asignado a esta unidad</label><input id="costoEnvio" name="CostoEnvioAsignado" inputmode="decimal" class="form-control" /></div>
+                <div class="col-md-4"><label for="costoRetorno" class="form-label">Retorno asignado a esta unidad</label><input id="costoRetorno" name="CostoRetornoAsignado" inputmode="decimal" class="form-control" /></div>
+            }
+            <div class="col-md-4"><label for="recuperado" class="form-label">Valor recuperado documentado</label><input id="recuperado" name="ValorRecuperadoDocumentado" inputmode="decimal" class="form-control" /></div>
+            <div class="col-12"><label for="obs" class="form-label">Observaciones</label><textarea id="obs" name="Observacion" maxlength="255" class="form-control"></textarea></div>
+            <div class="col-12"><button class="btn btn-primary">Confirmar respuesta final</button></div>
+        </form>
+    </details>
+}
+@if (Model.InventarioDisponible && r.FechaEnvio.HasValue && g.FechaRecepcion is null && g.DestinoFisico is null)
+{
+    <details class="card card-body mb-3">
+        <summary class="fw-semibold">Registrar recepción</summary>
+        <form asp-action="Recepcion" asp-route-id="@r.IdGarantiaProveedor" method="post" class="mt-3">
+            <input type="hidden" name="Operacion" value="@Guid.NewGuid()" />
+            <input name="Version" type="hidden" value="@version" />
+            <label for="recepcion" class="form-label">Fecha y hora de recepción</label>
+            <input id="recepcion" name="FechaRecepcion" class="form-control mb-3" type="datetime-local" required />
+            <button class="btn btn-primary">Confirmar recepción</button>
+        </form>
+    </details>
+}
+@if (Model.InventarioDisponible && g.FechaRespuesta.HasValue && g.DestinoFisico is null)
+{
+    <details class="card card-body mb-3">
+        <summary class="fw-semibold">Registrar destino físico</summary>
+        <form asp-action="Destino" asp-route-id="@r.IdGarantiaProveedor" method="post" class="mt-3">
+            <input type="hidden" name="Operacion" value="@Guid.NewGuid()" />
+            <input name="Version" type="hidden" value="@version" />
+            <label for="destino" class="form-label">Destino</label>
+            <select id="destino" name="DestinoFisico" asp-items="Html.GetEnumSelectList<DestinoFisicoGarantiaProveedorEnum>()" class="form-select mb-2" required><option value="">Seleccione</option></select>
+            <label for="fechaDestino" class="form-label">Fecha y hora efectiva</label>
+            <input id="fechaDestino" name="FechaDestinoEfectivo" class="form-control mb-3" type="datetime-local" required />
+            <button class="btn btn-primary">Confirmar destino</button>
+        </form>
+    </details>
+}

@@ -13,6 +13,8 @@ namespace SGAT.Application.DTOs.Tecnico
         public DateTime FechaIngreso { get; set; }
         public DateTime? FechaPrometida { get; set; }
         public string? Observaciones { get; set; }
+        public bool EsGarantiaProducto { get; set; }
+        public string? CoberturaGarantia { get; set; }
 
         public ClienteTecnicoDto Cliente { get; set; } = new();
         public EquipoTecnicoDto Equipo { get; set; } = new();

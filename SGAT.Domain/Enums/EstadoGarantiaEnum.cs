@@ -5,6 +5,7 @@
         ACTIVA,
         VENCIDA,
         ANULADA,
-        PROCESO
+        PROCESO,
+        SUSTITUIDA
     }
 }

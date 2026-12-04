@@ -1,0 +1,26 @@
+@using SGAT.SGAT.Domain.Enums
+@model SGAT.Application.DTOs.Garantias.RegistrarReclamoProveedorDto
+@{
+    ViewData["Title"] = "Registrar reclamo";
+}
+<a asp-action="Index" class="btn btn-outline-secondary mb-3">Volver a reclamos</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<form asp-action="Create" method="post" class="card card-body">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input asp-for="Operacion" type="hidden" />
+    <div class="row g-3">
+        <div class="col-md-6"><label asp-for="IdLoteProducto" class="form-label">Unidad verificada</label><input asp-for="IdLoteProducto" class="form-control" min="1" required /></div>
+        <div class="col-md-6"><label asp-for="Origen" class="form-label">Origen</label><select asp-for="Origen" asp-items="Html.GetEnumSelectList<OrigenGarantiaProveedorEnum>()" class="form-select" required><option value="">Seleccione</option></select></div>
+        <div class="col-md-6"><label asp-for="IdGarantiaCliente" class="form-label">Garantía de cliente</label><input asp-for="IdGarantiaCliente" class="form-control" min="1" /></div>
+        <div class="col-md-6"><label asp-for="IdOrdenServicio" class="form-label">Atención relacionada</label><input asp-for="IdOrdenServicio" class="form-control" min="1" /></div>
+        <div class="col-md-6"><label asp-for="FechaDeteccion" class="form-label">Detección (hora de Colombia)</label><input asp-for="FechaDeteccion" class="form-control" type="datetime-local" required /></div>
+        <div class="col-md-6"><label asp-for="JustificacionDeteccionRetrospectiva" class="form-label">Justificación si ocurrió en un día anterior</label><input asp-for="JustificacionDeteccionRetrospectiva" class="form-control" maxlength="255" /></div>
+        <div class="col-12"><label asp-for="MotivoReclamo" class="form-label">Motivo</label><textarea asp-for="MotivoReclamo" class="form-control" maxlength="255" required></textarea></div>
+        <div class="col-12"><label asp-for="Observacion" class="form-label">Observaciones</label><textarea asp-for="Observacion" class="form-control" maxlength="255"></textarea></div>
+    </div>
+    <div class="mt-3"><button class="btn btn-primary">Registrar reclamo</button></div>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

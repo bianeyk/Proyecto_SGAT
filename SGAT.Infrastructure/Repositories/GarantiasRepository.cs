@@ -1,0 +1,217 @@
+using Microsoft.EntityFrameworkCore;
+using SGAT.Application.DTOs.Garantias;
+using SGAT.Application.DTOs.Paginacion;
+using SGAT.Application.Interfaces.Repositories;
+using SGAT.Domain.Entities;
+using SGAT.Infrastructure.Data;
+using SGAT.SGAT.Domain.Enums;
+
+namespace SGAT.Infrastructure.Repositories;
+
+public sealed class GarantiasRepository(ApplicationDbContext context) : IGarantiasRepository
+{
+    public Task<PagedResult<GarantiaProveedorResumenDto>> BuscarProveedorAsync(
+        FiltroGarantiasProveedorDto filtro, CancellationToken cancellationToken = default)
+    {
+        var consulta = FiltrarProveedor(filtro).Select(g => new GarantiaProveedorResumenDto(
+            g.IdGarantiaProveedor, g.IdProveedor, g.Proveedor.Nombre, g.IdLoteProducto,
+            g.LoteProducto.IdProducto, g.LoteProducto.Producto.Nombre, g.LoteProducto.Serial,
+            g.Estado, g.Origen, g.ReferenciaEnvio, g.FechaDeteccion, g.FechaEnvio, g.FechaCierre, g.Version));
+        return PaginacionGarantias.ObtenerAsync(consulta, filtro.Pagina, cancellationToken);
+    }
+
+    public Task<GarantiaProveedorDetalleDto?> ObtenerProveedorAsync(int id, CancellationToken cancellationToken = default)
+        => context.GarantiasProveedor.AsNoTracking().Where(g => g.IdGarantiaProveedor == id)
+            .Select(g => new GarantiaProveedorDetalleDto(
+                new GarantiaProveedorResumenDto(
+                    g.IdGarantiaProveedor, g.IdProveedor, g.Proveedor.Nombre, g.IdLoteProducto,
+                    g.LoteProducto.IdProducto, g.LoteProducto.Producto.Nombre, g.LoteProducto.Serial,
+                    g.Estado, g.Origen, g.ReferenciaEnvio, g.FechaDeteccion, g.FechaEnvio, g.FechaCierre),
+                g.Cantidad, g.IdGarantiaCliente, g.IdOrdenServicio, g.IdLoteProductoReemplazo,
+                g.LoteProductoReemplazo != null ? g.LoteProductoReemplazo.Serial : null,
+                g.TipoResolucion, g.DestinoFisico, g.MotivoReclamo, g.Observacion,
+                g.JustificacionDeteccionRetrospectiva, g.FechaRegistro, g.FechaRespuesta, g.FechaRecepcion,
+                g.FechaDestinoEfectivo, g.FechaUltimaModificacion, g.IdUsuarioRegistro, g.IdUsuarioEnvio,
+                g.IdUsuarioCierre, new CostosGarantiaProveedorDto(
+                    g.CostoEnvio, g.CostoRetorno, g.ValorRecuperado, g.ReferenciaDocumentoCompensacion), g.Version))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<bool> TieneReclamoAbiertoAsync(int idLoteProducto, CancellationToken cancellationToken = default)
+        => context.GarantiasProveedor.AsNoTracking().AnyAsync(g => g.IdLoteProducto == idLoteProducto
+            && (g.Estado == EstadoGarantiaProveedorEnum.PENDIENTE_ENVIO
+                || g.Estado == EstadoGarantiaProveedorEnum.ENVIADO
+                || g.Estado == EstadoGarantiaProveedorEnum.EN_PROCESO), cancellationToken);
+
+    public Task<PagedResult<CostoReclamoProveedorDto>> ConsultarCostosProveedorAsync(
+        FiltroGarantiasProveedorDto filtro, CancellationToken cancellationToken = default)
+    {
+        var consulta = FiltrarProveedor(filtro).Select(g => new CostoReclamoProveedorDto(
+            g.IdGarantiaProveedor, g.IdProveedor, g.IdLoteProducto,
+            new CostosGarantiaProveedorDto(g.CostoEnvio, g.CostoRetorno, g.ValorRecuperado,
+                g.ReferenciaDocumentoCompensacion)));
+        return PaginacionGarantias.ObtenerAsync(consulta, filtro.Pagina, cancellationToken);
+    }
+
+    public Task<PagedResult<GarantiaClienteResumenDto>> BuscarClienteAsync(
+        FiltroGarantiasClienteDto filtro, CancellationToken cancellationToken = default)
+    {
+        var consulta = ProyectarCliente(FiltrarCliente(filtro).OrderByDescending(g => g.IdGarantiaCliente));
+        return PaginacionGarantias.ObtenerAsync(consulta, filtro.Pagina, cancellationToken);
+    }
+
+    public Task<GarantiaClienteDetalleDto?> ObtenerClienteAsync(int id, CancellationToken cancellationToken = default)
+        => ProyectarDetalleCliente(context.GarantiasCliente.AsNoTracking().Where(g => g.IdGarantiaCliente == id))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<GarantiaClienteDetalleDto?> ObtenerRenovacionAsync(
+        int idGarantiaAnterior, CancellationToken cancellationToken = default)
+        => ProyectarDetalleCliente(context.GarantiasCliente.AsNoTracking()
+                .Where(g => g.IdGarantiaClienteAnterior == idGarantiaAnterior))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<PagedResult<AtencionGarantiaResumenDto>> BuscarAtencionesAsync(
+        FiltroAtencionesGarantiaDto filtro, CancellationToken cancellationToken = default)
+    {
+        var consulta = context.OrdenesServicio.AsNoTracking()
+            .Where(o => o.IdGarantiaCliente == filtro.IdGarantiaCliente)
+            .OrderByDescending(o => o.FechaIngreso).ThenByDescending(o => o.IdOrdenServicio)
+            .Select(o => new AtencionGarantiaResumenDto(o.IdOrdenServicio, o.Codigo, o.TipoAtencion,
+                o.CoberturaGarantia, o.EstadoOrden, o.FechaIngreso, o.FechaCierre, o.FechaEntrega,
+                new CostosAtencionGarantiaDto(o.CostoManoObraInterna, o.CostoServicioExterno, o.OtrosCostosGarantia)));
+        return PaginacionGarantias.ObtenerAsync(consulta, filtro.Pagina, cancellationToken);
+    }
+
+    public Task<AtencionGarantiaDetalleDto?> ObtenerAtencionAsync(
+        int idOrdenServicio, CancellationToken cancellationToken = default)
+        => context.OrdenesServicio.AsNoTracking()
+            .Where(o => o.IdOrdenServicio == idOrdenServicio && o.IdGarantiaCliente != null)
+            .Select(o => new AtencionGarantiaDetalleDto(
+                new AtencionGarantiaResumenDto(o.IdOrdenServicio, o.Codigo, o.TipoAtencion,
+                    o.CoberturaGarantia, o.EstadoOrden, o.FechaIngreso, o.FechaCierre, o.FechaEntrega,
+                    new CostosAtencionGarantiaDto(o.CostoManoObraInterna, o.CostoServicioExterno, o.OtrosCostosGarantia)),
+                o.IdGarantiaCliente!.Value, o.IdEquipo, o.MotivoDecisionCobertura, o.IdUsuarioDecisionCobertura,
+                o.FechaDecisionCobertura, o.FechaInicioSuspension, o.FechaFinSuspension, o.Version))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<EconomiaOrdenGarantiaDto> ConsultarEconomiaOrdenAsync(int idOrdenServicio, CancellationToken ct = default)
+    {
+        var repuestos = await context.OrdenServicioDetalleProductos.AsNoTracking()
+            .Where(p => p.IdOrdenServicio == idOrdenServicio && p.Estado == EstadoOrdenServicioProductoEnum.ENTREGADO)
+            .GroupBy(p => p.IdLoteProducto).Select(p => new UnidadCostoGarantiaDto(p.Key, p.Sum(x => (long)x.Cantidad)))
+            .ToListAsync(ct);
+        var reemplazos = await context.GarantiasCliente.AsNoTracking()
+            .Where(g => g.IdOrdenServicioOrigen == idOrdenServicio && g.IdGarantiaClienteAnterior != null)
+            .Select(g => g.IdLoteProducto).ToListAsync(ct);
+        var movimientos = await context.MovimientosInventario.AsNoTracking().Where(m => m.IdOrdenServicio == idOrdenServicio
+            && (m.Tipo == TipoMovimientoEnum.CONSUMO_SERVICIO || m.Tipo == TipoMovimientoEnum.SALIDA_REEMPLAZO_CLIENTE))
+            .Select(m => new MovimientoCostoGarantiaDto(m.IdLoteProducto, m.Tipo, m.Cantidad,
+                m.CostoUnitarioAplicado, m.IdOperacion, m.NumeroLinea)).ToListAsync(ct);
+        var proveedor = await context.GarantiasProveedor.AsNoTracking().Where(g => g.IdOrdenServicio == idOrdenServicio
+            && g.Estado != EstadoGarantiaProveedorEnum.ANULADA)
+            .Select(g => new CostosGarantiaProveedorDto(g.CostoEnvio, g.CostoRetorno,
+                g.ValorRecuperado, g.ReferenciaDocumentoCompensacion)).ToListAsync(ct);
+        return new(repuestos, reemplazos, movimientos, proveedor);
+    }
+
+    public Task<IReadOnlyList<SuspensionGarantiaDto>> ConsultarSuspensionesAsync(
+        int idGarantiaCliente, CancellationToken cancellationToken = default)
+        => ConsultarSuspensionesAsync([idGarantiaCliente], cancellationToken);
+
+    public async Task<IReadOnlyList<SuspensionGarantiaDto>> ConsultarSuspensionesAsync(
+        IReadOnlyCollection<int> idsGarantias, CancellationToken cancellationToken = default)
+        => await context.OrdenesServicio.AsNoTracking()
+            .Where(o => o.IdGarantiaCliente.HasValue && idsGarantias.Contains(o.IdGarantiaCliente.Value)
+                && o.FechaInicioSuspension != null)
+            .OrderBy(o => o.FechaInicioSuspension).ThenBy(o => o.IdOrdenServicio)
+            .Select(o => new SuspensionGarantiaDto(o.IdOrdenServicio,
+                o.FechaInicioSuspension!.Value, o.FechaFinSuspension, o.CoberturaGarantia, o.IdGarantiaCliente!.Value))
+            .ToListAsync(cancellationToken);
+
+    private IOrderedQueryable<GarantiaProveedor> FiltrarProveedor(FiltroGarantiasProveedorDto filtro)
+    {
+        var consulta = context.GarantiasProveedor.AsNoTracking().AsQueryable();
+        if (filtro.IdProveedor is int proveedor)
+            consulta = consulta.Where(g => g.IdProveedor == proveedor);
+        if (filtro.IdProducto is int producto)
+            consulta = consulta.Where(g => g.LoteProducto.IdProducto == producto);
+        if (filtro.IdLoteProducto is int lote)
+            consulta = consulta.Where(g => g.IdLoteProducto == lote);
+        if (filtro.IdCliente is int cliente)
+            consulta = consulta.Where(g => g.GarantiaCliente != null
+                && g.GarantiaCliente.FacturaDetalle.Factura.IdCliente == cliente);
+        if (filtro.IdFactura is int factura)
+            consulta = consulta.Where(g => g.GarantiaCliente != null
+                && g.GarantiaCliente.FacturaDetalle.IdFactura == factura);
+        return FiltrarEnvioProveedor(consulta, filtro).OrderByDescending(g => g.IdGarantiaProveedor);
+    }
+
+    private static IQueryable<GarantiaProveedor> FiltrarEnvioProveedor(
+        IQueryable<GarantiaProveedor> consulta, FiltroGarantiasProveedorDto filtro)
+    {
+        if (filtro.Estado is { } estado)
+            consulta = consulta.Where(g => g.Estado == estado);
+        if (filtro.ReferenciaEnvio is Guid envio)
+            consulta = consulta.Where(g => g.ReferenciaEnvio == envio);
+        if (filtro.DesdeDeteccion is DateTime desde)
+            consulta = consulta.Where(g => g.FechaDeteccion >= desde);
+        if (filtro.HastaDeteccionExclusiva is DateTime hasta)
+            consulta = consulta.Where(g => g.FechaDeteccion < hasta);
+        return consulta;
+    }
+
+    private IQueryable<GarantiaCliente> FiltrarCliente(FiltroGarantiasClienteDto filtro)
+    {
+        var consulta = context.GarantiasCliente.AsNoTracking().AsQueryable();
+        if (filtro.IdCliente is int cliente)
+            consulta = consulta.Where(g => g.FacturaDetalle.Factura.IdCliente == cliente);
+        if (filtro.IdFactura is int factura)
+            consulta = consulta.Where(g => g.FacturaDetalle.IdFactura == factura);
+        if (filtro.IdProducto is int producto)
+            consulta = consulta.Where(g => g.LoteProducto != null
+                ? g.LoteProducto.IdProducto == producto
+                : g.IdGarantiaClienteAnterior == null && (g.FacturaDetalle.IdProducto == producto ||
+                    (g.FacturaDetalle.LoteProducto != null && g.FacturaDetalle.LoteProducto.IdProducto == producto)));
+        if (filtro.Estado is { } estado)
+            consulta = consulta.Where(g => g.Estado == estado);
+        if (!string.IsNullOrWhiteSpace(filtro.Serial))
+            consulta = consulta.Where(g => g.LoteProducto != null
+                ? g.LoteProducto.Serial == filtro.Serial || g.LoteProducto.SerialFabricante == filtro.Serial
+                : g.IdGarantiaClienteAnterior == null && g.FacturaDetalle.LoteProducto != null
+                    && (g.FacturaDetalle.LoteProducto.Serial == filtro.Serial
+                        || g.FacturaDetalle.LoteProducto.SerialFabricante == filtro.Serial));
+        return consulta;
+    }
+
+    private static IQueryable<GarantiaClienteResumenDto> ProyectarCliente(IQueryable<GarantiaCliente> consulta)
+        => ProyectarClienteConOrigen(consulta).Select(g => g.Garantia);
+
+    private static IQueryable<GarantiaClienteDetalleDto> ProyectarDetalleCliente(IQueryable<GarantiaCliente> consulta)
+        => ProyectarClienteConOrigen(consulta).Select(g => new GarantiaClienteDetalleDto(
+            g.Garantia, g.Origen.IdGarantiaClienteAnterior, g.Origen.IdOrdenServicioOrigen,
+            g.Origen.FacturaDetalle.OrdenServicioDetalle != null
+                ? g.Origen.FacturaDetalle.OrdenServicioDetalle.IdOrdenServicio : g.Origen.FacturaDetalle.Factura.IdOrdenServicio,
+            g.Origen.Observaciones, g.Origen.FacturaDetalle.Tipo));
+
+    private static IQueryable<ProyeccionCliente> ProyectarClienteConOrigen(IQueryable<GarantiaCliente> consulta)
+        => consulta.Select(g => new ProyeccionCliente
+        {
+            Origen = g,
+            Garantia = new GarantiaClienteResumenDto(g.IdGarantiaCliente,
+                g.FacturaDetalle.Factura.IdCliente, g.FacturaDetalle.IdFactura, g.IdFacturaDetalle,
+                g.FacturaDetalle.Descripcion,
+                g.IdLoteProducto ?? (g.IdGarantiaClienteAnterior == null ? g.FacturaDetalle.IdLoteProducto : null),
+                g.LoteProducto != null ? g.LoteProducto.Serial :
+                    g.IdGarantiaClienteAnterior == null && g.FacturaDetalle.LoteProducto != null
+                        ? g.FacturaDetalle.LoteProducto.Serial : null,
+                g.LoteProducto != null ? g.LoteProducto.EsIndividualizado :
+                    g.IdGarantiaClienteAnterior == null && g.FacturaDetalle.Cantidad == 1
+                    && g.FacturaDetalle.LoteProducto != null && g.FacturaDetalle.LoteProducto.EsIndividualizado,
+                g.FechaInicio, g.GarantiaDias, g.FechaFinGarantia, g.Estado)
+        });
+
+    private sealed class ProyeccionCliente
+    {
+        public required GarantiaCliente Origen { get; init; }
+        public required GarantiaClienteResumenDto Garantia { get; init; }
+    }
+}

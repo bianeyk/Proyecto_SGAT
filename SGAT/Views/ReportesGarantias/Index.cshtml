@@ -1,0 +1,39 @@
+@using SGAT.Application.DTOs.Garantias
+@using SGAT.Application.Services.Garantias
+@using SGAT.SGAT.Domain.Enums
+@using SGAT.Web.ViewModels.Garantias
+@model ListadoGarantiasViewModel<CostoReclamoProveedorDto>
+@{
+    ViewData["Title"] = "Reportes de garantías";
+}
+<h1 class="h3">@ViewData["Title"]</h1>
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <a class="btn btn-outline-primary" asp-controller="GarantiasClientes" asp-action="Index">Vigencia y costos de atención</a>
+    <a class="btn btn-outline-primary" asp-controller="ProductosDefectuosos" asp-action="Index">Unidades defectuosas</a>
+    <a class="btn btn-outline-primary" asp-action="Reemplazos" asp-route-idProducto="@Model.Filtro.IdProducto">Costos de reemplazos</a>
+</div>
+<h2 class="h5">Costos por reclamo de proveedor</h2>
+<form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-sm"><label for="proveedor" class="form-label">Proveedor</label><input id="proveedor" class="form-control" name="idProveedor" type="number" min="1" value="@Model.Filtro.IdProveedor" /></div>
+    <div class="col-sm"><label for="producto" class="form-label">Producto</label><input id="producto" class="form-control" name="idProducto" type="number" min="1" value="@Model.Filtro.IdProducto" /></div>
+    <div class="col-sm"><label asp-for="Filtro.Estado" class="form-label">Estado del reclamo</label><select asp-for="Filtro.Estado" name="estado" asp-items="Html.GetEnumSelectList<EstadoGarantiaProveedorEnum>()" class="form-select"><option value="">Todos</option></select></div>
+    <div class="col-sm-auto"><button class="btn btn-primary">Filtrar</button></div>
+</form>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Reclamo</th><th>Envío asignado</th><th>Retorno asignado</th><th>Recuperado</th><th>Transporte menos recuperación</th></tr></thead>
+        <tbody>
+        @foreach (var fila in Model.Resultado.Items)
+        {
+            <tr>
+                <td><a asp-controller="GarantiasProveedores" asp-action="Details" asp-route-id="@fila.IdGarantiaProveedor">#@fila.IdGarantiaProveedor</a></td>
+                <td>@(fila.Costos.CostoEnvio?.ToString("N2") ?? "Sin dato")</td>
+                <td>@(fila.Costos.CostoRetorno?.ToString("N2") ?? "Sin dato")</td>
+                <td>@(fila.Costos.ValorRecuperado?.ToString("N2") ?? "Sin dato")</td>
+                <td>@(ConsultaGarantiasService.NetoProveedor(fila.Costos)?.ToString("N2") ?? "Sin dato completo")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<partial name="_PaginacionGarantias" model="Model.Filtro.Paginacion(Model.Resultado.TotalCount)" />

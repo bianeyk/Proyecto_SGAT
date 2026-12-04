@@ -1,0 +1,62 @@
+@using SGAT.SGAT.Domain.Enums
+@model SGAT.Web.ViewModels.Garantias.DetalleUnidadGarantiaViewModel
+@{
+    var lote = Model.Lote;
+    ViewData["Title"] = $"Unidad #{lote.IdLoteProducto}";
+}
+<a asp-action="Index" class="btn btn-outline-secondary mb-3">Volver a unidades</a>
+<h1 class="h3">@lote.Producto · @ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<dl class="row">
+    <dt class="col-sm-4">Serial interno</dt><dd class="col-sm-8">@(lote.Serial ?? "—")</dd>
+    <dt class="col-sm-4">Serial del fabricante</dt><dd class="col-sm-8">@(lote.SerialFabricante ?? "—")</dd>
+    <dt class="col-sm-4">Identificación</dt><dd class="col-sm-8">@(lote.EsIndividualizado ? "Unidad verificada" : "Pendiente de verificación")</dd>
+    <dt class="col-sm-4">Estado / propiedad / custodia</dt><dd class="col-sm-8">@lote.Estado / @lote.Propiedad / @lote.Custodia</dd>
+    <dt class="col-sm-4">Disponibilidad registrada</dt><dd class="col-sm-8">@lote.CantidadDisponible</dd>
+</dl>
+@if (!Model.InventarioDisponible)
+{
+    <p class="alert alert-info">El bloqueo, la revisión, la recuperación y la baja requieren la integración con Inventario.</p>
+}
+else if (lote.EsIndividualizado && lote.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL
+    && lote.Custodia == CustodiaLoteProductoEnum.LOCAL)
+{
+    (string Accion, string Titulo)[] acciones = lote.Estado switch
+    {
+        EstadoLoteProductoEnum.DISPONIBLE or EstadoLoteProductoEnum.RESERVADO => [("Bloquear", "Bloquear unidad defectuosa")],
+        EstadoLoteProductoEnum.DEFECTUOSO => [("Revision", "Iniciar revisión"), ("Baja", "Dar de baja")],
+        EstadoLoteProductoEnum.EN_REVISION => [("Recuperar", "Recuperar la unidad"), ("Baja", "Dar de baja")],
+        _ => []
+    };
+    @foreach (var accion in acciones)
+    {
+        <details class="card card-body mb-3">
+            <summary class="fw-semibold">@accion.Titulo</summary>
+            <form asp-action="@accion.Accion" method="post" class="mt-3">
+                <input name="IdLoteProducto" type="hidden" value="@lote.IdLoteProducto" />
+                <input name="Version" type="hidden" value="@Convert.ToBase64String(lote.Version)" />
+                <input name="Operacion" type="hidden" value="@Guid.NewGuid()" />
+                <label for="motivo-@accion.Accion" class="form-label">Motivo</label>
+                <textarea id="motivo-@accion.Accion" name="Motivo" class="form-control mb-3" required maxlength="255"></textarea>
+                <button class="btn btn-danger">Confirmar</button>
+            </form>
+        </details>
+    }
+}
+@if (lote.EsIndividualizado && lote.IdProveedor.HasValue)
+{
+    <a asp-controller="GarantiasProveedores" asp-action="Create" asp-route-idLoteProducto="@lote.IdLoteProducto" class="btn btn-outline-primary mb-3">Registrar reclamo de proveedor</a>
+}
+<h2 class="h5">Movimientos</h2>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Cantidad</th><th>Costo unitario aplicado</th><th>Observación</th></tr></thead>
+        <tbody>
+        @foreach (var m in Model.Movimientos.Items)
+        {
+            <tr><td>@m.Fecha.ToString("dd/MM/yyyy HH:mm")</td><td>@m.Tipo</td><td>@m.Cantidad</td><td>@(m.CostoUnitarioAplicado?.ToString("N2") ?? "Sin dato")</td><td>@m.Observacion</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+<partial name="_PaginacionGarantias" model="Model.Paginacion" />

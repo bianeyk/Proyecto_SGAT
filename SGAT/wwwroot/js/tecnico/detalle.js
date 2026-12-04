@@ -41,7 +41,8 @@ async function agregarNotaRapida(ordenId) {
         const respuesta = await fetch("/api/tecnico/bitacora", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "RequestVerificationToken": document.querySelector("#token-tecnico input").value
             },
             body: JSON.stringify({
                 ordenId: ordenId,

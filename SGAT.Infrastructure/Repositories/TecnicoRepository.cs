@@ -22,10 +22,11 @@ namespace SGAT.Infrastructure.Repositories
         {
             var query = _context.OrdenesServicio
                 .AsNoTracking()
-                .Include(o => o.Equipo)
-                    .ThenInclude(e => e.CategoriaDispositivo)
-                .Include(o => o.Equipo)
-                    .ThenInclude(e => e.Marca)
+                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.CategoriaDispositivo)}")
+                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.Marca)}")
+                .Include("GarantiaCliente.LoteProducto.Producto.Marca")
+                .Include("GarantiaCliente.FacturaDetalle.Producto.Marca")
+                .Include("GarantiaCliente.FacturaDetalle.LoteProducto.Producto.Marca")
                 .Include(o => o.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
                 .Include(o => o.DiagnosticoTecnico)
@@ -49,21 +50,22 @@ namespace SGAT.Infrastructure.Repositories
         public async Task<OrdenServicio?> GetDetalleOrdenAsync(int ordenId)
         {
             return await _context.OrdenesServicio
-                .Include(o => o.Equipo)
-                    .ThenInclude(e => e.Cliente)
-                .Include(o => o.Equipo)
-                    .ThenInclude(e => e.CategoriaDispositivo)
-                .Include(o => o.Equipo)
-                    .ThenInclude(e => e.Marca)
+                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.Cliente)}")
+                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.CategoriaDispositivo)}")
+                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.Marca)}")
+                .Include("GarantiaCliente.LoteProducto.Producto.Marca")
+                .Include("GarantiaCliente.FacturaDetalle.Producto.Marca")
+                .Include("GarantiaCliente.FacturaDetalle.LoteProducto.Producto.Marca")
+                .Include("GarantiaCliente.FacturaDetalle.Factura.Cliente")
                 .Include(o => o.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
-                .Include(o => o.DiagnosticoTecnico)
-                    .ThenInclude(d => d!.Tecnico)
+                .Include($"{nameof(OrdenServicio.DiagnosticoTecnico)}.{nameof(DiagnosticoTecnico.Tecnico)}")
                 .Include(o => o.Bitacoras)
                 .Include(o => o.HistorialesServicio)
                     .ThenInclude(h => h.Usuario)
                 .Include(o => o.HistorialesServicio)
                     .ThenInclude(h => h.EstadoServicio)
+                .AsSplitQuery()
                 .FirstOrDefaultAsync(o => o.IdOrdenServicio == ordenId);
         }
 
