@@ -1,245 +1,378 @@
+
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Services;
-using SGAT.Domain.Enums;
-using System.Security.Claims;
-using SGAT.Application.Validators;
 using SGAT.Domain.Constants;
+using SGAT.Domain.Entities;
+using System.ComponentModel.DataAnnotations;
 
 namespace SGAT.Web.Controllers
 {
     [Authorize(Roles = RolesSistema.ModuloTecnico)]
     [AutoValidateAntiforgeryToken]
-    [ApiController]
-    [Route("api/[controller]")]
     public class TecnicoController : Controller
     {
-
         private readonly ITecnicoService _tecnicoService;
-        private readonly IUsuarioService _usuarioService;
+        private readonly UserManager<ApplicationUser> _userManager;
 
-        public TecnicoController(ITecnicoService tecnicoService, IUsuarioService usuarioService)
+        public TecnicoController(
+            ITecnicoService tecnicoService,
+            UserManager<ApplicationUser> userManager)
         {
             _tecnicoService = tecnicoService;
-            _usuarioService = usuarioService;
+            _userManager = userManager;
         }
 
         // ==========================================
-        // VISTAS HTML (Panel del Taller Técnico)
+        // VISTAS MVC
         // ==========================================
 
-        /// <summary>
-        /// Vista principal del módulo técnico con tablero y gestión de órdenes
-        /// GET /Tecnico
-        /// </summary>
         [HttpGet("/Tecnico")]
         [HttpGet("/Tecnico/Index")]
         [ApiExplorerSettings(IgnoreApi = true)]
         public async Task<IActionResult> Index()
         {
-            var ordenes = await _tecnicoService.ObtenerOrdenesAsync(tecnicoId: TecnicoAsignado);
+            var ordenes = await _tecnicoService
+                .ObtenerOrdenesAsync(
+                    tecnicoId: TecnicoAsignado,
+                    cancellationToken: HttpContext.RequestAborted);
+
             return View(ordenes);
         }
 
-        /// <summary>
-        /// Vista de detalle técnico de la orden
-        /// GET /Tecnico/Detalle/{id}
-        /// </summary>
         [HttpGet("/Tecnico/Detalle/{id:int}")]
         [ApiExplorerSettings(IgnoreApi = true)]
-        public async Task<IActionResult> Detalle(int id)
+        public async Task<IActionResult> Detalle(
+            [Range(1, int.MaxValue)] int id)
         {
-            if (id <= 0) return NotFound();
-            var detalle = await _tecnicoService.ObtenerDetalleOrdenAsync(id, TecnicoAsignado);
-            if (detalle == null) return NotFound();
+            if (!ModelState.IsValid)
+            {
+                return NotFound();
+            }
+
+            var detalle = await _tecnicoService
+                .ObtenerDetalleOrdenAsync(
+                    id,
+                    TecnicoAsignado,
+                    HttpContext.RequestAborted);
+
+            if (detalle is null)
+            {
+                return NotFound();
+            }
+
             return View(detalle);
         }
 
         // ==========================================
-        // ENDPOINTS REST API
+        // CONSULTAR ÓRDENES
         // ==========================================
 
-        /// <summary>
-        /// 1. GET api/tecnico/ordenes
-        /// Lista las órdenes asignadas o pendientes de revisión con filtros opcionales por estado o técnico.
-        /// Los técnicos solo ven sus propias órdenes. Administradores y Gerentes pueden filtrar por cualquier técnico.
-        /// </summary>
-        [HttpGet("ordenes")]
-        public async Task<IActionResult> ObtenerOrdenes([FromQuery] EstadoOrden? estado, [FromQuery] string? tecnicoId)
+        [HttpGet("/api/tecnico/ordenes")]
+        public async Task<IActionResult> ObtenerOrdenes(
+            [FromQuery]
+            [Range(1, int.MaxValue,
+                ErrorMessage = "El estado debe ser un número entero positivo.")]
+            int? estadoId,
+
+            [FromQuery]
+            [StringLength(450,
+                ErrorMessage = "El ID del técnico no puede superar los 450 caracteres.")]
+            string? tecnicoId)
         {
-            // Un técnico no puede consultar órdenes de otro técnico.
-            var ordenes = await _tecnicoService.ObtenerOrdenesAsync(estado, TecnicoAsignado ?? tecnicoId);
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            var ordenes = await _tecnicoService
+                .ObtenerOrdenesAsync(
+                    estadoId,
+                    TecnicoAsignado ?? tecnicoId,
+                    HttpContext.RequestAborted);
+
             return Ok(ordenes);
         }
 
-        /// <summary>
-        /// 2. GET api/tecnico/ordenes/{id}
-        /// Detalle técnico completo de un equipo y orden específica.
-        /// </summary>
-        [HttpGet("ordenes/{id:int}")]
-        [HttpGet("{id:int}")]
-        public async Task<IActionResult> ObtenerDetalleOrden(int id)
+        // ==========================================
+        // CONSULTAR DETALLE
+        // ==========================================
+
+        [HttpGet("/api/tecnico/ordenes/{id:int}")]
+        [HttpGet("/api/tecnico/{id:int}")]
+        public async Task<IActionResult> ObtenerDetalleOrden(
+            [Range(1, int.MaxValue,
+                ErrorMessage = "El identificador de la orden debe ser positivo.")]
+            int id)
         {
-            if (id <= 0)
+            if (!ModelState.IsValid)
             {
-                return BadRequest("El identificador de la orden debe ser un número entero positivo.");
+                return BadRequest(ModelState);
             }
 
-            var detalle = await _tecnicoService.ObtenerDetalleOrdenAsync(id, TecnicoAsignado);
-            if (detalle == null)
+            var detalle = await _tecnicoService
+                .ObtenerDetalleOrdenAsync(
+                    id,
+                    TecnicoAsignado,
+                    HttpContext.RequestAborted);
+
+            if (detalle is null)
             {
-                return NotFound("La orden especificada no existe");
+                return NotFound(
+                    "La orden especificada no está disponible.");
             }
 
             return Ok(detalle);
         }
 
-        /// <summary>
-        /// Endpoint complementario para iniciar diagnóstico y asignar técnico a la orden
-        /// POST api/tecnico/iniciar-diagnostico
-        /// </summary>
-        [HttpPost("iniciar-diagnostico")]
-        public async Task<IActionResult> IniciarDiagnostico([FromBody] IniciarDiagnosticoDto dto)
+        // ==========================================
+        // INICIAR DIAGNÓSTICO
+        // ==========================================
+
+        [HttpPost("/api/tecnico/iniciar-diagnostico")]
+        public async Task<IActionResult> IniciarDiagnostico(
+            [FromBody] IniciarDiagnosticoDto? dto)
         {
-            if (!ModelState.IsValid)
+            if (dto is null || !ModelState.IsValid)
             {
                 return BadRequest(ModelState);
             }
 
-            // Los técnicos solo pueden asignarse a sí mismos.
-            // Administradores y Gerentes pueden especificar cualquier técnico.
-            var esTecnico = TecnicoAsignado != null;
+            var actorId = ObtenerUsuarioId();
 
-            var usuarioId = ObtenerUsuarioId();
-
-            if (usuarioId is null)
+            if (actorId is null)
             {
                 return Unauthorized();
             }
 
-            if (esTecnico)
+            if (!TieneAccesoGlobal)
             {
-                dto.TecnicoId = usuarioId;
+                // Un técnico solamente puede
+                // asignarse órdenes a sí mismo.
+                dto.TecnicoId = actorId;
             }
-            else if (!IdentityIdValidator.EsValido(dto.TecnicoId))
+            else if (string.IsNullOrWhiteSpace(dto.TecnicoId))
             {
                 return BadRequest(
                     "Debe seleccionar un técnico responsable.");
             }
-            else
+
+            var responsable = await _userManager
+                .FindByIdAsync(dto.TecnicoId);
+
+            if (responsable is null || !responsable.Activo)
             {
-                var responsable = await _usuarioService.ObtenerPorIdAsync(dto.TecnicoId);
-                if (responsable is not { Activo: true }
-                    || !responsable.Roles.Any(r => r is RolesSistema.Tecnico or RolesSistema.Gerente))
-                    return BadRequest("El responsable debe tener acceso activo al módulo Técnico.");
+                return BadRequest(
+                    "El técnico especificado no existe o está inactivo.");
             }
 
-            var exito = await _tecnicoService.IniciarDiagnosticoAsync(dto, TecnicoAsignado, usuarioId);
+            var esTecnico = await _userManager
+                .IsInRoleAsync(
+                    responsable,
+                    RolesSistema.Tecnico);
+
+            var esGerente = await _userManager
+                .IsInRoleAsync(
+                    responsable,
+                    RolesSistema.Gerente);
+
+            if (!esTecnico && !esGerente)
+            {
+                return BadRequest(
+                    "El responsable no tiene un rol autorizado para realizar diagnósticos.");
+            }
+
+            var exito = await _tecnicoService
+                .IniciarDiagnosticoAsync(
+                    dto,
+                    actorId,
+                    TecnicoAsignado,
+                    HttpContext.RequestAborted);
+
             if (!exito)
             {
-                return NotFound("La orden especificada no existe");
+                return NotFound(
+                    "La orden no está disponible para iniciar el diagnóstico.");
             }
 
-            return Ok(new { mensaje = "Diagnóstico iniciado exitosamente y orden puesta en estado EnDiagnostico." });
+            return Ok(new
+            {
+                mensaje = "Diagnóstico iniciado exitosamente.",
+                ordenId = dto.OrdenId
+            });
         }
 
-        /// <summary>
-        /// 3. POST api/tecnico/diagnostico
-        /// Registra o actualiza el diagnóstico técnico de una orden y cambia su estado automáticamente.
-        /// </summary>
-        [HttpPost("diagnostico")]
-        public async Task<IActionResult> RegistrarDiagnostico([FromBody] RegistrarDiagnosticoDto dto)
+        // ==========================================
+        // REGISTRAR DIAGNÓSTICO
+        // ==========================================
+
+        [HttpPost("/api/tecnico/diagnostico")]
+        public async Task<IActionResult> RegistrarDiagnostico(
+            [FromBody] RegistrarDiagnosticoDto? dto)
         {
-            if (!ModelState.IsValid)
+            if (dto is null || !ModelState.IsValid)
             {
                 return BadRequest(ModelState);
             }
 
-            var exito = await _tecnicoService.RegistrarDiagnosticoAsync(dto, TecnicoAsignado, ObtenerUsuarioId());
+            var actorId = ObtenerUsuarioId();
+
+            if (actorId is null)
+            {
+                return Unauthorized();
+            }
+
+            var exito = await _tecnicoService
+                .RegistrarDiagnosticoAsync(
+                    dto,
+                    actorId,
+                    TecnicoAsignado,
+                    HttpContext.RequestAborted);
+
             if (!exito)
             {
-                return NotFound("La orden especificada no existe");
+                return NotFound(
+                    "La orden no está disponible para registrar el diagnóstico.");
             }
 
             return Ok(new
             {
                 mensaje = "Diagnóstico técnico registrado satisfactoriamente.",
                 ordenId = dto.OrdenId,
-                nuevoEstado = dto.NuevoEstado.ToString()
+                nuevoEstado = dto.NuevoEstado
             });
         }
 
-        /// <summary>
-        /// 4. POST api/tecnico/bitacora
-        /// Agrega notas rápidas de avance a la orden sin cerrarla.
-        /// </summary>
-        [HttpPost("bitacora")]
-        public async Task<IActionResult> AgregarNotaBitacora([FromBody] AgregarNotaBitacoraDto dto)
+        // ==========================================
+        // AGREGAR NOTA A BITÁCORA
+        // ==========================================
+
+        [HttpPost("/api/tecnico/bitacora")]
+        public async Task<IActionResult> AgregarNotaBitacora(
+            [FromBody] AgregarNotaBitacoraDto? dto)
         {
-            if (!ModelState.IsValid)
+            if (dto is null || !ModelState.IsValid)
             {
                 return BadRequest(ModelState);
             }
 
-            var exito = await _tecnicoService.AgregarNotaBitacoraAsync(dto, TecnicoAsignado, ObtenerUsuarioId());
-            if (!exito)
+            var actorId = ObtenerUsuarioId();
+
+            if (actorId is null)
             {
-                return NotFound("La orden especificada no existe");
+                return Unauthorized();
             }
 
-            return StatusCode(201, new { mensaje = "Nota agregada a la bitácora técnica de la orden.", ordenId = dto.OrdenId });
+            var exito = await _tecnicoService
+                .AgregarNotaBitacoraAsync(
+                    dto,
+                    actorId,
+                    TecnicoAsignado,
+                    HttpContext.RequestAborted);
+
+            if (!exito)
+            {
+                return NotFound(
+                    "La orden no está disponible para registrar notas.");
+            }
+
+            return StatusCode(201, new
+            {
+                mensaje = "Nota agregada a la bitácora técnica.",
+                ordenId = dto.OrdenId
+            });
         }
 
-        /// <summary>
-        /// 5. PUT api/tecnico/finalizar
-        /// Cierra la reparación, calcula totales y marca el estado como Finalizado.
-        /// </summary>
-        [HttpPut("finalizar")]
-        public async Task<IActionResult> FinalizarReparacion([FromBody] FinalizarReparacionDto dto)
+        // ==========================================
+        // FINALIZAR REPARACIÓN
+        // ==========================================
+
+        [HttpPut("/api/tecnico/finalizar")]
+        public async Task<IActionResult> FinalizarReparacion(
+            [FromBody] FinalizarReparacionDto? dto)
         {
-            if (!ModelState.IsValid)
+            if (dto is null || !ModelState.IsValid)
             {
                 return BadRequest(ModelState);
             }
 
-            var exito = await _tecnicoService.FinalizarReparacionAsync(dto, TecnicoAsignado, ObtenerUsuarioId());
+            var actorId = ObtenerUsuarioId();
+
+            if (actorId is null)
+            {
+                return Unauthorized();
+            }
+
+            var exito = await _tecnicoService
+                .FinalizarReparacionAsync(
+                    dto,
+                    actorId,
+                    TecnicoAsignado,
+                    HttpContext.RequestAborted);
+
             if (!exito)
             {
-                return NotFound("La orden especificada no existe");
+                return NotFound(
+                    "La orden no está disponible para finalizar la reparación.");
             }
 
             return Ok(new
             {
-                mensaje = "Reparación finalizada con éxito. Orden marcada como Finalizado.",
+                mensaje = "Reparación finalizada. Orden marcada como LISTO.",
                 ordenId = dto.OrdenId
             });
         }
-        public override void OnActionExecuting(ActionExecutingContext context)
+
+        // ==========================================
+        // SEGURIDAD Y CONCURRENCIA
+        // ==========================================
+
+        public override void OnActionExecuting(
+            ActionExecutingContext context)
         {
             if (ObtenerUsuarioId() is null)
+            {
                 context.Result = Unauthorized();
+            }
         }
 
-        public override void OnActionExecuted(ActionExecutedContext context)
+        public override void OnActionExecuted(
+            ActionExecutedContext context)
         {
-            if (context.Exception is not DbUpdateConcurrencyException) return;
+            if (context.Exception is not
+                DbUpdateConcurrencyException)
+            {
+                return;
+            }
+
             context.ExceptionHandled = true;
-            context.Result = Conflict("La orden cambió. Vuelva a cargarla antes de continuar.");
+
+            context.Result = Conflict(new
+            {
+                mensaje = "La orden cambió. Vuelva a cargarla antes de continuar."
+            });
         }
 
-        private string? TecnicoAsignado => User.IsInRole(RolesSistema.Gerente) ? null : ObtenerUsuarioId();
+        private bool TieneAccesoGlobal =>
+            User.IsInRole(RolesSistema.Administrador) ||
+            User.IsInRole(RolesSistema.Gerente);
+
+        private string? TecnicoAsignado =>
+            TieneAccesoGlobal
+                ? null
+                : ObtenerUsuarioId();
 
         private string? ObtenerUsuarioId()
         {
-            var usuarioId = User.FindFirstValue(
-                ClaimTypes.NameIdentifier);
+            var usuarioId = _userManager.GetUserId(User);
 
-            return IdentityIdValidator.EsValido(usuarioId)
-                ? usuarioId
-                : null;
+            return string.IsNullOrWhiteSpace(usuarioId)
+                ? null
+                : usuarioId;
         }
     }
 }

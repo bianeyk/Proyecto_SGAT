@@ -1,0 +1,337 @@
+using System.Globalization;
+using System.Text.Json;
+using SGAT.Application.DTOs.Factura;
+using SGAT.Application.Interfaces.Repositories;
+using SGAT.Application.Interfaces.Services;
+using SGAT.Domain.Entities;
+using SGAT.SGAT.Domain.Enums;
+
+namespace SGAT.Application.Services;
+
+public sealed class FacturaService(IFacturaRepository facturas, IFactusService factus) : IFacturaService
+{
+    public async Task<IEnumerable<FacturaDto>> GetTodasAsync() =>
+        (await facturas.GetTodasConDetallesAsync(default)).Select(Mapear);
+
+    public async Task<FacturaDto?> GetByIdAsync(int id)
+    {
+        var factura = await facturas.GetConDetallesAsync(id);
+        return factura is null ? null : Mapear(factura);
+    }
+
+    public async Task<IEnumerable<FacturaDto>> GetPendientesAsync() =>
+        (await facturas.GetPendientesAsync()).Select(Mapear);
+
+    public Task<IReadOnlyList<Cliente>> ClientesActivosAsync(CancellationToken cancellationToken) =>
+        facturas.GetClientesActivosAsync(cancellationToken);
+
+    public Task<IReadOnlyList<Producto>> ProductosActivosAsync(CancellationToken cancellationToken) =>
+        facturas.GetProductosActivosAsync(cancellationToken);
+
+    public async Task<FacturaDto> CrearAsync(CrearFacturaDto dto, string idUsuarioCrea)
+    {
+        Validar(dto, idUsuarioCrea);
+        var cliente = await facturas.GetClienteActivoAsync(dto.IdCliente, default)
+            ?? throw new ArgumentException("Selecciona un cliente válido.");
+        var numero = await facturas.GenerarNumeroFacturaAsync();
+        var factura = ConstruirFactura(dto, numero, idUsuarioCrea);
+        await facturas.PersistirAsync(factura, default);
+        if (dto.FacturaElectronica)
+            await EnviarAFactusAsync(factura, CrearSolicitudFactus(factura, dto, cliente), default);
+        return Mapear(factura);
+    }
+
+    public async Task<FacturaDto> ActualizarAsync(int id, CrearFacturaDto dto, string idUsuario)
+    {
+        Validar(dto, idUsuario);
+        var factura = await ObtenerEditableAsync(id);
+        if (factura.ReferenciaFactus is not null && EsValidada(factura))
+            throw new InvalidOperationException("Una factura validada por DIAN no se puede editar; corrígela con una nota crédito o débito.");
+
+        if (factura.ReferenciaFactus is not null)
+        {
+            var eliminacion = await factus.EliminarNoValidadaAsync(factura.ReferenciaFactus, default);
+            if (eliminacion.CodigoHttp is < 200 or >= 300)
+                throw new InvalidOperationException("Factus no permitió eliminar la factura pendiente. No se guardaron los cambios.");
+        }
+
+        var cliente = await facturas.GetClienteActivoAsync(dto.IdCliente, default)
+            ?? throw new ArgumentException("Selecciona un cliente válido.");
+        AplicarCambios(factura, dto, idUsuario);
+        factura.ReferenciaFactus = dto.FacturaElectronica ? factura.NumeroFactura : null;
+        factura.NumeroFacturaFactus = null;
+        factura.EstadoFacturaFactus = dto.FacturaElectronica ? "PENDIENTE" : null;
+        factura.CufeFactus = null;
+        factura.RespuestaFactus = null;
+        factura.SolicitudFactusJson = null;
+        await facturas.PersistirAsync(factura, default);
+        if (dto.FacturaElectronica)
+            await EnviarAFactusAsync(factura, CrearSolicitudFactus(factura, dto, cliente), default);
+        return Mapear(factura);
+    }
+
+    public async Task<FacturaDto> ReintentarFacturaElectronicaAsync(int id, CancellationToken cancellationToken)
+    {
+        var factura = await ObtenerEditableAsync(id);
+        if (!factura.FacturaElectronicaSolicitada || string.IsNullOrWhiteSpace(factura.SolicitudFactusJson))
+            throw new InvalidOperationException("La factura no tiene una solicitud electrónica pendiente para reintentar.");
+        if (EsValidada(factura))
+            throw new InvalidOperationException("La factura ya fue validada por DIAN.");
+
+        var respuesta = await factus.CrearYValidarAsync(
+            JsonDocument.Parse(factura.SolicitudFactusJson).RootElement, cancellationToken);
+        if (respuesta.CodigoHttp == 409 && factura.ReferenciaFactus is not null)
+        {
+            var eliminacion = await factus.EliminarNoValidadaAsync(factura.ReferenciaFactus, cancellationToken);
+            if (eliminacion.CodigoHttp is >= 200 and < 300)
+                respuesta = await factus.CrearYValidarAsync(
+                    JsonDocument.Parse(factura.SolicitudFactusJson).RootElement, cancellationToken);
+        }
+        AplicarRespuestaFactus(factura, respuesta);
+        await facturas.PersistirAsync(factura, cancellationToken);
+        return Mapear(factura);
+    }
+
+    public async Task<bool> AnularAsync(int id, string idUsuario)
+    {
+        var factura = await ObtenerEditableAsync(id);
+        if (EsValidada(factura))
+            throw new InvalidOperationException("Una factura validada debe corregirse con una nota crédito o débito.");
+        if (factura.ReferenciaFactus is not null)
+        {
+            var respuesta = await factus.EliminarNoValidadaAsync(factura.ReferenciaFactus, default);
+            if (respuesta.CodigoHttp is < 200 or >= 300)
+                throw new InvalidOperationException("Factus rechazó la eliminación de la factura pendiente.");
+        }
+        factura.Estado = EstadoFacturaEnum.ANULADA;
+        await facturas.PersistirAsync(factura, default);
+        return true;
+    }
+
+    public async Task<bool> EliminarAsync(int id, string idUsuario)
+    {
+        var factura = await ObtenerEditableAsync(id);
+        if (EsValidada(factura))
+            throw new InvalidOperationException("Una factura validada no se puede eliminar.");
+        if (factura.ReferenciaFactus is not null)
+        {
+            var respuesta = await factus.EliminarNoValidadaAsync(factura.ReferenciaFactus, default);
+            if (respuesta.CodigoHttp is < 200 or >= 300)
+                throw new InvalidOperationException("Factus rechazó la eliminación de la factura pendiente.");
+        }
+        facturas.Delete(factura);
+        await facturas.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> RegistrarPagoAsync(int idFactura, decimal abono, string metodoPago, string idUsuario)
+    {
+        if (abono <= 0 || string.IsNullOrWhiteSpace(idUsuario))
+            throw new ArgumentException("El abono y el usuario son obligatorios.");
+        var factura = await facturas.GetConDetallesAsync(idFactura)
+            ?? throw new KeyNotFoundException("Factura no encontrada.");
+        if (factura.Estado == EstadoFacturaEnum.ANULADA || abono > factura.SaldoPendiente)
+            throw new InvalidOperationException("El abono supera el saldo o la factura está anulada.");
+        if (!Enum.TryParse<MetodoPagoEnum>(metodoPago, true, out var metodo) || !Enum.IsDefined(metodo))
+            throw new ArgumentException("Selecciona un método de pago válido.");
+
+        factura.PagosCartera.Add(new PagoCartera
+        {
+            IdCliente = factura.IdCliente, IdFactura = factura.IdFactura, IdOrdenServicio = factura.IdOrdenServicio,
+            Abono = abono, MetodoPago = metodo
+        });
+        factura.SaldoPendiente -= abono;
+        if (factura.SaldoPendiente == 0) factura.Estado = EstadoFacturaEnum.PAGADA;
+        await facturas.PersistirAsync(factura, default);
+        return true;
+    }
+
+    private async Task EnviarAFactusAsync(Factura factura, JsonElement solicitud, CancellationToken cancellationToken)
+    {
+        factura.ReferenciaFactus = factura.NumeroFactura;
+        factura.FacturaElectronicaSolicitada = true;
+        factura.EstadoFacturaFactus = "PENDIENTE";
+        factura.SolicitudFactusJson = solicitud.GetRawText();
+        await facturas.PersistirAsync(factura, cancellationToken);
+        var respuesta = await factus.CrearYValidarAsync(solicitud, cancellationToken);
+        if (respuesta.CodigoHttp == 409)
+        {
+            var eliminacion = await factus.EliminarNoValidadaAsync(factura.ReferenciaFactus, cancellationToken);
+            if (eliminacion.CodigoHttp is >= 200 and < 300)
+                respuesta = await factus.CrearYValidarAsync(solicitud, cancellationToken);
+        }
+        AplicarRespuestaFactus(factura, respuesta);
+        await facturas.PersistirAsync(factura, cancellationToken);
+    }
+
+    private static JsonElement CrearSolicitudFactus(Factura factura, CrearFacturaDto dto, Cliente clienteFactura)
+    {
+        var referencia = factura.NumeroFactura;
+        var pago = new
+        {
+            payment_form = dto.FormaPagoFactus,
+            payment_method_code = dto.MetodoPagoFactus,
+            amount = factura.Total.ToString("0.00", CultureInfo.InvariantCulture),
+            due_date = dto.FormaPagoFactus == "2" ? dto.FechaVencimiento : null
+        };
+        var cliente = new
+        {
+            identification_document_code = dto.CodigoDocumentoCliente,
+            identification = clienteFactura.NumDoc,
+            company = dto.CodigoOrganizacionLegal == "1" ? dto.RazonSocialCliente ?? clienteFactura.Nombre : null,
+            names = dto.CodigoOrganizacionLegal == "2"
+                ? $"{dto.NombresCliente ?? clienteFactura.Nombre} {dto.ApellidosCliente}".Trim() : null,
+            address = clienteFactura.Direccion ?? "",
+            email = clienteFactura.Email ?? "",
+            phone = clienteFactura.Telefono,
+            legal_organization_code = dto.CodigoOrganizacionLegal,
+            tribute_code = dto.CodigoTributoCliente,
+            country_code = "CO",
+            responsibilities = new[] { dto.ResponsabilidadesCliente },
+            municipality_code = dto.CodigoMunicipioCliente
+        };
+        var items = dto.Detalles.Select((detalle, indice) => new
+        {
+            code_reference = detalle.IdProducto?.ToString(CultureInfo.InvariantCulture) ?? $"SERV-{indice + 1:D3}",
+            name = detalle.Descripcion,
+            quantity = detalle.Cantidad.ToString("0.00", CultureInfo.InvariantCulture),
+            price = detalle.PrecioUnitario.ToString("0.00", CultureInfo.InvariantCulture),
+            unit_measure_code = detalle.CodigoUnidadMedida,
+            standard_code = detalle.CodigoEstandar,
+            taxes = new[] { new { code = detalle.CodigoImpuesto, rate = detalle.TarifaImpuesto.ToString("0.00", CultureInfo.InvariantCulture) } }
+        });
+        return JsonSerializer.SerializeToElement(new
+        {
+            reference_code = referencia, document = "01", operation_type = "10", send_email = true,
+            payment_details = new[] { pago }, customer = cliente, items
+        });
+    }
+
+    private static void AplicarRespuestaFactus(Factura factura, DTOs.Factura.RespuestaFactusDto respuesta)
+    {
+        factura.RespuestaFactus = respuesta.Contenido.ValueKind == JsonValueKind.Undefined
+            ? $"HTTP {respuesta.CodigoHttp}"
+            : respuesta.Contenido.GetRawText();
+        if (respuesta.CodigoHttp is < 200 or >= 300)
+        {
+            factura.EstadoFacturaFactus = $"ERROR_{respuesta.CodigoHttp}";
+            return;
+        }
+        if (!respuesta.Contenido.TryGetProperty("data", out var data)) return;
+        if (data.TryGetProperty("number", out var numero)) factura.NumeroFacturaFactus = numero.GetString();
+        if (data.TryGetProperty("cufe", out var cufe)) factura.CufeFactus = cufe.GetString();
+        factura.EstadoFacturaFactus = data.TryGetProperty("is_validated", out var validada) &&
+            validada.ValueKind == JsonValueKind.True ? "VALIDADA" : "PENDIENTE";
+    }
+
+    private async Task<Factura> ObtenerEditableAsync(int id) =>
+        await facturas.GetConDetallesAsync(id) ?? throw new KeyNotFoundException("Factura no encontrada.");
+
+    private static bool EsValidada(Factura factura) =>
+        string.Equals(factura.EstadoFacturaFactus, "VALIDADA", StringComparison.OrdinalIgnoreCase);
+
+    private static Factura ConstruirFactura(CrearFacturaDto dto, string numero, string usuario)
+    {
+        var factura = new Factura
+        {
+            IdCliente = dto.IdCliente, IdOrdenServicio = dto.IdOrdenServicio, IdUsuario = usuario,
+            NumeroFactura = numero, MetodoPago = MetodoLocal(dto.MetodoPago),
+            FechaFactura = dto.FechaFactura.Date,
+            Observaciones = dto.Observaciones, GarantiaDias = dto.GarantiaDias,
+            FacturaElectronicaSolicitada = dto.FacturaElectronica,
+            ReferenciaFactus = dto.FacturaElectronica ? numero : null
+        };
+        AplicarDetalles(factura, dto);
+        return factura;
+    }
+
+    private static void AplicarCambios(Factura factura, CrearFacturaDto dto, string usuario)
+    {
+        factura.IdCliente = dto.IdCliente;
+        factura.IdOrdenServicio = dto.IdOrdenServicio;
+        factura.MetodoPago = MetodoLocal(dto.MetodoPago);
+        factura.Observaciones = dto.Observaciones;
+        factura.GarantiaDias = dto.GarantiaDias;
+        factura.FechaFactura = dto.FechaFactura.Date;
+        factura.FacturaElectronicaSolicitada = dto.FacturaElectronica;
+        factura.Detalles.Clear();
+        AplicarDetalles(factura, dto);
+    }
+
+    private static void AplicarDetalles(Factura factura, CrearFacturaDto dto)
+    {
+        var subtotal = 0m;
+        var impuestos = 0m;
+        foreach (var detalle in dto.Detalles)
+        {
+            var linea = detalle.Cantidad * detalle.PrecioUnitario;
+            subtotal += linea;
+            impuestos += dto.FacturaElectronica
+                ? Math.Round(linea * detalle.TarifaImpuesto / 100m, 2)
+                : 0m;
+            factura.Detalles.Add(new FacturaDetalle
+            {
+                Tipo = detalle.Tipo.ToUpperInvariant(), IdProducto = detalle.IdProducto,
+                Descripcion = detalle.Descripcion.Trim(), Cantidad = detalle.Cantidad,
+                PrecioUnitario = detalle.PrecioUnitario, TarifaImpuesto = detalle.TarifaImpuesto
+            });
+        }
+        factura.Subtotal = subtotal;
+        factura.Iva = dto.FacturaElectronica && subtotal > 0
+            ? Math.Round(impuestos * 100m / subtotal, 2)
+            : 0m;
+        factura.Total = subtotal + impuestos;
+        factura.SaldoPendiente = factura.Total - Math.Clamp(dto.AbonoInicial, 0, factura.Total);
+        factura.Estado = factura.SaldoPendiente == 0 ? EstadoFacturaEnum.PAGADA : EstadoFacturaEnum.PENDIENTE;
+    }
+
+    private static MetodoPagoEnum MetodoLocal(string metodo) =>
+        Enum.TryParse<MetodoPagoEnum>(metodo, true, out var resultado) && Enum.IsDefined(resultado)
+            ? resultado : throw new ArgumentException("Selecciona un método de pago local válido.");
+
+    private static void Validar(CrearFacturaDto dto, string usuario)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        if (string.IsNullOrWhiteSpace(usuario)) throw new ArgumentException("Usuario no válido.");
+        if (dto.IdCliente <= 0 || dto.Detalles.Count == 0 || dto.GarantiaDias < 0)
+            throw new ArgumentException("Selecciona cliente, detalles y una garantía válida.");
+        if (dto.FechaFactura == default || dto.FechaFactura.Date > DateTime.Today)
+            throw new ArgumentException("La fecha de factura debe ser válida y no puede estar en el futuro.");
+        if (dto.Detalles.Any(d => d.Cantidad <= 0 || d.PrecioUnitario < 0 ||
+            d.TarifaImpuesto is < 0 or > 100 || string.IsNullOrWhiteSpace(d.Descripcion)))
+            throw new ArgumentException("Verifica la descripción, cantidad, precio e IVA de cada detalle. El IVA debe estar entre 0 y 100.");
+        if (dto.AbonoInicial < 0) throw new ArgumentException("El abono inicial no puede ser negativo.");
+        if (!dto.FacturaElectronica) return;
+        if (string.IsNullOrWhiteSpace(dto.CodigoMunicipioCliente) ||
+            dto.Detalles.Any(d => string.IsNullOrWhiteSpace(d.CodigoUnidadMedida) ||
+                string.IsNullOrWhiteSpace(d.CodigoEstandar) || string.IsNullOrWhiteSpace(d.CodigoImpuesto)))
+            throw new ArgumentException("Completa los códigos fiscales requeridos por Factus.");
+        if (dto.FormaPagoFactus == "2" &&
+            (!DateOnly.TryParse(dto.FechaVencimiento, out var vencimiento) ||
+             vencimiento < DateOnly.FromDateTime(dto.FechaFactura)))
+            throw new ArgumentException("La fecha de vencimiento del crédito debe ser válida y no anterior a la fecha de factura.");
+    }
+
+    private static FacturaDto Mapear(Factura factura) => new()
+    {
+        IdFactura = factura.IdFactura, NumeroFactura = factura.NumeroFactura,
+        Cliente = factura.Cliente?.Nombre ?? "", IdCliente = factura.IdCliente,
+        OrdenServicio = factura.IdOrdenServicio?.ToString(), Subtotal = factura.Subtotal,
+        Iva = factura.Iva, Total = factura.Total, SaldoPendiente = factura.SaldoPendiente,
+        ValorIva = factura.FacturaElectronicaSolicitada
+            ? factura.Detalles.Sum(d => Math.Round(d.Cantidad * d.PrecioUnitario * d.TarifaImpuesto / 100m, 2))
+            : 0m,
+        MetodoPago = factura.MetodoPago.ToString(), Estado = factura.Estado.ToString(),
+        FechaFactura = factura.FechaFactura, Observaciones = factura.Observaciones,
+        FacturaElectronicaEstado = factura.EstadoFacturaFactus,
+        NumeroFacturaFactus = factura.NumeroFacturaFactus, CufeFactus = factura.CufeFactus,
+        RespuestaFactus = factura.RespuestaFactus,
+        Detalles = factura.Detalles.Select(d => new CrearFacturaDetalleDto
+        {
+            Tipo = d.Tipo, IdProducto = d.IdProducto, Descripcion = d.Descripcion,
+            Cantidad = d.Cantidad, PrecioUnitario = d.PrecioUnitario,
+            TarifaImpuesto = d.TarifaImpuesto,
+            ValorImpuesto = Math.Round(d.Cantidad * d.PrecioUnitario * d.TarifaImpuesto / 100m, 2)
+        }).ToList()
+    };
+}

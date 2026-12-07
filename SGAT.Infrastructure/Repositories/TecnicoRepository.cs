@@ -1,10 +1,11 @@
+
 using Microsoft.EntityFrameworkCore;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Domain.Entities;
-using SGAT.Domain.Enums;
 using SGAT.Infrastructure.Data;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace SGAT.Infrastructure.Repositories
@@ -18,92 +19,166 @@ namespace SGAT.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(EstadoOrden? estado = null, string? tecnicoId = null)
+        public async Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(
+            int? estadoId = null,
+            string? tecnicoId = null,
+            CancellationToken cancellationToken = default)
         {
             var query = _context.OrdenesServicio
                 .AsNoTracking()
-                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.CategoriaDispositivo)}")
-                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.Marca)}")
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e!.CategoriaDispositivo)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e!.Marca)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e!.EstadoServicio)
+                .Include(o => o.EstadoServicio)
                 .Include("GarantiaCliente.LoteProducto.Producto.Marca")
                 .Include("GarantiaCliente.FacturaDetalle.Producto.Marca")
                 .Include("GarantiaCliente.FacturaDetalle.LoteProducto.Producto.Marca")
-                .Include(o => o.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
                 .Include(o => o.DiagnosticoTecnico)
                 .AsQueryable();
 
-            if (estado.HasValue)
+            if (estadoId.HasValue)
             {
-                query = query.Where(o => o.EstadoOrden == estado.Value);
+                query = query.Where(o =>
+                    (
+                        (o.IdGarantiaCliente != null || o.Equipo == null)
+                        && o.IdEstadoServicio == estadoId.Value
+                    )
+                    ||
+                    (
+                        o.IdGarantiaCliente == null
+                        && o.Equipo != null
+                        && o.Equipo.IdEstadoServicio == estadoId.Value
+                    ));
             }
 
             if (!string.IsNullOrWhiteSpace(tecnicoId))
             {
-                query = query.Where(o => o.DiagnosticoTecnico != null && o.DiagnosticoTecnico.TecnicoId == tecnicoId);
+                query = query.Where(o =>
+                    o.DiagnosticoTecnico != null &&
+                    o.DiagnosticoTecnico.TecnicoId == tecnicoId);
             }
 
             return await query
                 .OrderByDescending(o => o.FechaIngreso)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
         }
 
-        public async Task<OrdenServicio?> GetDetalleOrdenAsync(int ordenId)
+        public async Task<OrdenServicio?> GetDetalleOrdenAsync(
+            int ordenId,
+            CancellationToken cancellationToken = default)
         {
             return await _context.OrdenesServicio
-                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.Cliente)}")
-                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.CategoriaDispositivo)}")
-                .Include($"{nameof(OrdenServicio.Equipo)}.{nameof(Equipo.Marca)}")
+                .AsNoTracking()
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e!.Cliente)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e!.CategoriaDispositivo)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e!.Marca)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e!.EstadoServicio)
+                .Include(o => o.EstadoServicio)
                 .Include("GarantiaCliente.LoteProducto.Producto.Marca")
                 .Include("GarantiaCliente.FacturaDetalle.Producto.Marca")
                 .Include("GarantiaCliente.FacturaDetalle.LoteProducto.Producto.Marca")
                 .Include("GarantiaCliente.FacturaDetalle.Factura.Cliente")
-                .Include(o => o.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
-                .Include($"{nameof(OrdenServicio.DiagnosticoTecnico)}.{nameof(DiagnosticoTecnico.Tecnico)}")
+                .Include(o => o.DiagnosticoTecnico)
+                    .ThenInclude(d => d!.Tecnico)
                 .Include(o => o.Bitacoras)
                 .Include(o => o.HistorialesServicio)
                     .ThenInclude(h => h.Usuario)
                 .Include(o => o.HistorialesServicio)
                     .ThenInclude(h => h.EstadoServicio)
                 .AsSplitQuery()
-                .FirstOrDefaultAsync(o => o.IdOrdenServicio == ordenId);
+                .FirstOrDefaultAsync(
+                    o => o.IdOrdenServicio == ordenId,
+                    cancellationToken);
         }
 
-        public async Task<DiagnosticoTecnico?> GetDiagnosticoPorOrdenIdAsync(int ordenId)
+        public async Task<OrdenServicio?> GetOrdenParaActualizacionAsync(
+            int ordenId,
+            CancellationToken cancellationToken = default)
+        {
+            return await _context.OrdenesServicio
+                .AsTracking()
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e!.EstadoServicio)
+                .Include(o => o.EstadoServicio)
+                .Include(o => o.DiagnosticoTecnico)
+                .FirstOrDefaultAsync(
+                    o => o.IdOrdenServicio == ordenId,
+                    cancellationToken);
+        }
+
+        public async Task<string?> GetNombreEstadoAsync(
+            int estadoId,
+            CancellationToken cancellationToken = default)
+        {
+            return await _context.EstadosServicio
+                .AsNoTracking()
+                .Where(e => e.IdEstadoServicio == estadoId)
+                .Select(e => e.Nombre)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        public async Task<DiagnosticoTecnico?> GetDiagnosticoPorOrdenIdAsync(
+            int ordenId,
+            CancellationToken cancellationToken = default)
         {
             return await _context.DiagnosticosTecnicos
                 .Include(d => d.Orden)
-                .FirstOrDefaultAsync(d => d.OrdenId == ordenId);
+                .FirstOrDefaultAsync(
+                    d => d.OrdenId == ordenId,
+                    cancellationToken);
         }
 
-        public async Task AddDiagnosticoAsync(DiagnosticoTecnico diagnostico)
+        public async Task AddDiagnosticoAsync(
+            DiagnosticoTecnico diagnostico,
+            CancellationToken cancellationToken = default)
         {
-            await _context.DiagnosticosTecnicos.AddAsync(diagnostico);
+            await _context.DiagnosticosTecnicos
+                .AddAsync(diagnostico, cancellationToken);
         }
 
-        public void UpdateDiagnostico(DiagnosticoTecnico diagnostico)
+        public void UpdateDiagnostico(
+            DiagnosticoTecnico diagnostico)
         {
-            _context.DiagnosticosTecnicos.Update(diagnostico);
+            _context.Entry(diagnostico).State =
+                EntityState.Modified;
         }
 
-        public async Task AddBitacoraAsync(BitacoraTecnica bitacora)
+        public async Task AddBitacoraAsync(
+            BitacoraTecnica bitacora,
+            CancellationToken cancellationToken = default)
         {
-            await _context.BitacorasTecnicas.AddAsync(bitacora);
+            await _context.BitacorasTecnicas
+                .AddAsync(bitacora, cancellationToken);
         }
 
-        public async Task AddHistorialAsync(HistorialServicio historial)
+        public async Task AddHistorialAsync(
+            HistorialServicio historial,
+            CancellationToken cancellationToken = default)
         {
-            await _context.HistorialServicios.AddAsync(historial);
+            await _context.HistorialServicios
+                .AddAsync(historial, cancellationToken);
         }
 
         public void UpdateOrden(OrdenServicio orden)
         {
-            _context.OrdenesServicio.Update(orden);
+            _context.Entry(orden).State =
+                EntityState.Modified;
         }
 
-        public async Task<bool> SaveChangesAsync()
+        public async Task<bool> SaveChangesAsync(
+            CancellationToken cancellationToken = default)
         {
-            return await _context.SaveChangesAsync() > 0;
+            return await _context
+                .SaveChangesAsync(cancellationToken) > 0;
         }
     }
 }

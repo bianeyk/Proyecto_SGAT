@@ -1,6 +1,28 @@
 ﻿@{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = "Política de privacidad";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<div class="py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <h1 class="h4 fw-bold text-dark mb-3">
+                        <i class="bi bi-shield-check text-primary me-2" aria-hidden="true"></i>Política de privacidad
+                    </h1>
+                    <p class="text-secondary">
+                        SGAT (Sistema Gestor de Activos Tecnológicos) registra y protege la información operativa de clientes, equipos, órdenes de servicio y usuarios
+                        exclusivamente para la gestión interna del taller y sus procesos administrativos.
+                    </p>
+                    <p class="text-secondary mb-4">
+                        El acceso a cada módulo está controlado mediante autenticación y roles asignados. Si tienes dudas
+                        sobre el manejo de datos o permisos, comunícate con el administrador del sistema.
+                    </p>
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver al inicio
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

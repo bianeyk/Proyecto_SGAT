@@ -6,76 +6,72 @@
     var totalUsuarios = Model.TotalUsuarios;
     var totalActivos = Model.Resultado.ActiveCount;
     var totalInactivos = Model.Resultado.InactiveCount;
+    var hayFiltros = !string.IsNullOrWhiteSpace(Model.Filtro.Termino)
+        || Model.Filtro.Activo.HasValue
+        || !string.IsNullOrWhiteSpace(Model.Filtro.Rol);
 }
 
-<div class="container mt-4">
+<div class="py-3">
     <!-- Encabezado -->
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-            <h2 class="fw-bold text-secondary mb-1">
-                <i class="bi bi-people-fill me-2"></i>Administración de Usuarios
-            </h2>
-            <div class="text-muted small">
-                <span class="me-3"><i class="bi bi-person-lines-fill me-1"></i>Total: <strong>@totalUsuarios</strong></span>
-                <span class="me-3 text-success"><i class="bi bi-check-circle me-1"></i>Activos: <strong>@totalActivos</strong></span>
-                <span class="text-danger"><i class="bi bi-dash-circle me-1"></i>Inactivos: <strong>@totalInactivos</strong></span>
+            <h1 class="h3 fw-bold text-dark mb-1">
+                <i class="bi bi-person-gear text-primary me-2" aria-hidden="true"></i>Administración de Usuarios
+            </h1>
+            <div class="text-muted small d-flex flex-wrap gap-3">
+                <span><i class="bi bi-person-lines-fill me-1" aria-hidden="true"></i>Total: <strong>@totalUsuarios</strong></span>
+                <span class="text-success"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Activos: <strong>@totalActivos</strong></span>
+                <span class="text-secondary"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i>Inactivos: <strong>@totalInactivos</strong></span>
             </div>
         </div>
-        <div class="d-flex gap-2">
-
+        <div class="d-flex flex-wrap gap-2">
             <a asp-controller="Roles"
                asp-action="Index"
-               class="btn btn-success">
-                Gestionar Rol
+               class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+                <i class="bi bi-shield-lock" aria-hidden="true"></i> Gestionar Roles
             </a>
 
-            <a asp-action="Create" class="btn btn-primary">
-                Nuevo Usuario
+            <a asp-action="Create" class="btn btn-primary d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo Usuario
             </a>
-
         </div>
     </div>
 
     <!-- Mensajes de Notificación -->
     @if (TempData["Success"] != null)
     {
-        <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
-            <i class="bi bi-check-circle-fill me-2"></i> @TempData["Success"]
+        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="status">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <span>@TempData["Success"]</span>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Error"]
+        <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <span>@TempData["Error"]</span>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
-        
     }
 
     <!-- Validaciones de búsqueda -->
-    <div asp-validation-summary="ModelOnly"
-         class="text-danger mb-3">
-    </div>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
 
     <!-- Barra de búsqueda y filtros -->
-    <div class="card shadow-sm mb-3 border-0">
+    <div class="card shadow-sm mb-3 border-0 rounded-3">
         <div class="card-body py-3">
-
             <form asp-action="Index" method="get">
-
                 <input type="hidden" name="Pagina" value="1" />
 
                 <div class="row g-2 align-items-center">
-
                     <!-- Búsqueda -->
-                    <div class="col-md-4">
+                    <div class="col-12 col-md-6 col-lg-4">
                         <div class="input-group">
-                            <span class="input-group-text bg-white">
-                                <i class="bi bi-search"></i>
+                            <span class="input-group-text bg-white text-muted">
+                                <i class="bi bi-search" aria-hidden="true"></i>
                             </span>
-
-                            <input type="text"
+                            <input type="search"
                                    name="Termino"
                                    value="@Model.Filtro.Termino"
                                    maxlength="100"
@@ -86,224 +82,222 @@
                     </div>
 
                     <!-- Estado -->
-                    <div class="col-md-2">
+                    <div class="col-6 col-md-3 col-lg-2">
                         <select name="Activo"
                                 class="form-select"
                                 aria-label="Estado">
-
                             <option value="">Todos los estados</option>
-
-                            <option value="true"
-                                    selected="@(Model.Filtro.Activo == true)">
-                                Activo
-                            </option>
-
-                            <option value="false"
-                                    selected="@(Model.Filtro.Activo == false)">
-                                Inactivo
-                            </option>
-
+                            <option value="true" selected="@(Model.Filtro.Activo == true)">Activo</option>
+                            <option value="false" selected="@(Model.Filtro.Activo == false)">Inactivo</option>
                         </select>
                     </div>
 
                     <!-- Roles -->
-                    <div class="col-md-2">
+                    <div class="col-6 col-md-3 col-lg-2">
                         <select name="Rol"
                                 class="form-select"
                                 aria-label="Rol">
-
                             <option value="">Todos los roles</option>
-
                             @foreach (var rol in Model.RolesDisponibles)
                             {
-                                <option value="@rol.Id"
-                                        selected="@(Model.Filtro.Rol == rol.Id)">
-                                    @rol.Nombre
-                                </option>
+                                <option value="@rol.Id" selected="@(Model.Filtro.Rol == rol.Id)">@rol.Nombre</option>
                             }
-
                         </select>
                     </div>
 
                     <!-- Tamaño de página -->
-                    <div class="col-md-2">
+                    <div class="col-12 col-sm-6 col-lg-2">
                         <select name="TamanoPagina"
                                 class="form-select"
                                 aria-label="Registros por página">
-
                             @foreach (var cantidad in new[] { 10, 25, 50, 100 })
                             {
-                                <option value="@cantidad"
-                                        selected="@(Model.Filtro.TamanoPagina == cantidad)">
+                                <option value="@cantidad" selected="@(Model.Filtro.TamanoPagina == cantidad)">
                                     @cantidad registros
                                 </option>
                             }
-
                         </select>
                     </div>
 
                     <!-- Acciones -->
-                    <div class="col-md-2 d-flex gap-2">
-
+                    <div class="col-12 col-sm-6 col-lg-2 d-flex gap-2">
                         <button type="submit"
-                                class="btn btn-primary"
+                                class="btn btn-primary flex-grow-1 d-inline-flex align-items-center justify-content-center gap-1"
                                 title="Buscar">
-                            <i class="bi bi-search"></i>
-                            Buscar
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <span>Buscar</span>
                         </button>
 
-                        <a asp-action="Index"
-                           class="btn btn-outline-secondary"
-                           title="Limpiar filtros"
-                           aria-label="Limpiar filtros">
-                            <i class="bi bi-arrow-counterclockwise"></i>
-                        </a>
-
+                        @if (hayFiltros)
+                        {
+                            <a asp-action="Index"
+                               class="btn btn-outline-secondary"
+                               title="Limpiar filtros"
+                               aria-label="Limpiar filtros">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            </a>
+                        }
                     </div>
-
                 </div>
             </form>
         </div>
     </div>
+
     <!-- Tabla de Usuarios -->
-    <div class="table-responsive shadow-sm rounded">
-        <table class="table table-striped table-hover align-middle mb-0" id="tablaUsuarios">
-            <thead class="table-dark">
-                <tr>
-                    <th scope="col">Nombre</th>
-                    <th scope="col">Correo</th>
-                    <th scope="col" class="text-center">Estado</th>
-                    <th scope="col">Roles</th>
-                    <th scope="col" class="text-center columna-acciones">Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!Model.Resultado.Items.Any())
-                {
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="tablaUsuarios">
+                <thead class="table-light text-secondary small text-uppercase">
                     <tr>
-                        <td colspan="5" class="text-center text-muted py-5">
-                            <i class="bi bi-people-fill display-6 d-block mb-2"></i>
-                            @if (ViewData.ModelState.IsValid)
-                            {
-                                <span>No se encontraron usuarios que coincidan con los filtros.</span>
-                            }
-                            else
-                            {
-                                <span>No se pudo realizar la búsqueda.</span>
-                            }
-                        </td>
+                        <th scope="col" class="ps-3">Nombre</th>
+                        <th scope="col">Correo</th>
+                        <th scope="col" class="text-center">Estado</th>
+                        <th scope="col">Roles</th>
+                        <th scope="col" class="text-center columna-acciones">Acciones</th>
                     </tr>
-                }
-                else
-                {
-                    @foreach (var item in Model.Resultado.Items)
+                </thead>
+                <tbody>
+                    @if (!Model.Resultado.Items.Any())
                     {
                         <tr>
-                            <td class="fw-semibold">
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="avatar-inicial rounded-circle bg-secondary-subtle text-secondary d-inline-flex align-items-center justify-content-center">
-                                        @(!string.IsNullOrWhiteSpace(item.NombreCompleto) ? item.NombreCompleto.Trim()[0].ToString().ToUpper() : "?")
-                                    </span>
-                                    @item.NombreCompleto
-                                </div>
-                            </td>
-                            <td>@item.Email</td>
-                            <td class="text-center">
-                                @if (item.Activo)
+                            <td colspan="5" class="text-center text-muted py-5">
+                                <i class="bi bi-people display-6 d-block mb-2" aria-hidden="true"></i>
+                                @if (!ViewData.ModelState.IsValid)
                                 {
-                                    <span class="badge rounded-pill bg-success-subtle text-success border border-success">
-                                        <i class="bi bi-check-circle me-1"></i>Activo
-                                    </span>
+                                    <p class="mb-2">No se pudo realizar la búsqueda. Revisa los parámetros ingresados.</p>
+                                }
+                                else if (hayFiltros)
+                                {
+                                    <p class="mb-3">No se encontraron usuarios que coincidan con los filtros aplicados.</p>
+                                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                                        <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Limpiar filtros
+                                    </a>
                                 }
                                 else
                                 {
-                                    <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger">
-                                        <i class="bi bi-dash-circle me-1"></i>Inactivo
-                                    </span>
-                                }
-                            </td>
-                            <td>
-                                @foreach (var rol in item.Roles)
-                                {
-                                    var color = rol switch
-                                    {
-                                        "Administrador" => "bg-danger",
-                                        "Gerente" => "bg-primary",
-                                        "Tecnico" => "bg-success",
-                                        _ => "bg-secondary"
-                                    };
-                                    <span class="badge @color me-1">@rol</span>
-                                }
-                            </td>
-                            <td class="text-center">
-                                <div class="d-flex justify-content-center gap-1">
-                                    <!-- Ver Detalles -->
-                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-info btn-sm" title="Ver Detalles" data-bs-toggle="tooltip">
-                                        <i class="bi bi-eye"></i>
+                                    <p class="mb-3">Aún no hay usuarios registrados.</p>
+                                    <a asp-action="Create" class="btn btn-primary btn-sm">
+                                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Crear primer usuario
                                     </a>
-
-                                    <!-- Editar -->
-                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-warning btn-sm" title="Editar" data-bs-toggle="tooltip">
-                                        <i class="bi bi-pencil-square"></i>
-                                    </a>
-
-                                    <!-- Cambiar Estado -->
-                                    @if (item.Activo)
-                                    {
-                                        <form asp-action="Inactivar"
-                                              asp-route-id="@item.Id"
-                                              asp-antiforgery="true"
-                                              method="post"
-                                              class="m-0"
-                                              data-confirmacion="¿Desea inactivar este usuario?">
-
-                                            <button type="submit"
-                                                    class="btn btn-outline-danger btn-sm"
-                                                    title="Inactivar"
-                                                    data-bs-toggle="tooltip">
-
-                                                <i class="bi bi-dash-circle"></i>
-
-                                            </button>
-                                        </form>
-                                    }
-                                    else
-                                    {
-                                        <form asp-action="Activar" asp-route-id="@item.Id" asp-antiforgery="true" method="post"
-                                              class="m-0" data-confirmacion="¿Desea activar este usuario?">
-                                            <button type="submit" class="btn btn-outline-success btn-sm" title="Activar" data-bs-toggle="tooltip">
-                                                <i class="bi bi-check-circle"></i>
-                                            </button>
-                                        </form>
-                                    }
-                                </div>
+                                }
                             </td>
                         </tr>
                     }
-                }
-            </tbody>
-        </table>
+                    else
+                    {
+                        @foreach (var item in Model.Resultado.Items)
+                        {
+                            <tr>
+                                <td class="ps-3 fw-semibold">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="avatar-inicial rounded-circle bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center">
+                                            @(!string.IsNullOrWhiteSpace(item.NombreCompleto) ? item.NombreCompleto.Trim()[0].ToString().ToUpper() : "?")
+                                        </span>
+                                        <span class="text-break">@item.NombreCompleto</span>
+                                    </div>
+                                </td>
+                                <td class="text-break text-muted">@item.Email</td>
+                                <td class="text-center">
+                                    @if (item.Activo)
+                                    {
+                                        <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">
+                                            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Activo
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                            <i class="bi bi-dash-circle me-1" aria-hidden="true"></i>Inactivo
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    @foreach (var rol in item.Roles)
+                                    {
+                                        var color = rol switch
+                                        {
+                                            "Administrador" => "bg-danger-subtle text-danger border border-danger-subtle",
+                                            "Gerente" => "bg-primary-subtle text-primary border border-primary-subtle",
+                                            "Tecnico" => "bg-success-subtle text-success border border-success-subtle",
+                                            _ => "bg-secondary-subtle text-secondary border border-secondary-subtle"
+                                        };
+                                        <span class="badge rounded-pill @color me-1">@rol</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <a asp-action="Details"
+                                           asp-route-id="@item.Id"
+                                           class="btn btn-outline-secondary btn-sm"
+                                           title="Ver detalles"
+                                           aria-label="Ver detalles de @item.NombreCompleto"
+                                           data-bs-toggle="tooltip">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </a>
+
+                                        <a asp-action="Edit"
+                                           asp-route-id="@item.Id"
+                                           class="btn btn-outline-primary btn-sm"
+                                           title="Editar"
+                                           aria-label="Editar a @item.NombreCompleto"
+                                           data-bs-toggle="tooltip">
+                                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                        </a>
+
+                                        @if (item.Activo)
+                                        {
+                                            <form asp-action="Inactivar"
+                                                  asp-route-id="@item.Id"
+                                                  asp-antiforgery="true"
+                                                  method="post"
+                                                  class="m-0"
+                                                  data-confirmacion="¿Desea inactivar al usuario @item.NombreCompleto?">
+                                                <button type="submit"
+                                                        class="btn btn-outline-danger btn-sm"
+                                                        title="Inactivar"
+                                                        aria-label="Inactivar a @item.NombreCompleto"
+                                                        data-bs-toggle="tooltip">
+                                                    <i class="bi bi-dash-circle" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <form asp-action="Activar"
+                                                  asp-route-id="@item.Id"
+                                                  asp-antiforgery="true"
+                                                  method="post"
+                                                  class="m-0"
+                                                  data-confirmacion="¿Desea activar al usuario @item.NombreCompleto?">
+                                                <button type="submit"
+                                                        class="btn btn-outline-success btn-sm"
+                                                        title="Activar"
+                                                        aria-label="Activar a @item.NombreCompleto"
+                                                        data-bs-toggle="tooltip">
+                                                    <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 
     <!-- Paginación -->
-    @if (ViewData.ModelState.IsValid &&
-         Model.Resultado.TotalCount > 0)
+    @if (ViewData.ModelState.IsValid && Model.Resultado.TotalCount > 0)
     {
-        <div class="d-flex flex-wrap
-            justify-content-between
-            align-items-center mt-3 gap-2">
-
-            <!-- Información de resultados -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2">
             <div class="text-muted small">
-                Mostrando @Model.Resultado.Items.Count
-                de @Model.Resultado.TotalCount resultados.
+                Mostrando @Model.Resultado.Items.Count de @Model.Resultado.TotalCount resultados.
             </div>
 
-            <!-- Navegación -->
             <nav aria-label="Paginación de usuarios">
-
                 <div class="d-flex align-items-center gap-2">
-
                     @if (Model.TienePaginaAnterior)
                     {
                         <a asp-action="Index"
@@ -312,24 +306,19 @@
                            asp-route-Rol="@Model.Filtro.Rol"
                            asp-route-Pagina="@(Model.Filtro.Pagina - 1)"
                            asp-route-TamanoPagina="@Model.Filtro.TamanoPagina"
-                           class="btn btn-outline-primary btn-sm">
-
-                            <i class="bi bi-chevron-left"></i>
-                            Anterior
+                           class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
                         </a>
                     }
                     else
                     {
-                        <button type="button"
-                                class="btn btn-outline-secondary btn-sm"
-                                disabled>
-                            Anterior
+                        <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" disabled>
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
                         </button>
                     }
 
                     <span class="small fw-semibold">
-                        Página @Model.Filtro.Pagina
-                        de @Model.TotalPaginas
+                        Página @Model.Filtro.Pagina de @Model.TotalPaginas
                     </span>
 
                     @if (Model.TienePaginaSiguiente)
@@ -340,30 +329,22 @@
                            asp-route-Rol="@Model.Filtro.Rol"
                            asp-route-Pagina="@(Model.Filtro.Pagina + 1)"
                            asp-route-TamanoPagina="@Model.Filtro.TamanoPagina"
-                           class="btn btn-outline-primary btn-sm">
-
-                            Siguiente
-                            <i class="bi bi-chevron-right"></i>
+                           class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
+                            Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
                     }
                     else
                     {
-                        <button type="button"
-                                class="btn btn-outline-secondary btn-sm"
-                                disabled>
-                            Siguiente
+                        <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" disabled>
+                            Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </button>
                     }
-
                 </div>
-
             </nav>
         </div>
-
     }
 </div>
 
-    @section Scripts {
-        <script src="~/js/usuarios/index.js"
-                asp-append-version="true"></script>
-    }
+@section Scripts {
+    <script src="~/js/usuarios/index.js" asp-append-version="true"></script>
+}

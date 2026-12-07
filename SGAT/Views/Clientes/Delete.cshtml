@@ -4,17 +4,46 @@
     ViewData["Title"] = "Dar de baja cliente";
 }
 
-<div class="container mt-4">
-    <div class="card shadow-sm">
-        <div class="card-header bg-danger text-white"><h4 class="mb-0">Dar de baja cliente</h4></div>
-        <div class="card-body">
-            <p>¿Confirmas que deseas dar de baja a <strong>@Model.Nombre</strong> (documento @Model.NumDocumento)?</p>
-            <p>El cliente se conservará en el sistema y quedará marcado como inactivo.</p>
-            <form asp-action="Delete" asp-route-id="@Model.IdCliente" method="post">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-danger">Confirmar baja</button>
-                <a asp-action="Details" asp-route-id="@Model.IdCliente" class="btn btn-secondary">Cancelar</a>
-            </form>
+@section Styles {
+    <link rel="stylesheet"
+          href="~/css/clientes/create.css"
+          asp-append-version="true" />
+}
+
+<div class="sg-form-page mx-auto mt-3 mb-5">
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a asp-action="Index" class="text-decoration-none">Clientes</a></li>
+            <li class="breadcrumb-item">
+                <a asp-action="Details" asp-route-id="@Model.IdCliente" class="text-decoration-none">@Model.Nombre</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">Dar de baja</li>
+        </ol>
+    </nav>
+
+    <h1 class="sg-titulo">Dar de baja cliente</h1>
+    <p class="sg-sub">Esta acción marcará al cliente como inactivo conservando su historial.</p>
+
+    <form asp-action="Delete" asp-route-id="@Model.IdCliente" method="post">
+        <div class="sg-panel">
+            <div class="sg-cuerpo">
+                <div class="alert alert-warning d-flex align-items-start gap-2 mb-3" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill mt-1" aria-hidden="true"></i>
+                    <div>
+                        ¿Confirmas que deseas dar de baja a <strong>@Model.Nombre</strong> (documento <strong>@Model.NumDocumento</strong>)?
+                    </div>
+                </div>
+                <p class="text-muted small mb-0">
+                    El cliente y sus equipos asociados permanecerán registrados en el historial, pero no se podrán crear nuevas órdenes mientras esté inactivo.
+                </p>
+            </div>
+
+            <div class="sg-pie">
+                <a asp-action="Details" asp-route-id="@Model.IdCliente" class="btn sg-btn-ghost">Cancelar</a>
+                <button type="submit" class="btn btn-danger d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-person-dash" aria-hidden="true"></i> Confirmar baja
+                </button>
+            </div>
         </div>
-    </div>
+    </form>
 </div>

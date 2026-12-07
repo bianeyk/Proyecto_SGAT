@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace SGAT.Domain.Entities
+﻿namespace SGAT.Domain.Entities
 {
     public class EstadoServicio
     {
@@ -11,7 +7,10 @@ namespace SGAT.Domain.Entities
         public string Nombre { get; set; } = string.Empty;
         public string? Descripcion { get; set; }
 
+        public ICollection<Equipo> Equipos { get; set; } = new List<Equipo>();
+
         public ICollection<OrdenServicio> OrdenesServicio { get; set; } = new List<OrdenServicio>();
+
         public ICollection<HistorialServicio> HistorialesServicio { get; set; } = new List<HistorialServicio>();
     }
 }

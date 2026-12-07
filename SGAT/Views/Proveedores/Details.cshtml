@@ -2,246 +2,105 @@
 @using SGAT.Web.ViewModels.Proveedor
 
 @{
-    ViewData["Title"] = "Detalles del proveedor";
+    ViewData["Title"] = Model.Nombre;
 }
 
 @section Styles {
-    <link rel="stylesheet"
-          href="~/css/shared/modulos.css"
-          asp-append-version="true" />
-
-    <link rel="stylesheet"
-          href="~/css/proveedores/index.css"
-          asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
 }
 
-<div class="container sg-modulo sg-proveedores mt-4 mb-5">
-    @* Navegación *@
-    <a asp-action="Index"
-       class="sg-ver d-inline-block mb-3">
-
-        <i class="bi bi-arrow-left"
-           aria-hidden="true"></i>
-
-        Proveedores
-
+<div class="sg-modulo sg-modulo-form sg-proveedores mx-auto mt-3 mb-5">
+    <a asp-action="Index" class="sg-volver">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Proveedores
     </a>
 
-    @* Encabezado *@
-    <h1 class="sg-titulo">
-
-        Detalles del proveedor
-
-    </h1>
-
-    <p class="sg-sub">
-
-        Consulta la información registrada del proveedor.
-
-    </p>
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+        <div>
+            <h1 class="sg-titulo text-break">@Model.Nombre</h1>
+            <p class="sg-sub">NIT / Identificación: @Model.Nit</p>
+        </div>
+        <span class="sg-estado @(Model.Activo ? "activo" : "inactivo")">
+            @(Model.Activo ? "Activo" : "Inactivo")
+        </span>
+    </div>
 
     <div class="sg-panel mt-4">
-
-        @* Identificación del proveedor *@
-        <div class="p-4 border-bottom">
-
-            <div class="d-flex flex-wrap
-                align-items-center gap-3">
-
-                @* Icono *@
-                <div class="bg-light rounded-3 p-3">
-
-                    <i class="bi bi-building
-                    fs-2 text-primary"
-                       aria-hidden="true"></i>
-
-                </div>
-
-                @* Nombre e identificación *@
-                <div class="flex-grow-1">
-
-                    <h2 class="h4 mb-1 text-break">
-
-                        @Model.Nombre
-
-                    </h2>
-
-                    <div class="sg-doc text-break">
-
-                        NIT / Identificación: @Model.Nit
-
-                    </div>
-
-                </div>
-
-                @* Estado *@
-                <span class="sg-estado
-                    @(Model.Activo ? "activo" : "inactivo")">
-
-                    @(Model.Activo ? "Activo" : "Inactivo")
-
-                </span>
-
-            </div>
-
-        </div>
-
         @* Información de contacto *@
-        <div class="p-4 border-bottom">
-
-            <h3 class="h5 mb-4">
-
-                Información de contacto
-
-            </h3>
+        <div class="p-3 p-sm-4 border-bottom">
+            <h2 class="h5 mb-3">
+                <i class="bi bi-person-lines-fill me-2 text-primary" aria-hidden="true"></i> Información de contacto
+            </h2>
 
             <dl class="row g-3 mb-0">
-
-                @* Persona de contacto *@
                 <div class="col-12 col-md-6">
-
-                    <dt class="text-secondary fw-normal">
-
-                        Persona de contacto
-
-                    </dt>
-
+                    <dt class="text-secondary fw-normal small text-uppercase">Persona de contacto</dt>
                     <dd class="fw-medium text-break mb-0">
-
-                        @(string.IsNullOrWhiteSpace(Model.Contacto)
-                            ? "No registrado"
-                            : Model.Contacto)
-
+                        @(string.IsNullOrWhiteSpace(Model.Contacto) ? "No registrado" : Model.Contacto)
                     </dd>
-
                 </div>
 
-                @* Teléfono *@
                 <div class="col-12 col-md-6">
-
-                    <dt class="text-secondary fw-normal">
-
-                        Teléfono
-
-                    </dt>
-
-                    <dd class="fw-medium text-break mb-0">
-
-                        @Model.Telefono
-
+                    <dt class="text-secondary fw-normal small text-uppercase">Teléfono</dt>
+                    <dd class="fw-medium text-break mb-0 sg-dato">
+                        @if (string.IsNullOrWhiteSpace(Model.Telefono))
+                        {
+                            <span class="sg-vacio-dato">No registrado</span>
+                        }
+                        else
+                        {
+                            <a href="tel:@Model.Telefono">@Model.Telefono</a>
+                        }
                     </dd>
-
                 </div>
 
-                @* Correo electrónico *@
                 <div class="col-12">
-
-                    <dt class="text-secondary fw-normal">
-
-                        Correo electrónico
-
-                    </dt>
-
-                    <dd class="fw-medium text-break mb-0">
-
-                        @(string.IsNullOrWhiteSpace(Model.Email)
-                            ? "No registrado"
-                            : Model.Email)
-
+                    <dt class="text-secondary fw-normal small text-uppercase">Correo electrónico</dt>
+                    <dd class="fw-medium text-break mb-0 sg-dato">
+                        @if (string.IsNullOrWhiteSpace(Model.Email))
+                        {
+                            <span class="sg-vacio-dato">No registrado</span>
+                        }
+                        else
+                        {
+                            <a href="mailto:@Model.Email">@Model.Email</a>
+                        }
                     </dd>
-
                 </div>
 
-                @* Dirección *@
                 <div class="col-12">
-
-                    <dt class="text-secondary fw-normal">
-
-                        Dirección
-
-                    </dt>
-
+                    <dt class="text-secondary fw-normal small text-uppercase">Dirección</dt>
                     <dd class="fw-medium text-break mb-0">
-
-                        @(string.IsNullOrWhiteSpace(Model.Direccion)
-                            ? "No registrada"
-                            : Model.Direccion)
-
+                        @(string.IsNullOrWhiteSpace(Model.Direccion) ? "No registrada" : Model.Direccion)
                     </dd>
-
                 </div>
-
             </dl>
-
         </div>
 
         @* Información del registro *@
-        <div class="p-4">
-
-            <h3 class="h5 mb-4">
-
-                Información del registro
-
-            </h3>
+        <div class="p-3 p-sm-4">
+            <h2 class="h5 mb-3">
+                <i class="bi bi-clock-history me-2 text-primary" aria-hidden="true"></i> Información del registro
+            </h2>
 
             <dl class="row g-3 mb-0">
-
-                @* Fecha de registro *@
                 <div class="col-12 col-md-6">
-
-                    <dt class="text-secondary fw-normal">
-
-                        Fecha de registro
-
-                    </dt>
-
-                    <dd class="fw-medium mb-0">
-
-                        @Model.CreatedAt.ToString("dd/MM/yyyy")
-
-                    </dd>
-
+                    <dt class="text-secondary fw-normal small text-uppercase">Fecha de registro</dt>
+                    <dd class="fw-medium mb-0">@Model.CreatedAt.ToString("dd/MM/yyyy")</dd>
                 </div>
-
-                @* Hora de registro *@
                 <div class="col-12 col-md-6">
-
-                    <dt class="text-secondary fw-normal">
-
-                        Hora de registro
-
-                    </dt>
-
-                    <dd class="fw-medium mb-0">
-
-                        @Model.CreatedAt.ToString("HH:mm:ss")
-
-                    </dd>
-
+                    <dt class="text-secondary fw-normal small text-uppercase">Hora de registro</dt>
+                    <dd class="fw-medium mb-0">@Model.CreatedAt.ToString("HH:mm:ss")</dd>
                 </div>
-
             </dl>
-
         </div>
 
         @* Acciones *@
-        <div class="sg-pie d-flex flex-wrap
-            align-items-center gap-2">
-
-            @* Regresar al listado *@
-            <a asp-action="Index"
-               class="btn btn-outline-secondary">
-
-                <i class="bi bi-arrow-left"
-                   aria-hidden="true"></i>
-
-                Volver
-
+        <div class="sg-pie sg-pie-acciones d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-2">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
             </a>
 
-            <div class="ms-md-auto d-flex flex-wrap gap-2">
-
-                @* Activar o inactivar *@
+            <div class="d-flex flex-wrap gap-2">
                 <partial name="_AccionEstadoProveedor"
                          model="@(new ProveedorEstadoViewModel
                          {
@@ -251,22 +110,12 @@
                              SoloIcono = false
                          })" />
 
-                @* Editar proveedor *@
                 <a asp-action="Edit"
                    asp-route-id="@Model.IdProveedor"
                    class="btn sg-btn-primario">
-
-                    <i class="bi bi-pencil"
-                       aria-hidden="true"></i>
-
-                    Editar proveedor
-
+                    <i class="bi bi-pencil" aria-hidden="true"></i> Editar proveedor
                 </a>
-
             </div>
-
         </div>
-
     </div>
-
 </div>

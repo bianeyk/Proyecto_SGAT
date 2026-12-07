@@ -1,0 +1,59 @@
+using System.ComponentModel.DataAnnotations;
+using SGAT.Application.DTOs.Factura;
+using SGAT.Domain.Entities;
+
+namespace SGAT.Web.ViewModels.Factura;
+
+public sealed class FacturaFormularioViewModel
+{
+    public static IReadOnlyList<(string Codigo, string Nombre)> TiposDocumentoFactus { get; } =
+    [
+        ("11", "Registro civil"),
+        ("12", "Tarjeta de identidad"),
+        ("13", "Cédula de ciudadanía"),
+        ("21", "Tarjeta de extranjería"),
+        ("22", "Cédula de extranjería"),
+        ("31", "NIT"),
+        ("41", "Pasaporte"),
+        ("42", "Documento de identificación extranjero"),
+        ("47", "PEP"),
+        ("48", "PPT (Permiso por Protección Temporal)"),
+        ("50", "NIT de otro país"),
+        ("91", "NUIP")
+    ];
+
+    public int IdFactura { get; set; }
+    [Range(1, int.MaxValue)] public int IdCliente { get; set; }
+    [DataType(DataType.Date)] public DateTime FechaFactura { get; set; } = DateTime.Today;
+    [Required] public string MetodoPago { get; set; } = "EFECTIVO";
+    public string? Observaciones { get; set; }
+    [Range(0, 3650)] public int GarantiaDias { get; set; }
+    [Range(0, double.MaxValue)] public decimal AbonoInicial { get; set; }
+    public bool FacturaElectronica { get; set; }
+    [Required] public string CodigoDocumentoCliente { get; set; } = "13";
+    [Required] public string CodigoOrganizacionLegal { get; set; } = "2";
+    public string CodigoTributoCliente { get; set; } = "ZZ";
+    public string CodigoMunicipioCliente { get; set; } = "";
+    public string ResponsabilidadesCliente { get; set; } = "R-99-PN";
+    public string? RazonSocialCliente { get; set; }
+    public string? NombresCliente { get; set; }
+    public string? ApellidosCliente { get; set; }
+    public string FormaPagoFactus { get; set; } = "1";
+    public string MetodoPagoFactus { get; set; } = "10";
+    public string? FechaVencimiento { get; set; }
+    public List<CrearFacturaDetalleDto> Detalles { get; set; } = [new()];
+    public IReadOnlyList<global::SGAT.Domain.Entities.Cliente> Clientes { get; set; } = [];
+    public IReadOnlyList<global::SGAT.Domain.Entities.Producto> Productos { get; set; } = [];
+
+    public CrearFacturaDto ADto() => new()
+    {
+        IdCliente = IdCliente, FechaFactura = FechaFactura, MetodoPago = MetodoPago, Observaciones = Observaciones,
+        GarantiaDias = GarantiaDias, AbonoInicial = AbonoInicial, FacturaElectronica = FacturaElectronica,
+        CodigoDocumentoCliente = CodigoDocumentoCliente, CodigoOrganizacionLegal = CodigoOrganizacionLegal,
+        CodigoTributoCliente = CodigoTributoCliente, CodigoMunicipioCliente = CodigoMunicipioCliente,
+        ResponsabilidadesCliente = ResponsabilidadesCliente, RazonSocialCliente = RazonSocialCliente,
+        NombresCliente = NombresCliente, ApellidosCliente = ApellidosCliente,
+        FormaPagoFactus = FormaPagoFactus, MetodoPagoFactus = MetodoPagoFactus,
+        FechaVencimiento = FechaVencimiento, Detalles = Detalles
+    };
+}

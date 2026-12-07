@@ -57,10 +57,13 @@ namespace SGAT.Web.Controllers
             return View(result.Items);
         }
 
-        public async Task<IActionResult> Details(int id)
+        public async Task<IActionResult> Details(int id, [FromServices] IEquipoService equipos, int pagina = 1)
         {
             var cliente = await _clienteService.GetByIdAsync(id);
-            return cliente is null ? NotFound() : View(cliente);
+            if (cliente is null) return NotFound();
+            pagina = Math.Clamp(pagina, 1, 1000);
+            var resultado = await equipos.GetPorClienteAsync(id, pagina, HttpContext.RequestAborted);
+            return View(new DetalleClienteViewModel(cliente, resultado, pagina));
         }
 
         [HttpGet]

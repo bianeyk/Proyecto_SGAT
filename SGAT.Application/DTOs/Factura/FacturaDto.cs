@@ -12,10 +12,18 @@ namespace SGAT.Application.DTOs.Factura
         public string? OrdenServicio { get; set; }
         public decimal Subtotal { get; set; }
         public decimal Iva { get; set; }
+        public decimal ValorIva { get; set; }
         public decimal Total { get; set; }
         public decimal SaldoPendiente { get; set; }
         public string MetodoPago { get; set; } = string.Empty;
         public string Estado { get; set; } = string.Empty;
         public DateTime FechaFactura { get; set; }
+        public string? Observaciones { get; set; }
+        public int IdCliente { get; set; }
+        public string? FacturaElectronicaEstado { get; set; }
+        public string? NumeroFacturaFactus { get; set; }
+        public string? CufeFactus { get; set; }
+        public string? RespuestaFactus { get; set; }
+        public List<CrearFacturaDetalleDto> Detalles { get; set; } = new();
     }
 }

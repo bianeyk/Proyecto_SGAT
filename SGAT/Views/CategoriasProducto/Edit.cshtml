@@ -1,28 +1,32 @@
 @model SGAT.Web.ViewModels.CategoriaProducto.CategoriaProductoViewModel
 
 @{
-    ViewData["Title"] = "Editar categoría";
+    ViewData["Title"] = "Editar categoría de producto";
+    var nombreVisible = string.IsNullOrWhiteSpace(Model.Nombre) ? "Editar categoría" : Model.Nombre;
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/sg-forms.css" asp-append-version="true" />
 }
 
-<div class="container mt-4 mb-5">
-
+<div class="mt-3 mb-5">
     <nav class="sg-breadcrumb" aria-label="Ruta de navegación">
-        <a asp-action="Index"><i class="bi bi-collection me-1"></i>Categorías</a>
-        <span class="sep"><i class="bi bi-chevron-right"></i></span>
-        <span>@Model.Nombre</span>
+        <a asp-controller="Categorias" asp-action="Index" asp-route-tipo="producto">
+            <i class="bi bi-collection me-1" aria-hidden="true"></i>Categorías de productos
+        </a>
+        <span class="sep"><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+        <span>@nombreVisible</span>
+        <span class="sep"><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+        <span>Editar</span>
     </nav>
 
     <div class="sg-form-panel">
         <div class="sg-panel-header">
             <div class="sg-panel-header-left">
-                <div class="sg-panel-icon"><i class="bi bi-pencil-square"></i></div>
+                <div class="sg-panel-icon"><i class="bi bi-pencil-square" aria-hidden="true"></i></div>
                 <div>
-                    <h1 class="sg-panel-title">@Model.Nombre</h1>
-                    <p class="sg-panel-subtitle">Modifica los datos de esta categoría.</p>
+                    <h1 class="sg-panel-title">@nombreVisible</h1>
+                    <p class="sg-panel-subtitle">Modifica los datos de esta categoría de producto.</p>
                 </div>
             </div>
             <span class="sg-badge @(Model.Activo ? "activo" : "inactivo")">
@@ -30,8 +34,7 @@
             </span>
         </div>
 
-        <form asp-action="Edit" asp-route-id="@Model.IdCategoriaProducto" method="post">
-            @Html.AntiForgeryToken()
+        <form asp-action="Edit" asp-route-id="@Model.IdCategoriaProducto" method="post" novalidate>
             <input asp-for="IdCategoriaProducto" type="hidden" />
 
             <div class="sg-form-body">
@@ -42,10 +45,10 @@
 
             <div class="sg-form-footer">
                 <button type="submit" class="btn sg-btn-primary">
-                    <i class="bi bi-save"></i> Guardar cambios
+                    <i class="bi bi-save" aria-hidden="true"></i> Guardar cambios
                 </button>
-                <a asp-action="Index" class="sg-btn-secondary">
-                    <i class="bi bi-x"></i> Cancelar
+                <a asp-controller="Categorias" asp-action="Index" asp-route-tipo="producto" class="sg-btn-secondary">
+                    <i class="bi bi-x" aria-hidden="true"></i> Cancelar
                 </a>
             </div>
         </form>

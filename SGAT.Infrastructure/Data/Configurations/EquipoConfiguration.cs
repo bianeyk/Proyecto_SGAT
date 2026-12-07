@@ -19,6 +19,7 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.HasIndex(e => e.Serial).IsUnique().HasFilter("[Serial] IS NOT NULL");
             builder.Property(e => e.Descripcion).HasMaxLength(255);
             builder.Property(e => e.Activo).HasDefaultValue(true);
+            builder.Property(e => e.IdEstadoServicio).HasDefaultValue(1);
             builder.Property(e => e.Version).IsRowVersion();
             builder.HasIndex(e => e.Modelo);
 
@@ -43,6 +44,11 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.HasOne(e => e.Marca)
                 .WithMany(m => m.Equipos)
                 .HasForeignKey(e => e.IdMarca)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            builder.HasOne(e => e.EstadoServicio)
+                .WithMany(s => s.Equipos)
+                .HasForeignKey(e => e.IdEstadoServicio)
                 .OnDelete(DeleteBehavior.NoAction);
         }
     }

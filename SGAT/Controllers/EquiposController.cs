@@ -13,25 +13,19 @@ public sealed class EquiposController(IEquipoService equipos, IClienteService cl
 {
     [HttpGet]
     [EnableRateLimiting("SearchPolicy")]
-    public async Task<IActionResult> Index(string? termino, string estado = "todos", int pagina = 1)
+    public async Task<IActionResult> Index(string? termino, int pagina = 1)
     {
-        pagina = Math.Clamp(pagina, 1, 1_000);
-        try
-        {
-            var resultado = await equipos.GetPageAsync(termino, estado, pagina, 25);
-            ViewData["Termino"] = termino;
-            ViewData["Estado"] = estado;
-            ViewData["Pagina"] = pagina;
-            ViewData["TotalPaginas"] = Math.Max(1, (int)Math.Ceiling(resultado.TotalCount / 25m));
-            return View(resultado);
-        }
+        ViewBag.Termino = termino;
+        ViewBag.Pagina = Math.Clamp(pagina, 1, 1000);
+        try { return View(await equipos.ListarAsync(termino, pagina, HttpContext.RequestAborted)); }
         catch (ArgumentException ex) { return BadRequest(ex.Message); }
     }
 
     [HttpGet]
-    public async Task<IActionResult> Details(int id)
+    public async Task<IActionResult> Details(int id, int pagina = 1)
     {
-        var equipo = await equipos.GetByIdAsync(id);
+        ViewBag.Pagina = Math.Clamp(pagina, 1, 1000);
+        var equipo = await equipos.HojaDeVidaAsync(id, pagina, HttpContext.RequestAborted);
         return equipo is null ? NotFound() : View(equipo);
     }
 
@@ -44,40 +38,48 @@ public sealed class EquiposController(IEquipoService equipos, IClienteService cl
     }
 
     [HttpGet]
+    [ActionName("Crear")]
     public async Task<IActionResult> Create(int? idCliente)
     {
+        if (idCliente is null or <= 0) return RedirectToAction("Index", "Clientes");
         var vm = new EquipoViewModel { IdCliente = idCliente ?? 0 };
         await CargarOpcionesAsync(vm);
-        return View("Formulario", vm);
+        if (vm.NombreCliente is null) return NotFound();
+        return View("Crear", vm);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(EquipoViewModel vm)
+    [ActionName("Crear")]
+    public async Task<IActionResult> Create([FromQuery] int idCliente, EquipoViewModel vm)
     {
+        if (idCliente <= 0 || vm.IdCliente != idCliente) return BadRequest("Cliente inválido.");
         var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(usuario)) return Forbid();
+        ModelState.Remove(nameof(vm.Version)); // Solo se valida al editar.
         if (ModelState.IsValid)
         {
             try
             {
-                var id = await equipos.CrearAsync(ToDto(vm), usuario);
+                await equipos.RegistrarAsync(ToDto(vm), usuario);
                 TempData["Success"] = "Equipo registrado correctamente.";
-                return RedirectToAction(nameof(Details), new { id });
+                return RedirectToAction("Details", "Clientes", new { id = vm.IdCliente });
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             { ModelState.AddModelError(string.Empty, ex.Message); }
         }
         vm.IdEquipo = 0;
         await CargarOpcionesAsync(vm);
-        return View("Formulario", vm);
+        return View("Crear", vm);
     }
 
     [HttpGet]
+    [ActionName("Editar")]
     public async Task<IActionResult> Edit(int id)
     {
         var equipo = await equipos.GetByIdAsync(id);
         if (equipo is null) return NotFound();
+        if (!equipo.ClienteActivo) return BadRequest("El cliente del equipo está inactivo.");
         var vm = new EquipoViewModel
         {
             IdEquipo = id, IdCliente = equipo.IdCliente, IdMarca = equipo.IdMarca,
@@ -87,30 +89,32 @@ public sealed class EquiposController(IEquipoService equipos, IClienteService cl
             Version = equipo.Version
         };
         await CargarOpcionesAsync(vm, equipo);
-        return View("Formulario", vm);
+        return View("Editar", vm);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [ActionName("Editar")]
     public async Task<IActionResult> Edit(int id, EquipoViewModel vm)
     {
         if (id != vm.IdEquipo) return NotFound();
         var actual = await equipos.GetByIdAsync(id);
         if (actual is null) return NotFound();
+        if (actual.IdCliente != vm.IdCliente) return BadRequest("El cliente del equipo no se puede cambiar.");
         if (ModelState.IsValid)
         {
             try
             {
-                await equipos.ActualizarAsync(id, ToDto(vm));
+                await equipos.EditarAsync(id, new(ToDto(vm), vm.Version));
                 TempData["Success"] = "Equipo actualizado correctamente.";
-                return RedirectToAction(nameof(Details), new { id });
+                return RedirectToAction("Details", "Clientes", new { id = vm.IdCliente });
             }
             catch (KeyNotFoundException) { return NotFound(); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             { ModelState.AddModelError(string.Empty, ex.Message); }
         }
         await CargarOpcionesAsync(vm, actual);
-        return View("Formulario", vm);
+        return View("Editar", vm);
     }
 
     [HttpPost]
@@ -118,6 +122,8 @@ public sealed class EquiposController(IEquipoService equipos, IClienteService cl
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CambiarEstado(int id, bool activo, string version)
     {
+        var equipo = await equipos.GetByIdAsync(id);
+        if (equipo is null) return NotFound();
         try
         {
             await equipos.CambiarEstadoAsync(id, activo, version);
@@ -125,32 +131,31 @@ public sealed class EquiposController(IEquipoService equipos, IClienteService cl
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
-        return RedirectToAction(nameof(Details), new { id });
+        return RedirectToAction("Details", "Clientes", new { id = equipo.IdCliente });
     }
 
     private async Task CargarOpcionesAsync(EquipoViewModel vm, EquipoDto? actual = null)
     {
-        vm.TieneOrdenes = actual?.TieneOrdenes ?? false;
         // Solo se muestran catálogos activos y el valor histórico realmente guardado.
         vm.Marcas = await equipos.GetMarcasAsync(actual?.IdMarca);
         vm.Categorias = await equipos.GetCategoriasAsync(actual?.IdCategoriaDispositivo);
-        if (vm.TieneOrdenes && actual is not null)
+        if (actual is not null)
         {
-            vm.IdCliente = actual.IdCliente;
-            ModelState.Remove(nameof(vm.IdCliente));
+            vm.NombreCliente = actual.Cliente;
+            vm.DocumentoCliente = actual.DocumentoCliente;
+            return;
         }
         if (vm.IdCliente > 0)
         {
             var cliente = await clientes.GetByIdAsync(vm.IdCliente);
-            if (cliente is not null && (cliente.Activo || cliente.IdCliente == actual?.IdCliente))
-                vm.Clientes = [new(cliente.IdCliente, $"{cliente.Nombre} — {cliente.NumDocumento}")];
+            if (cliente is { Activo: true })
+            {
+                vm.NombreCliente = cliente.Nombre;
+                vm.DocumentoCliente = cliente.NumDocumento;
+            }
         }
     }
 
-    private static GuardarEquipoDto ToDto(EquipoViewModel vm) => new()
-    {
-        IdCliente = vm.IdCliente, IdMarca = vm.IdMarca, IdCategoriaDispositivo = vm.IdCategoriaDispositivo,
-        Modelo = vm.Modelo, Serial = vm.Serial, SerialGenerado = vm.SerialGenerado,
-        Descripcion = vm.Descripcion, Version = vm.Version
-    };
+    private static CrearEquipoDto ToDto(EquipoViewModel vm) =>
+        new(vm.IdCliente, vm.IdMarca, vm.IdCategoriaDispositivo, vm.Modelo, vm.Serial, vm.Descripcion);
 }

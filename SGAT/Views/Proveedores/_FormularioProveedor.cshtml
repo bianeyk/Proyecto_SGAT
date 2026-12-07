@@ -2,16 +2,9 @@
 @using SGAT.Domain.Constants
 
 <div class="row g-3">
-
-    @* Nombre del proveedor *@
     <div class="col-12">
-
-        <label asp-for="Nombre"
-               class="form-label fw-medium">
-        </label>
-
-        <span class="text-danger"
-              aria-hidden="true">*</span>
+        <label asp-for="Nombre" class="form-label fw-medium"></label>
+        <span class="text-danger" aria-hidden="true">*</span>
 
         <input asp-for="Nombre"
                class="form-control"
@@ -20,33 +13,19 @@
                autocomplete="organization"
                required />
 
-        <span asp-validation-for="Nombre"
-              class="text-danger small">
-        </span>
-
+        <span asp-validation-for="Nombre" class="text-danger small d-block"></span>
     </div>
-
 </div>
 
 <hr class="my-4" />
 
 <h2 class="h5 mb-3">
-
-    <i class="bi bi-person-lines-fill me-2"
-       aria-hidden="true"></i>
-
-    Información de contacto
-
+    <i class="bi bi-person-lines-fill me-2 text-primary" aria-hidden="true"></i> Información de contacto
 </h2>
 
 <div class="row g-3">
-
-    @* Persona de contacto *@
     <div class="col-12 col-md-6">
-
-        <label asp-for="Contacto"
-               class="form-label fw-medium">
-        </label>
+        <label asp-for="Contacto" class="form-label fw-medium"></label>
 
         <input asp-for="Contacto"
                class="form-control"
@@ -54,21 +33,12 @@
                placeholder="Nombre del contacto"
                autocomplete="name" />
 
-        <span asp-validation-for="Contacto"
-              class="text-danger small">
-        </span>
-
+        <span asp-validation-for="Contacto" class="text-danger small d-block"></span>
     </div>
 
-    @* Teléfono *@
     <div class="col-12 col-md-6">
-
-        <label asp-for="Telefono"
-               class="form-label fw-medium">
-        </label>
-
-        <span class="text-danger"
-              aria-hidden="true">*</span>
+        <label asp-for="Telefono" class="form-label fw-medium"></label>
+        <span class="text-danger" aria-hidden="true">*</span>
 
         <input asp-for="Telefono"
                type="tel"
@@ -79,25 +49,15 @@
                aria-describedby="telefonoAyuda"
                required />
 
-        <div id="telefonoAyuda"
-             class="form-text">
-
+        <div id="telefonoAyuda" class="form-text">
             Debe contener entre 7 y 15 dígitos.
-
         </div>
 
-        <span asp-validation-for="Telefono"
-              class="text-danger small">
-        </span>
-
+        <span asp-validation-for="Telefono" class="text-danger small d-block"></span>
     </div>
 
-    @* Correo electrónico *@
     <div class="col-12">
-
-        <label asp-for="Email"
-               class="form-label fw-medium">
-        </label>
+        <label asp-for="Email" class="form-label fw-medium"></label>
 
         <input asp-for="Email"
                type="email"
@@ -106,18 +66,11 @@
                placeholder="contacto@example.com"
                autocomplete="email" />
 
-        <span asp-validation-for="Email"
-              class="text-danger small">
-        </span>
-
+        <span asp-validation-for="Email" class="text-danger small d-block"></span>
     </div>
 
-    @* Dirección *@
     <div class="col-12">
-
-        <label asp-for="Direccion"
-               class="form-label fw-medium">
-        </label>
+        <label asp-for="Direccion" class="form-label fw-medium"></label>
 
         <input asp-for="Direccion"
                class="form-control"
@@ -125,18 +78,10 @@
                placeholder="Dirección del proveedor"
                autocomplete="street-address" />
 
-        <span asp-validation-for="Direccion"
-              class="text-danger small">
-        </span>
-
+        <span asp-validation-for="Direccion" class="text-danger small d-block"></span>
     </div>
-
 </div>
 
 <p class="form-text mt-3 mb-0">
-
-    Los campos marcados con
-    <span class="text-danger">*</span>
-    son obligatorios.
-
+    Los campos marcados con <span class="text-danger">*</span> son obligatorios.
 </p>

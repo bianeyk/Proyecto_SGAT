@@ -7,6 +7,13 @@ namespace SGAT.Application.DTOs.OrdenServicio
     public class OrdenServicioDto
     {
         public int IdOrdenServicio { get; set; }
+        public int? IdEquipo { get; set; }
+        public int IdEstadoServicio { get; set; }
+        public bool EsGarantia { get; set; }
+        public string Version { get; set; } = "";
+        public string? Observaciones { get; set; }
+        public DateTime? FechaCierre { get; set; }
+        public IReadOnlyList<HistorialOrdenDto> Historial { get; set; } = [];
         public string Codigo { get; set; } = string.Empty;
         public string Cliente { get; set; } = string.Empty;
         public string Equipo { get; set; } = string.Empty;

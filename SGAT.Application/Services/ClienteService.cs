@@ -121,6 +121,7 @@ namespace SGAT.Application.Services
 
             var cliente = await _clienteRepo.GetByIdAsync(id)
                 ?? throw new KeyNotFoundException($"Cliente {id} no encontrado.");
+            var estabaActivo = cliente.Activo;
 
             cliente.Nombre = datos.Nombre;
             cliente.Telefono = datos.Telefono;
@@ -129,6 +130,9 @@ namespace SGAT.Application.Services
             cliente.EsColaborador = dto.EsColaborador;
             cliente.Activo = dto.Activo;
             cliente.UpdatedAt = DateTime.Now;
+
+            if (estabaActivo && !dto.Activo)
+                await _clienteRepo.DesactivarEquiposAsync(id);
 
             _clienteRepo.Update(cliente);
             await _clienteRepo.SaveChangesAsync();

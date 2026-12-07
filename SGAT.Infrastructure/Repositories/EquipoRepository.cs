@@ -14,8 +14,10 @@ public sealed class EquipoRepository(ApplicationDbContext context) : GenericRepo
     {
         IdEquipo = e.IdEquipo, IdCliente = e.IdCliente, IdMarca = e.IdMarca,
         IdCategoriaDispositivo = e.IdCategoriaDispositivo,
-        Cliente = e.Cliente.Nombre, DocumentoCliente = e.Cliente.NumDoc,
+        IdEstadoServicio = e.IdEstadoServicio,
+        Cliente = e.Cliente.Nombre, DocumentoCliente = e.Cliente.NumDoc, ClienteActivo = e.Cliente.Activo,
         Marca = e.Marca.Nombre, Categoria = e.CategoriaDispositivo.Nombre,
+        EstadoServicio = e.EstadoServicio.Nombre,
         Modelo = e.Modelo, Serial = e.Serial, SerialGenerado = e.SerialGenerado, Descripcion = e.Descripcion,
         Activo = e.Activo, TieneOrdenes = e.OrdenesServicio.Any(),
         CreatedAt = e.CreatedAt, UpdatedAt = e.UpdatedAt,
@@ -53,6 +55,51 @@ public sealed class EquipoRepository(ApplicationDbContext context) : GenericRepo
 
     public Task<EquipoDto?> GetDetalleAsync(int id) =>
         _dbSet.AsNoTracking().Where(e => e.IdEquipo == id).Select(Proyeccion).SingleOrDefaultAsync();
+
+    public async Task<PagedResult<EquipoListadoDto>> ListarAsync(string? termino, int pagina, CancellationToken ct)
+    {
+        var query = _dbSet.AsNoTracking();
+        if (termino is not null)
+            query = query.Where(e => (e.Serial != null && e.Serial.StartsWith(termino)) ||
+                e.Modelo.StartsWith(termino) || e.Marca.Nombre.StartsWith(termino) ||
+                e.Cliente.Nombre.StartsWith(termino) || e.Cliente.NumDoc.StartsWith(termino));
+        return new PagedResult<EquipoListadoDto>
+        {
+            TotalCount = await query.CountAsync(ct),
+            Items = await query.OrderBy(e => e.Modelo).ThenBy(e => e.IdEquipo)
+                .Skip((pagina - 1) * 25).Take(25)
+                .Select(e => new EquipoListadoDto(e.IdEquipo, e.IdCliente, e.Cliente.Nombre, e.Cliente.NumDoc,
+                    e.Marca.Nombre, e.Modelo, e.Serial, e.EstadoServicio.Nombre,
+                    e.Activo, e.Cliente.Activo)).ToListAsync(ct)
+        };
+    }
+
+    public async Task<EquipoDetalleDto?> HojaDeVidaAsync(int id, int pagina, CancellationToken ct)
+    {
+        var equipo = await _dbSet.AsNoTracking().Where(e => e.IdEquipo == id)
+            .Select(Proyeccion).SingleOrDefaultAsync(ct);
+        if (equipo is null) return null;
+        var ordenes = _context.OrdenesServicio.AsNoTracking().Where(o => o.IdEquipo == id);
+        var total = await ordenes.CountAsync(ct);
+        var historial = await ordenes.OrderByDescending(o => o.FechaIngreso).ThenByDescending(o => o.IdOrdenServicio)
+            .Skip((pagina - 1) * 25).Take(25)
+            .Select(o => new OrdenEquipoDto(o.IdOrdenServicio, o.Codigo, o.FechaIngreso, o.Equipo.EstadoServicio.Nombre))
+            .ToListAsync(ct);
+        return new(equipo, historial, total);
+    }
+
+    public async Task<PagedResult<EquipoDto>> GetPorClienteAsync(int idCliente, int pagina, CancellationToken cancellationToken)
+    {
+        var equipos = _dbSet.AsNoTracking().Where(e => e.IdCliente == idCliente);
+        const int tamano = 25;
+        return new PagedResult<EquipoDto>
+        {
+            TotalCount = await equipos.CountAsync(cancellationToken),
+            Items = await equipos.OrderByDescending(e => e.IdEquipo)
+                .Skip((Math.Clamp(pagina, 1, 1000) - 1) * tamano).Take(tamano)
+                .Select(Proyeccion).ToListAsync(cancellationToken)
+        };
+    }
     public Task<bool> SerialExisteAsync(string serial, int? exceptoId) =>
         _dbSet.AnyAsync(e => e.Serial == serial && (!exceptoId.HasValue || e.IdEquipo != exceptoId));
     public Task<bool> TieneOrdenesAsync(int id) => _context.OrdenesServicio.AnyAsync(o => o.IdEquipo == id);

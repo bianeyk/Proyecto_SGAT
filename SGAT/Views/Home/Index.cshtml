@@ -1,8 +1,148 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿@using SGAT.Domain.Constants
+@{
+    ViewData["Title"] = "Inicio";
+    var esAdmin = User.IsInRole(RolesSistema.Administrador);
+    var esAdminOGerente = esAdmin || User.IsInRole(RolesSistema.Gerente);
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="py-4">
+    <div class="mb-4">
+        <span class="text-uppercase text-primary fw-semibold small">Panel principal</span>
+        <h1 class="h2 fw-bold text-dark mb-1">Bienvenido a SGAT</h1>
+        <p class="text-muted mb-0">Sistema Gestor de Activos Tecnológicos. Selecciona un módulo para continuar.</p>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-sm-6 col-lg-4">
+            <a asp-controller="Tecnico" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                <div class="d-flex align-items-start gap-3">
+                    <span class="sg-home-icon bg-primary bg-opacity-10 text-primary flex-shrink-0">
+                        <i class="bi bi-tools" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                        <h2 class="h6 fw-semibold text-dark mb-1">Taller Técnico</h2>
+                        <p class="small text-muted mb-0">Diagnósticos, seguimiento de bitácora y cierre de reparaciones.</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-4">
+            <a asp-controller="OrdenesServicio" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                <div class="d-flex align-items-start gap-3">
+                    <span class="sg-home-icon bg-info bg-opacity-10 text-info flex-shrink-0">
+                        <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                        <h2 class="h6 fw-semibold text-dark mb-1">Órdenes de servicio</h2>
+                        <p class="small text-muted mb-0">Registro, consulta, historial y cambios de estado de órdenes.</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-4">
+            <a asp-controller="Clientes" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                <div class="d-flex align-items-start gap-3">
+                    <span class="sg-home-icon bg-success bg-opacity-10 text-success flex-shrink-0">
+                        <i class="bi bi-people" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                        <h2 class="h6 fw-semibold text-dark mb-1">Clientes</h2>
+                        <p class="small text-muted mb-0">Directorio de clientes, datos de contacto y equipos asociados.</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-4">
+            <a asp-controller="Equipos" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                <div class="d-flex align-items-start gap-3">
+                    <span class="sg-home-icon bg-secondary bg-opacity-10 text-secondary flex-shrink-0">
+                        <i class="bi bi-laptop" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                        <h2 class="h6 fw-semibold text-dark mb-1">Equipos</h2>
+                        <p class="small text-muted mb-0">Hoja de vida, seriales e historial de servicios por dispositivo.</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        @if (esAdminOGerente)
+        {
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a asp-controller="Facturas" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <span class="sg-home-icon bg-primary bg-opacity-10 text-primary flex-shrink-0">
+                            <i class="bi bi-receipt" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h2 class="h6 fw-semibold text-dark mb-1">Facturas</h2>
+                            <p class="small text-muted mb-0">Emisión, gestión de facturas locales y facturación electrónica Factus.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a asp-controller="Productos" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <span class="sg-home-icon bg-warning bg-opacity-10 text-warning flex-shrink-0">
+                            <i class="bi bi-box-seam" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h2 class="h6 fw-semibold text-dark mb-1">Productos</h2>
+                            <p class="small text-muted mb-0">Catálogo de repuestos, precios y alertas de stock mínimo.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a asp-controller="Marcas" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <span class="sg-home-icon bg-primary bg-opacity-10 text-primary flex-shrink-0">
+                            <i class="bi bi-tags" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h2 class="h6 fw-semibold text-dark mb-1">Marcas y Categorías</h2>
+                            <p class="small text-muted mb-0">Administración de marcas comerciales y catálogos del sistema.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        }
+
+        @if (esAdmin)
+        {
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a asp-controller="Usuarios" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <span class="sg-home-icon bg-danger bg-opacity-10 text-danger flex-shrink-0">
+                            <i class="bi bi-person-gear" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h2 class="h6 fw-semibold text-dark mb-1">Usuarios y Roles</h2>
+                            <p class="small text-muted mb-0">Control de cuentas, estados de acceso y perfiles del sistema.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a asp-controller="Proveedores" asp-action="Index" class="card sg-home-card bg-white text-decoration-none h-100 p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <span class="sg-home-icon bg-success bg-opacity-10 text-success flex-shrink-0">
+                            <i class="bi bi-truck" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h2 class="h6 fw-semibold text-dark mb-1">Proveedores</h2>
+                            <p class="small text-muted mb-0">Gestión de proveedores, contactos comerciales y estado activo.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
 </div>

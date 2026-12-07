@@ -13,5 +13,10 @@ namespace SGAT.Application.DTOs.Factura
         public string Descripcion { get; set; } = string.Empty;
         public int Cantidad { get; set; }
         public decimal PrecioUnitario { get; set; }
+        public decimal ValorImpuesto { get; set; }
+        public string CodigoUnidadMedida { get; set; } = "94";
+        public string CodigoEstandar { get; set; } = "999";
+        public string CodigoImpuesto { get; set; } = "01";
+        public decimal TarifaImpuesto { get; set; } = 19m;
     }
 }

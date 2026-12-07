@@ -5,7 +5,7 @@ using SGAT.Infrastructure.Data;
 
 namespace SGAT.Infrastructure.Repositories
 {
-    public class OrdenServicioRepository : GenericRepository<OrdenServicio>, IOrdenServicioRepository
+    public partial class OrdenServicioRepository : GenericRepository<OrdenServicio>, IOrdenServicioRepository
     {
         public OrdenServicioRepository(ApplicationDbContext context) : base(context)
         {
@@ -21,7 +21,8 @@ namespace SGAT.Infrastructure.Repositories
             return await _dbSet
                 .Include(o => o.Equipo)
                 .Include(o => o.UsuarioCrea)
-                .Include(o => o.EstadoServicio)
+                .Include(o => o.Equipo)
+                    .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.Detalles)
                 .Include(o => o.DetallesProducto)
                     .ThenInclude(dp => dp.Producto)
@@ -40,7 +41,6 @@ namespace SGAT.Infrastructure.Repositories
                     ? o.GarantiaCliente.FacturaDetalle.Factura.IdCliente == idCliente
                     : o.Equipo != null && o.Equipo.IdCliente == idCliente)
                 .Include(o => o.Equipo)
-                .Include(o => o.EstadoServicio)
                 .OrderByDescending(o => o.FechaIngreso)
                 .ToListAsync();
         }
@@ -48,8 +48,9 @@ namespace SGAT.Infrastructure.Repositories
         public async Task<IEnumerable<OrdenServicio>> GetByEstadoAsync(int idEstado)
         {
             return await _dbSet
-                .Where(o => o.IdEstadoServicio == idEstado)
+                .Where(o => o.Equipo.IdEstadoServicio == idEstado)
                 .Include(o => o.Equipo)
+                    .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
                 .OrderByDescending(o => o.FechaIngreso)
                 .ToListAsync();
@@ -60,15 +61,14 @@ namespace SGAT.Infrastructure.Repositories
             return await _dbSet
                 .Where(o => o.IdUsuarioCrea == idUsuario)
                 .Include(o => o.Equipo)
-                .Include(o => o.EstadoServicio)
+                    .ThenInclude(e => e.EstadoServicio)
                 .OrderByDescending(o => o.FechaIngreso)
                 .ToListAsync();
         }
 
-        public async Task<string> GenerarCodigoAsync()
+        public Task<string> GenerarCodigoAsync()
         {
-            var count = await _dbSet.CountAsync();
-            return $"OS-{(count + 1):D6}";
+            return Task.FromResult($"OS-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))}");
         }
     }
 }

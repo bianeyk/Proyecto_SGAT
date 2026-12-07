@@ -4,107 +4,134 @@
 @{
     ViewData["Title"] = "Administración de Roles";
 }
-<div class="container mt-4">
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>Administración de Roles</h2>
+<div class="py-3">
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a asp-controller="Usuarios" asp-action="Index" class="text-decoration-none">Usuarios</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Roles</li>
+        </ol>
+    </nav>
 
-        <a asp-action="Create" class="btn btn-primary">
-            Nuevo Rol
-        </a>
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h1 class="h3 fw-bold text-dark mb-0">
+                <i class="bi bi-shield-lock text-primary me-2" aria-hidden="true"></i>Administración de Roles
+            </h1>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="Usuarios" asp-action="Index" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a Usuarios
+            </a>
+            <a asp-action="Create" class="btn btn-primary d-inline-flex align-items-center gap-2">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo Rol
+            </a>
+        </div>
     </div>
 
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-danger">
-            @TempData["Error"]
+        <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <span>@TempData["Error"]</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
     }
     @if (TempData["Success"] != null)
     {
-        <div class="alert alert-success">
-            @TempData["Success"]
+        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="status">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <span>@TempData["Success"]</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
     }
-    <table class="table table-striped table-bordered">
-        <thead>
-            <tr>
-                <th>Nombre</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-            </tr>
-        </thead>
 
-        <tbody>
-            @foreach (var rol in Model)
-            {
-                <tr>
-                    <td>@rol.Nombre</td>
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-secondary small text-uppercase">
+                    <tr>
+                        <th class="ps-3">Nombre</th>
+                        <th>Estado</th>
+                        <th class="text-end pe-3">Acciones</th>
+                    </tr>
+                </thead>
 
-                    <td>
-                        @if (rol.Activo)
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="3" class="text-center text-muted py-5">
+                                <i class="bi bi-shield display-6 d-block mb-2" aria-hidden="true"></i>
+                                <p class="mb-3">No hay roles registrados en el sistema.</p>
+                                <a asp-action="Create" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Crear primer rol
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var rol in Model)
                         {
-                            <span class="badge bg-success">Activo</span>
+                            <tr>
+                                <td class="ps-3 fw-semibold">@rol.Nombre</td>
+                                <td>
+                                    @if (rol.Activo)
+                                    {
+                                        <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">
+                                            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Activo
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                            <i class="bi bi-dash-circle me-1" aria-hidden="true"></i>Inactivo
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-end pe-3 text-nowrap">
+                                    @if (rol.Activo &&
+                                        string.Equals(
+                                            rol.Nombre,
+                                            RolesSistema.Administrador,
+                                            StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="text-muted small">
+                                            <i class="bi bi-lock me-1" aria-hidden="true"></i>Rol protegido
+                                        </span>
+                                    }
+                                    else if (rol.Activo)
+                                    {
+                                        <form asp-action="Inactivar"
+                                              method="post"
+                                              class="d-inline"
+                                              data-confirmacion="¿Desea inactivar el rol '@rol.Nombre'? Los usuarios con este rol perderán acceso mientras esté inactivo.">
+                                            <input type="hidden" name="id" value="@rol.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+                                                <i class="bi bi-dash-circle" aria-hidden="true"></i> Inactivar
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="Activar"
+                                              method="post"
+                                              class="d-inline"
+                                              data-confirmacion="¿Desea activar el rol '@rol.Nombre'?">
+                                            <input type="hidden" name="id" value="@rol.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1">
+                                                <i class="bi bi-check-circle" aria-hidden="true"></i> Activar
+                                            </button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
                         }
-                        else
-                        {
-                            <span class="badge bg-danger">Inactivo</span>
-                        }
-                    </td>
-
-                    <td>
-                        @if (rol.Activo &&
-                            string.Equals(
-                                rol.Nombre,
-                                RolesSistema.Administrador,
-                                StringComparison.OrdinalIgnoreCase))
-                        {
-                            <span class="text-muted">
-                                Rol protegido
-                            </span>
-                        }
-                        else if (rol.Activo)
-                        {
-                            <form asp-action="Inactivar"
-                                  method="post"
-                                  class="d-inline">
-
-                                @Html.AntiForgeryToken()
-
-                                <input type="hidden"
-                                       name="id"
-                                       value="@rol.Id" />
-
-                                <button type="submit"
-                                        class="btn btn-sm btn-danger">
-                                    Inactivar
-                                </button>
-
-                            </form>
-                        }
-                        else
-                        {
-                            <form asp-action="Activar"
-                                  method="post"
-                                  class="d-inline">
-
-                                @Html.AntiForgeryToken()
-
-                                <input type="hidden"
-                                       name="id"
-                                       value="@rol.Id" />
-
-                                <button type="submit"
-                                        class="btn btn-sm btn-success">
-                                    Activar
-                                </button>
-
-                            </form>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>

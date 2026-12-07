@@ -12,5 +12,10 @@ namespace SGAT.Application.Interfaces.Repositories
         Task<IEnumerable<Factura>> GetByClienteAsync(int idCliente);
         Task<IEnumerable<Factura>> GetPendientesAsync();
         Task<string> GenerarNumeroFacturaAsync();
+        Task<IReadOnlyList<Factura>> GetTodasConDetallesAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<Cliente>> GetClientesActivosAsync(CancellationToken cancellationToken);
+        Task<IReadOnlyList<Producto>> GetProductosActivosAsync(CancellationToken cancellationToken);
+        Task<Cliente?> GetClienteActivoAsync(int idCliente, CancellationToken cancellationToken);
+        Task PersistirAsync(Factura factura, CancellationToken cancellationToken);
     }
 }
