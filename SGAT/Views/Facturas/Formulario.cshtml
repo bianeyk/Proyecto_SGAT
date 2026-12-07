@@ -77,8 +77,15 @@
                 </div>
                 <div class="col-md-3"><label asp-for="CodigoOrganizacionLegal">Organización</label>
                     <select asp-for="CodigoOrganizacionLegal" class="form-select"><option value="2">Persona natural</option><option value="1">Persona jurídica</option></select></div>
-                <div class="col-md-3"><label asp-for="CodigoMunicipioCliente">Código municipio</label><input asp-for="CodigoMunicipioCliente" class="form-control" /></div>
-                <div class="col-md-3"><label asp-for="CodigoTributoCliente">Código tributo</label><input asp-for="CodigoTributoCliente" class="form-control" /></div>
+                <div class="col-md-3">
+                    <label for="municipioFactusSelector">Municipio</label>
+                    <select id="municipioFactusSelector" class="form-select">
+                        <option value="">Selecciona un municipio...</option>
+                    </select>
+                    <input asp-for="CodigoMunicipioCliente" type="hidden" />
+                    <small class="form-text">Selecciona el municipio del cliente. Ejemplo: Bucaramanga (68001).</small>
+                </div>
+                <div class="col-md-3"><label asp-for="CodigoTributoCliente">Código tributo</label><select asp-for="CodigoTributoCliente" class="form-select"><option value="ZZ">ZZ - No aplica</option><option value="01">01 - Responsable de IVA</option></select></div>
                 <div class="col-md-4 campo-juridica"><label asp-for="RazonSocialCliente">Razón social</label><input asp-for="RazonSocialCliente" class="form-control" /></div>
                 <div class="col-md-4 campo-natural"><label asp-for="NombresCliente">Nombres</label><input asp-for="NombresCliente" class="form-control" /></div>
                 <div class="col-md-4 campo-natural"><label asp-for="ApellidosCliente">Apellidos</label><input asp-for="ApellidosCliente" class="form-control" /></div>

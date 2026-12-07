@@ -4,11 +4,12 @@ using Microsoft.AspNetCore.Mvc;
 using SGAT.Application.DTOs.Factura;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Web.ViewModels.Factura;
+using System.ComponentModel.DataAnnotations;
 
 namespace SGAT.Web.Controllers;
 
 [Authorize(Roles = "Administrador,Gerente")]
-public sealed class FacturasController(IFacturaService facturas) : Controller
+public sealed class FacturasController(IFacturaService facturas, IFactusService? factus = null) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index() => View(await facturas.GetTodasAsync());
@@ -72,6 +73,50 @@ public sealed class FacturasController(IFacturaService facturas) : Controller
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
         { TempData["Error"] = ex.Message; }
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> EnviarCorreo(int id, string email)
+    {
+        if (factus is null)
+        {
+            TempData["Error"] = "El servicio de Factus no está disponible.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (!new EmailAddressAttribute().IsValid(email))
+        {
+            TempData["Error"] = "Ingresa un correo electrónico válido.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var factura = await facturas.GetByIdAsync(id);
+        if (factura is null) return NotFound();
+        if (factura.FacturaElectronicaEstado != "VALIDADA" ||
+            string.IsNullOrWhiteSpace(factura.NumeroFacturaFactus))
+        {
+            TempData["Error"] = "Solo puedes enviar facturas electrónicas validadas por Factus.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        try
+        {
+            var respuesta = await factus.EnviarCorreoAsync(
+                factura.NumeroFacturaFactus,
+                new EnviarCorreoFactusDto(email.Trim()),
+                HttpContext.RequestAborted);
+
+            TempData[respuesta.CodigoHttp is >= 200 and < 300 ? "Success" : "Error"] =
+                respuesta.CodigoHttp is >= 200 and < 300
+                    ? $"Factura enviada a {email.Trim()}."
+                    : "Factus no pudo enviar la factura. Revisa la respuesta de Factus.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
         return RedirectToAction(nameof(Details), new { id });
     }
 

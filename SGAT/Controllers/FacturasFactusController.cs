@@ -311,7 +311,29 @@ public sealed class FacturasFactusController(IFactusService factus) : Controller
     public async Task<IActionResult> DescargarPdfAsync([FromRoute] string numero, CancellationToken cancellationToken)
     {
         var respuesta = await factus.DescargarPdfAsync(numero, cancellationToken);
-        return StatusCode(respuesta.CodigoHttp, respuesta.Contenido);
+        if (respuesta.CodigoHttp < 200 || respuesta.CodigoHttp >= 300)
+            return StatusCode(respuesta.CodigoHttp, respuesta.Contenido);
+
+        if (!respuesta.Contenido.TryGetProperty("data", out var datos) ||
+            !datos.TryGetProperty("pdf_base_64_encoded", out var contenidoPdf) ||
+            contenidoPdf.ValueKind != JsonValueKind.String)
+            return StatusCode(502, new { message = "Factus no devolvió un PDF válido." });
+
+        try
+        {
+            var bytes = Convert.FromBase64String(contenidoPdf.GetString()!);
+            var nombre = datos.TryGetProperty("file_name", out var archivo) &&
+                         archivo.ValueKind == JsonValueKind.String &&
+                         !string.IsNullOrWhiteSpace(archivo.GetString())
+                ? archivo.GetString()!
+                : $"factura-{numero}";
+
+            return File(bytes, "application/pdf", $"{nombre}.pdf");
+        }
+        catch (FormatException)
+        {
+            return StatusCode(502, new { message = "Factus devolvió un contenido PDF inválido." });
+        }
     }
 
     [HttpPost("{numero}/enviar-correo")]
