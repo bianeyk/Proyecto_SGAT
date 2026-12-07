@@ -39,6 +39,29 @@
     actualizarOrganizacion();
     if (opcion.checked) abrir();
 
+    const municipio = document.getElementById('municipioFactusSelector');
+    const codigoMunicipio = document.getElementById('CodigoMunicipioCliente');
+    if (municipio && codigoMunicipio) {
+        fetch('/data/factus-municipios.json')
+            .then(respuesta => respuesta.ok ? respuesta.json() : Promise.reject())
+            .then(datos => {
+                const municipios = Array.isArray(datos) ? datos : datos.municipalities;
+                municipios
+                    .sort((a, b) => `${a.department?.name} ${a.name}`.localeCompare(`${b.department?.name} ${b.name}`))
+                    .forEach(item => {
+                        const opcionMunicipio = document.createElement('option');
+                        opcionMunicipio.value = item.code;
+                        opcionMunicipio.textContent = `${item.name} — ${item.department?.name} (${item.code})`;
+                        municipio.append(opcionMunicipio);
+                    });
+                municipio.value = codigoMunicipio.value;
+            })
+            .catch(() => {
+                municipio.innerHTML = '<option value="">No se pudo cargar el catálogo</option>';
+            });
+        municipio.addEventListener('change', () => { codigoMunicipio.value = municipio.value; });
+    }
+
     const lineas = document.getElementById('lineas');
     const plantilla = lineas.querySelector('.linea')?.cloneNode(true);
     const reindexar = () => {

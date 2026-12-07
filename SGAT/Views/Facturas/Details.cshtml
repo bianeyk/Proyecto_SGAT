@@ -41,6 +41,24 @@
         <details class="mb-3"><summary>Respuesta Factus</summary><pre class="text-wrap">@Model.RespuestaFactus</pre></details>
     }
     <a asp-action="Index" class="btn btn-secondary">Volver</a>
+    @if (Model.FacturaElectronicaEstado == "VALIDADA" && !string.IsNullOrWhiteSpace(Model.NumeroFacturaFactus))
+    {
+        <a href="/api/factus/facturas/@Uri.EscapeDataString(Model.NumeroFacturaFactus)/descargar-pdf"
+           class="btn btn-danger" target="_blank" rel="noopener">
+            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i> Descargar PDF
+        </a>
+        <form asp-action="EnviarCorreo" asp-route-id="@Model.IdFactura" method="post"
+              class="d-inline-flex align-items-center gap-2 mt-2 mt-sm-0">
+            @Html.AntiForgeryToken()
+            <label for="emailFactura" class="visually-hidden">Correo destinatario</label>
+            <input id="emailFactura" name="email" type="email" class="form-control"
+                   placeholder="correo@ejemplo.com" required autocomplete="email"
+                   aria-label="Correo destinatario" />
+            <button type="submit" class="btn btn-primary text-nowrap">
+                <i class="bi bi-envelope me-1" aria-hidden="true"></i> Enviar correo
+            </button>
+        </form>
+    }
     @if (Model.Estado != "ANULADA" && Model.FacturaElectronicaEstado != "VALIDADA")
     {
         <a asp-action="Edit" asp-route-id="@Model.IdFactura" class="btn btn-outline-primary">Editar</a>

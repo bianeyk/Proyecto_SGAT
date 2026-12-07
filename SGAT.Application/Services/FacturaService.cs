@@ -185,10 +185,10 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
             email = clienteFactura.Email ?? "",
             phone = clienteFactura.Telefono,
             legal_organization_code = dto.CodigoOrganizacionLegal,
-            tribute_code = dto.CodigoTributoCliente,
+            tribute_code = dto.CodigoTributoCliente.Trim().ToUpperInvariant(),
             country_code = "CO",
             responsibilities = new[] { dto.ResponsabilidadesCliente },
-            municipality_code = dto.CodigoMunicipioCliente
+            municipality_code = dto.CodigoMunicipioCliente.Trim()
         };
         var items = dto.Detalles.Select((detalle, indice) => new
         {
@@ -306,6 +306,10 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
             dto.Detalles.Any(d => string.IsNullOrWhiteSpace(d.CodigoUnidadMedida) ||
                 string.IsNullOrWhiteSpace(d.CodigoEstandar) || string.IsNullOrWhiteSpace(d.CodigoImpuesto)))
             throw new ArgumentException("Completa los códigos fiscales requeridos por Factus.");
+        if (dto.CodigoTributoCliente.Trim().ToUpperInvariant() is not ("ZZ" or "01"))
+            throw new ArgumentException("El código de tributo debe ser ZZ (no aplica) o 01 (IVA).");
+        if (!System.Text.RegularExpressions.Regex.IsMatch(dto.CodigoMunicipioCliente.Trim(), @"^\d{5}$"))
+            throw new ArgumentException("El código de municipio debe ser un código DIVIPOLA válido de 5 dígitos.");
         if (dto.FormaPagoFactus == "2" &&
             (!DateOnly.TryParse(dto.FechaVencimiento, out var vencimiento) ||
              vencimiento < DateOnly.FromDateTime(dto.FechaFactura)))

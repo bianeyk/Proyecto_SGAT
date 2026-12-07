@@ -12,6 +12,8 @@
     var activosPagina = clientesPagina.Count(c => c.Activo);
     var inactivosPagina = clientesPagina.Count - activosPagina;
     var hayMultiplesPaginas = ViewData["TotalPaginas"] is int tp && tp > 1;
+    var totalPaginas = ViewData["TotalPaginas"] is int paginas ? paginas : 1;
+    var paginaActual = ViewData["PaginaActual"] is int pagina ? pagina : 1;
 }
 
 @section Styles {
@@ -19,9 +21,14 @@
     <link rel="stylesheet" href="~/css/clientes/index.css" asp-append-version="true" />
 }
 
-<div class="sg-modulo sg-clientes mx-auto mt-3 mb-5">
+<div class="page-container sg-modulo sg-clientes mt-3 mb-5">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index" class="text-decoration-none">Inicio</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Clientes</li>
+        </ol>
+    </nav>
 
-    @* Encabezado *@
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
         <div>
             <h1 class="sg-titulo">Clientes</h1>
@@ -36,12 +43,14 @@
                 }
             </p>
         </div>
-        @if (total > 0 || hayBusqueda)
-        {
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Create" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+                <i class="bi bi-person-plus" aria-hidden="true"></i> Nuevo cliente
+            </a>
             <a asp-action="Create" class="btn sg-btn-primario">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i> Crear cliente
             </a>
-        }
+        </div>
     </div>
 
     @* Mensajes *@
@@ -62,43 +71,59 @@
         </div>
     }
 
-    @* Barra de herramientas *@
     @if (total > 0 || hayBusqueda)
     {
-        <div class="sg-toolbar">
-            <form asp-action="Index" method="get" class="sg-buscador" role="search">
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <input type="search" name="termino" value="@termino"
-                       maxlength="100"
-                       placeholder="Buscar por documento, nombre, correo o teléfono"
-                       aria-label="Buscar clientes" />
-                @if (hayBusqueda)
-                {
-                    <a asp-action="Index" class="sg-limpiar" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
-                        <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
-                    </a>
-                }
-                <button type="submit" class="sg-buscar">Buscar</button>
-            </form>
-
-            @if (clientesPagina.Count > 0)
-            {
-                <div class="sg-segmentos" role="group"
-                     aria-label="@(hayMultiplesPaginas ? "Filtrar clientes de esta página por estado" : "Filtrar por estado")"
-                     title="@(hayMultiplesPaginas ? "Filtra los clientes visibles en la página actual" : null)"
-                     id="filtroEstado" data-tabla="tablaClientes">
-                    <button type="button" data-filtro="todos" aria-pressed="true">
-                        Todos <span class="sg-cuenta">@clientesPagina.Count</span>
-                    </button>
-                    <button type="button" data-filtro="activo" aria-pressed="false">
-                        Activos <span class="sg-cuenta">@activosPagina</span>
-                    </button>
-                    <button type="button" data-filtro="inactivo" aria-pressed="false">
-                        Inactivos <span class="sg-cuenta">@inactivosPagina</span>
-                    </button>
-                </div>
-            }
+        <div class="sg-stats mt-4">
+            <div class="sg-stat sg-stat-destacado">
+                <div class="sg-stat-icon sg-stat-icon-primary"><i class="bi bi-people" aria-hidden="true"></i></div>
+                <div><span class="sg-stat-label">Total de clientes</span><strong class="sg-stat-value">@total</strong></div>
+                <span class="sg-stat-meta">Registrados</span>
+            </div>
+            <div class="sg-stat">
+                <div class="sg-stat-icon sg-stat-icon-success"><i class="bi bi-check-lg" aria-hidden="true"></i></div>
+                <div><span class="sg-stat-label">Clientes activos</span><strong class="sg-stat-value">@(ViewData["TotalActivos"] ?? activosPagina)</strong></div>
+                <span class="sg-stat-meta text-success">Disponibles</span>
+            </div>
+            <div class="sg-stat">
+                <div class="sg-stat-icon sg-stat-icon-danger"><i class="bi bi-person-x" aria-hidden="true"></i></div>
+                <div><span class="sg-stat-label">Clientes inactivos</span><strong class="sg-stat-value">@(ViewData["TotalInactivos"] ?? inactivosPagina)</strong></div>
+                <span class="sg-stat-meta">Sin actividad</span>
+            </div>
+            <div class="sg-stat">
+                <div class="sg-stat-icon sg-stat-icon-info"><i class="bi bi-activity" aria-hidden="true"></i></div>
+                <div><span class="sg-stat-label">Página actual</span><strong class="sg-stat-value">@ViewData["PaginaActual"]</strong></div>
+                <span class="sg-stat-meta">de @ViewData["TotalPaginas"]</span>
+            </div>
         </div>
+
+        @if (clientesPagina.Count > 0)
+        {
+            <div class="sg-panel sg-clientes-panel mt-3">
+                <div class="sg-clientes-tabs" role="group"
+                     aria-label="@(hayMultiplesPaginas ? "Filtrar clientes de esta página por estado" : "Filtrar por estado")"
+                     id="filtroEstado" data-tabla="tablaClientes">
+                    <button type="button" data-filtro="todos" aria-pressed="true">Todos <span class="sg-cuenta">@clientesPagina.Count</span></button>
+                    <button type="button" data-filtro="activo" aria-pressed="false">Activos <span class="sg-cuenta">@activosPagina</span></button>
+                    <button type="button" data-filtro="inactivo" aria-pressed="false">Inactivos <span class="sg-cuenta">@inactivosPagina</span></button>
+                </div>
+                <div class="sg-clientes-search">
+                    <form asp-action="Index" method="get" class="sg-buscador flex-grow-1" role="search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" name="termino" value="@termino" maxlength="100"
+                               placeholder="Buscar por documento, nombre, correo o teléfono"
+                               aria-label="Buscar clientes" />
+                        @if (hayBusqueda)
+                        {
+                            <a asp-action="Index" class="sg-limpiar" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
+                                <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+                            </a>
+                        }
+                        <button type="submit" class="sg-buscar">Buscar</button>
+                    </form>
+                    <span class="sg-filter-badge"><i class="bi bi-funnel" aria-hidden="true"></i> Filtros <b>0</b></span>
+                </div>
+            </div>
+        }
     }
 
     @if (!clientesPagina.Any())
@@ -209,61 +234,38 @@
             </div>
 
             <div class="sg-pie" id="pieTabla" aria-live="polite">
-                Mostrando <strong id="visibles">@clientesPagina.Count</strong> de @total @(total == 1 ? "cliente" : "clientes")@(hayMultiplesPaginas ? " (página actual)" : "")
+                <span>Mostrando <strong id="visibles">@clientesPagina.Count</strong> de @total @(total == 1 ? "cliente" : "clientes")</span>
+                <nav class="clientes-paginacion" aria-label="Paginación de clientes">
+                    <span class="clientes-pagina-texto">Página @paginaActual de @totalPaginas</span>
+                    @if (paginaActual <= 1)
+                    {
+                        <span class="clientes-pagina-boton disabled" aria-disabled="true" aria-label="Página anterior">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                        </span>
+                    }
+                    else
+                    {
+                        <a class="clientes-pagina-boton" asp-action="Index" asp-route-termino="@termino"
+                           asp-route-pagina="@(paginaActual - 1)" aria-label="Página anterior">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                        </a>
+                    }
+                    @if (paginaActual >= totalPaginas)
+                    {
+                        <span class="clientes-pagina-boton disabled" aria-disabled="true" aria-label="Página siguiente">
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </span>
+                    }
+                    else
+                    {
+                        <a class="clientes-pagina-boton" asp-action="Index" asp-route-termino="@termino"
+                           asp-route-pagina="@(paginaActual + 1)" aria-label="Página siguiente">
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </a>
+                    }
+                </nav>
             </div>
         </div>
-    }
-
-    @if (ViewData["TotalPaginas"] is int totalPaginas && totalPaginas > 1)
-    {
-        var paginaActual = (int)(ViewData["PaginaActual"] ?? 1);
-        <nav class="mt-3" aria-label="Paginación de clientes">
-            <ul class="pagination justify-content-center flex-wrap">
-                @if (paginaActual <= 1)
-                {
-                    <li class="page-item disabled">
-                        <span class="page-link" aria-disabled="true">
-                            <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
-                        </span>
-                    </li>
-                }
-                else
-                {
-                    <li class="page-item">
-                        <a class="page-link"
-                           asp-action="Index"
-                           asp-route-termino="@termino"
-                           asp-route-pagina="@(paginaActual - 1)">
-                            <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
-                        </a>
-                    </li>
-                }
-
-                <li class="page-item active">
-                    <span class="page-link" aria-current="page">Página @paginaActual de @totalPaginas</span>
-                </li>
-
-                @if (paginaActual >= totalPaginas)
-                {
-                    <li class="page-item disabled">
-                        <span class="page-link" aria-disabled="true">
-                            Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                        </span>
-                    </li>
-                }
-                else
-                {
-                    <li class="page-item">
-                        <a class="page-link"
-                           asp-action="Index"
-                           asp-route-termino="@termino"
-                           asp-route-pagina="@(paginaActual + 1)">
-                            Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                        </a>
-                    </li>
-                }
-            </ul>
-        </nav>
     }
 </div>
 

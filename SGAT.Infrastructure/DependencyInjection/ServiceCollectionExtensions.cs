@@ -59,6 +59,7 @@ namespace SGAT.Infrastructure.DependencyInjection
             services.AddScoped<IInventarioGarantiasRepository, InventarioGarantiasRepository>();
             services.AddScoped<ICambiosGarantiasRepository, CambiosGarantiasRepository>();
             services.AddScoped<ISerialInternoGarantias, SerialInternoGarantias>();
+            services.AddScoped<IEmpresaRepository, EmpresaRepository>();
 
             return services;
         }

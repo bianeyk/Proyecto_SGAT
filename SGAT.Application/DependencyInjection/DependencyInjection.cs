@@ -24,6 +24,7 @@ namespace SGAT.Application.DependencyInjection
             services.AddScoped<IProveedorService, ProveedorService>();
             services.AddScoped<IGestionGarantiasService, GestionGarantiasService>();
             services.AddScoped<ConsultaGarantiasService>();
+            services.AddScoped<IEmpresaService, EmpresaService>();
             //services.AddScoped<IOrdenServicioService, OrdenServicioService>();// Falta implementación
             // services.AddScoped<IPasswordHasher, PasswordHasher>(); // Falta implementación
 
