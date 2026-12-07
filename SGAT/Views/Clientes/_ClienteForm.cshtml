@@ -1,99 +1,74 @@
 @model SGAT.Web.ViewModels.Cliente.ClienteViewModel
 
-@if (ViewData["EsEdicion"] is not true)
-{
-    <div class="mb-3">
-        <label asp-for="NumDocumento" class="form-label"></label>
-        <span class="text-danger" aria-hidden="true">*</span>
-
-        <input asp-for="NumDocumento"
-               class="form-control"
-               maxlength="15"
-               inputmode="numeric"
-               pattern="[0-9]*"
-               placeholder="Ej. 1020304050"
-               autocomplete="off"
-               data-validacion="solo-numeros" />
-
-        <span asp-validation-for="NumDocumento" class="text-danger small d-block mt-1"></span>
+<section class="cliente-form-seccion" aria-labelledby="identificacionTitulo">
+    <h2 id="identificacionTitulo" class="cliente-form-titulo"><span class="cliente-form-icono"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>Identificación</h2>
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <label asp-for="NumDocumento" class="form-label">Número de documento <span class="text-danger">*</span></label>
+            <div class="input-group cliente-input-group">
+                <span class="input-group-text"><i class="bi bi-card-text" aria-hidden="true"></i></span>
+                @if (ViewData["EsEdicion"] is true)
+                {
+                    <input asp-for="NumDocumento" class="form-control bg-light text-muted" readonly />
+                }
+                else
+                {
+                    <input asp-for="NumDocumento" class="form-control" maxlength="15" inputmode="numeric" pattern="[0-9]*"
+                           placeholder="Ej. 1020304050" autocomplete="off" data-validacion="solo-numeros" />
+                }
+            </div>
+            <span asp-validation-for="NumDocumento" class="text-danger small d-block mt-1"></span>
+            <span class="form-text">Solo números. @(ViewData["EsEdicion"] is true ? "No puede modificarse después del registro." : "Máximo 15 dígitos.")</span>
+        </div>
+        <div class="col-12 col-md-6">
+            <label asp-for="Nombre" class="form-label">Nombre completo <span class="text-danger">*</span></label>
+            <div class="input-group cliente-input-group"><span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span><input asp-for="Nombre" class="form-control" maxlength="250" placeholder="Ej. María Fernanda Gómez" autocomplete="name" data-validacion="nombre-cliente" /></div>
+            <span asp-validation-for="Nombre" class="text-danger small d-block mt-1"></span>
+        </div>
     </div>
-}
+</section>
 
-<div class="mb-3">
-    <label asp-for="Nombre" class="form-label"></label>
-    <span class="text-danger" aria-hidden="true">*</span>
-
-    <input asp-for="Nombre"
-           class="form-control"
-           maxlength="250"
-           placeholder="Ej. María Fernanda Gómez"
-           autocomplete="name"
-           data-validacion="nombre-cliente" />
-
-    <span asp-validation-for="Nombre" class="text-danger small d-block mt-1"></span>
-</div>
-
-<div class="mb-3">
-    <label asp-for="Telefono" class="form-label"></label>
-    <span class="text-danger" aria-hidden="true">*</span>
-
-    <input asp-for="Telefono"
-           type="tel"
-           class="form-control"
-           maxlength="20"
-           inputmode="numeric"
-           pattern="[0-9]*"
-           placeholder="Ej. 3101234567"
-           autocomplete="tel"
-           data-validacion="solo-numeros" />
-
-    <span asp-validation-for="Telefono" class="text-danger small d-block mt-1"></span>
-</div>
-
-<div class="mb-3">
-    <label asp-for="Email" class="form-label">Correo electrónico</label>
-
-    <input asp-for="Email"
-           type="email"
-           class="form-control"
-           maxlength="150"
-           placeholder="cliente@ejemplo.com"
-           autocomplete="email"
-           data-validacion="correo" />
-
-    <span asp-validation-for="Email" class="text-danger small d-block mt-1"></span>
-</div>
-
-<div class="mb-3">
-    <label asp-for="Direccion" class="form-label">Dirección</label>
-
-    <input asp-for="Direccion"
-           class="form-control"
-           maxlength="255"
-           placeholder="Ej. Calle 45 # 12-34 Apto 301"
-           autocomplete="street-address"
-           data-validacion="direccion" />
-
-    <span asp-validation-for="Direccion" class="text-danger small d-block mt-1"></span>
-</div>
+<section class="cliente-form-seccion" aria-labelledby="contactoTitulo">
+    <h2 id="contactoTitulo" class="cliente-form-titulo"><span class="cliente-form-icono"><i class="bi bi-chat-square-text" aria-hidden="true"></i></span>Contacto</h2>
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <label asp-for="Telefono" class="form-label">Teléfono <span class="text-danger">*</span></label>
+            <div class="input-group cliente-input-group"><span class="input-group-text cliente-prefijo">+57</span><span class="input-group-text"><i class="bi bi-telephone" aria-hidden="true"></i></span><input asp-for="Telefono" type="tel" class="form-control" maxlength="20" inputmode="numeric" pattern="[0-9]*" placeholder="3101234567" autocomplete="tel" data-validacion="solo-numeros" /></div>
+            <span asp-validation-for="Telefono" class="text-danger small d-block mt-1"></span>
+            <span class="form-text">Ingresa entre 7 y 20 dígitos, sin espacios.</span>
+        </div>
+        <div class="col-12 col-md-6">
+            <label asp-for="Email" class="form-label">Correo electrónico</label>
+            <div class="input-group cliente-input-group"><span class="input-group-text"><i class="bi bi-envelope" aria-hidden="true"></i></span><input asp-for="Email" type="email" class="form-control" maxlength="150" placeholder="cliente@ejemplo.com" autocomplete="email" data-validacion="correo" /></div>
+            <span asp-validation-for="Email" class="text-danger small d-block mt-1"></span>
+            <span class="form-text">Ejemplo: nombre@dominio.com</span>
+        </div>
+        <div class="col-12">
+            <label asp-for="Direccion" class="form-label">Dirección</label>
+            <div class="input-group cliente-input-group"><span class="input-group-text"><i class="bi bi-geo-alt" aria-hidden="true"></i></span><input asp-for="Direccion" class="form-control" maxlength="255" placeholder="Ej. Calle 45 # 12-34 Apto 301" autocomplete="street-address" data-validacion="direccion" /></div>
+            <span asp-validation-for="Direccion" class="text-danger small d-block mt-1"></span>
+        </div>
+    </div>
+</section>
 
 @if (User.IsInRole("Gerente") || User.IsInRole("Administrador"))
 {
-    <div class="p-3 rounded-3 bg-light border mb-3">
-        <div class="form-check form-switch mb-2">
-            <input asp-for="EsColaborador" class="form-check-input cursor-pointer" />
-            <label asp-for="EsColaborador" class="form-check-label fw-semibold cursor-pointer"></label>
-            <span class="form-text d-block mt-0">Marca esta opción si el cliente pertenece al equipo de trabajo del taller.</span>
+    <section class="cliente-form-seccion" aria-labelledby="configuracionTitulo">
+        <h2 id="configuracionTitulo" class="cliente-form-titulo"><span class="cliente-form-icono"><i class="bi bi-sliders" aria-hidden="true"></i></span>Configuración</h2>
+        <div class="cliente-switches">
+            <label class="cliente-switch-card" for="EsColaborador">
+                <span class="cliente-switch-icono"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                <span class="cliente-switch-copy"><strong>Es colaborador</strong><small>Pertenece al equipo del taller.</small></span>
+                <input asp-for="EsColaborador" class="form-check-input cliente-switch-input" />
+            </label>
+            <label class="cliente-switch-card" for="Activo">
+                <span class="cliente-switch-icono cliente-switch-icono-ok"><i class="bi bi-check-circle" aria-hidden="true"></i></span>
+                <span class="cliente-switch-copy"><strong>Cliente activo</strong><small>Puede recibir nuevos equipos y órdenes.</small></span>
+                <input asp-for="Activo" class="form-check-input cliente-switch-input" />
+            </label>
         </div>
-
-        <div class="form-check form-switch mb-0">
-            <input asp-for="Activo" class="form-check-input cursor-pointer" />
-            <label asp-for="Activo" class="form-check-label fw-semibold cursor-pointer"></label>
-            <span class="form-text d-block mt-0">Los clientes inactivos conservan su historial pero no admiten nuevos equipos u órdenes.</span>
-        </div>
-    </div>
+        <div id="clienteInactivoAviso" class="alert alert-warning cliente-inactivo-aviso d-none mt-3 mb-0" role="status"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Al desactivar este cliente conservará su historial, pero no podrá recibir nuevos equipos u órdenes.</div>
+    </section>
 }
 
-<p class="form-text mt-2 mb-0">
-    Los campos marcados con <span class="text-danger">*</span> son obligatorios.
-</p>
+<p class="form-text mt-3 mb-0">Los campos marcados con <span class="text-danger">*</span> son obligatorios.</p>
