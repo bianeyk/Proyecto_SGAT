@@ -10,6 +10,7 @@ namespace SGAT.Application.Interfaces.Services
         Task<IEnumerable<OrdenTecnicoResumenDto>> ObtenerOrdenesAsync(
             int? estadoId = null,
             string? tecnicoId = null,
+            bool incluirDisponibles = false,
             CancellationToken cancellationToken = default);
 
         Task<DetalleOrdenTecnicoDto?> ObtenerDetalleOrdenAsync(

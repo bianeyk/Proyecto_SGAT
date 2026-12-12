@@ -13,5 +13,7 @@ namespace SGAT.Application.DTOs.Tecnico
         public string Estado { get; set; } = string.Empty;
         public int EstadoValor { get; set; }
         public DateTime FechaIngreso { get; set; }
+        public bool DiagnosticoIniciado { get; set; }
+        public bool DisponibleParaTomar { get; set; }
     }
 }

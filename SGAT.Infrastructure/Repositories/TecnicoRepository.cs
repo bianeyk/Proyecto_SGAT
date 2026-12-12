@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Domain.Entities;
 using SGAT.Infrastructure.Data;
+using SGAT.SGAT.Domain.Enums;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -12,6 +13,8 @@ namespace SGAT.Infrastructure.Repositories
 {
     public class TecnicoRepository : ITecnicoRepository
     {
+        private const int EstadoRecibidoId = 1;
+
         private readonly ApplicationDbContext _context;
 
         public TecnicoRepository(ApplicationDbContext context)
@@ -22,6 +25,7 @@ namespace SGAT.Infrastructure.Repositories
         public async Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(
             int? estadoId = null,
             string? tecnicoId = null,
+            bool incluirDisponibles = false,
             CancellationToken cancellationToken = default)
         {
             var query = _context.OrdenesServicio
@@ -57,9 +61,24 @@ namespace SGAT.Infrastructure.Repositories
 
             if (!string.IsNullOrWhiteSpace(tecnicoId))
             {
+                // Las disponibles siguen la regla de TecnicoService.PuedeAutoasignarse.
                 query = query.Where(o =>
-                    o.DiagnosticoTecnico != null &&
-                    o.DiagnosticoTecnico.TecnicoId == tecnicoId);
+                    (
+                        o.DiagnosticoTecnico != null
+                        && o.DiagnosticoTecnico.TecnicoId == tecnicoId
+                    )
+                    ||
+                    (
+                        incluirDisponibles
+                        && o.DiagnosticoTecnico == null
+                        && o.Equipo != null
+                        && o.Equipo.IdEstadoServicio == EstadoRecibidoId
+                        && o.FechaCierre == null
+                        && o.FechaEntrega == null
+                        && o.IdGarantiaCliente == null
+                        && (o.TipoAtencion == null
+                            || o.TipoAtencion == TipoAtencionOrdenServicioEnum.SERVICIO_NORMAL)
+                    ));
             }
 
             return await query

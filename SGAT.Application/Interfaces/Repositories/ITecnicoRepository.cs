@@ -7,7 +7,7 @@ namespace SGAT.Application.Interfaces.Repositories
 {
     public interface ITecnicoRepository
     {
-        Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(int? estadoId = null, string? tecnicoId = null, CancellationToken cancellationToken = default);
+        Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(int? estadoId = null, string? tecnicoId = null, bool incluirDisponibles = false, CancellationToken cancellationToken = default);
         Task<OrdenServicio?> GetDetalleOrdenAsync(int ordenId, CancellationToken cancellationToken = default);
         Task<OrdenServicio?> GetOrdenParaActualizacionAsync(int ordenId, CancellationToken cancellationToken = default);
         Task<string?> GetNombreEstadoAsync(int estadoId, CancellationToken cancellationToken = default);

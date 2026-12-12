@@ -1,4 +1,5 @@
 
+using Microsoft.EntityFrameworkCore;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
@@ -22,6 +23,7 @@ namespace SGAT.Application.Services
         private const int EstadoEntregadoId = 5;
         private const int EstadoCanceladoId = 6;
         private const int EstadoBodegaId = 7;
+        private const int LongitudMaximaFalla = 500;
 
         private readonly ITecnicoRepository _tecnicoRepo;
         private readonly IFechaServidorService _fechaServidor;
@@ -42,11 +44,13 @@ namespace SGAT.Application.Services
             ObtenerOrdenesAsync(
                 int? estadoId = null,
                 string? tecnicoId = null,
+                bool incluirDisponibles = false,
                 CancellationToken cancellationToken = default)
         {
             var ordenes = await _tecnicoRepo.GetOrdenesAsync(
                 estadoId,
                 tecnicoId,
+                incluirDisponibles,
                 cancellationToken);
 
             return ordenes.Select(o => new OrdenTecnicoResumenDto
@@ -71,7 +75,9 @@ namespace SGAT.Application.Services
 
                 Estado = ObtenerNombreEstado(o),
                 EstadoValor = ObtenerEstadoId(o),
-                FechaIngreso = o.FechaIngreso
+                FechaIngreso = o.FechaIngreso,
+                DiagnosticoIniciado = o.DiagnosticoTecnico is not null,
+                DisponibleParaTomar = PuedeAutoasignarse(o)
             }).ToList();
         }
 
@@ -218,9 +224,10 @@ namespace SGAT.Application.Services
                         OrdenId = orden.IdOrdenServicio,
                         TecnicoId = dto.TecnicoId,
 
-                        FallaReportada = dto.FallaReportada
+                        FallaReportada = RecortarFalla(
+                            dto.FallaReportada
                             ?? orden.Diagnostico
-                            ?? orden.Observaciones,
+                            ?? orden.Observaciones),
 
                         DiagnosticoDetallado =
                             "Inicio de diagnóstico técnico.",
@@ -255,8 +262,17 @@ namespace SGAT.Application.Services
                 ahora,
                 cancellationToken);
 
-            return await _tecnicoRepo
-                .SaveChangesAsync(cancellationToken);
+            try
+            {
+                return await _tecnicoRepo
+                    .SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex)
+                when (DatabaseErrorHelper.IsUniqueConstraintViolation(ex))
+            {
+                // Otro técnico tomó la orden al mismo tiempo.
+                return false;
+            }
         }
 
         // ==========================================
@@ -552,6 +568,13 @@ namespace SGAT.Application.Services
                 EstadoDiagnosticoId or
                 EstadoReparacionId or
                 EstadoBodegaId;
+        }
+
+        private static string? RecortarFalla(string? falla)
+        {
+            return falla?.Length > LongitudMaximaFalla
+                ? falla[..LongitudMaximaFalla]
+                : falla;
         }
 
         private static DateTime FechaNoAnterior(

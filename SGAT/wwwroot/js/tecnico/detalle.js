@@ -87,11 +87,7 @@ async function agregarNotaRapida(ordenId) {
     boton.textContent = "Guardando...";
 
     try {
-        const respuesta = await fetch("/api/tecnico/bitacora", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ordenId: ordenId, nota: nota })
-        });
+        const respuesta = await enviarAlTaller("/api/tecnico/bitacora", "POST", { ordenId: ordenId, nota: nota });
 
         if (respuesta.ok) {
             window.sessionStorage.setItem("sgat_tecnico_detalle_exito", "Nota registrada en la bitácora correctamente.");
@@ -141,17 +137,13 @@ async function guardarDiagnosticoDesdeDetalle(formulario) {
     boton.textContent = "Guardando...";
 
     try {
-        const respuesta = await fetch("/api/tecnico/diagnostico", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                ordenId: ordenId,
-                diagnosticoDetallado: detallado,
-                requiereRepuestos: requiereRep,
-                repuestosSugeridos: repuestos,
-                costoManoDeObra: manoObra,
-                nuevoEstado: nuevoEstado
-            })
+        const respuesta = await enviarAlTaller("/api/tecnico/diagnostico", "POST", {
+            ordenId: ordenId,
+            diagnosticoDetallado: detallado,
+            requiereRepuestos: requiereRep,
+            repuestosSugeridos: repuestos,
+            costoManoDeObra: manoObra,
+            nuevoEstado: nuevoEstado
         });
 
         if (respuesta.ok) {

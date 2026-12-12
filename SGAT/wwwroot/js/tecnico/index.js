@@ -55,6 +55,9 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!Number.isSafeInteger(id) || id <= 0) return;
 
         switch (boton.dataset.accion) {
+            case "tomar":
+                tomarOrden(id, numeroOrden, boton);
+                break;
             case "diagnostico":
                 abrirModalDiagnostico(id, numeroOrden);
                 break;
@@ -147,6 +150,27 @@ function abrirModalDiagnostico(id, numOrden) {
     bootstrap.Modal.getOrCreateInstance(document.getElementById("modalDiagnostico")).show();
 }
 
+async function tomarOrden(id, numOrden, boton) {
+    limpiarErrorEn("alertaTecnicoError");
+    boton.disabled = true;
+
+    try {
+        const resp = await enviarAlTaller("/api/tecnico/iniciar-diagnostico", "POST", { ordenId: id });
+
+        if (resp.ok) {
+            window.sessionStorage.setItem("sgat_tecnico_exito", `Tomaste la orden ${numOrden}. Ya puedes registrar el diagnóstico.`);
+            window.location.reload();
+            return;
+        }
+
+        mostrarErrorEn("alertaTecnicoError", await extraerMensajeError(resp));
+    } catch {
+        mostrarErrorEn("alertaTecnicoError", "No fue posible conectar con el servidor. Inténtalo nuevamente.");
+    }
+
+    boton.disabled = false;
+}
+
 async function guardarDiagnostico() {
     limpiarErrorEn("diagError");
 
@@ -180,17 +204,13 @@ async function guardarDiagnostico() {
     boton.textContent = "Guardando...";
 
     try {
-        const resp = await fetch("/api/tecnico/diagnostico", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                ordenId: ordenId,
-                diagnosticoDetallado: detallado,
-                requiereRepuestos: requiereRep,
-                repuestosSugeridos: repuestos,
-                costoManoDeObra: manoObra,
-                nuevoEstado: nuevoEstado
-            })
+        const resp = await enviarAlTaller("/api/tecnico/diagnostico", "POST", {
+            ordenId: ordenId,
+            diagnosticoDetallado: detallado,
+            requiereRepuestos: requiereRep,
+            repuestosSugeridos: repuestos,
+            costoManoDeObra: manoObra,
+            nuevoEstado: nuevoEstado
         });
 
         if (resp.ok) {
@@ -238,11 +258,7 @@ async function guardarBitacora() {
     boton.textContent = "Guardando...";
 
     try {
-        const resp = await fetch("/api/tecnico/bitacora", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ordenId: ordenId, nota: nota })
-        });
+        const resp = await enviarAlTaller("/api/tecnico/bitacora", "POST", { ordenId: ordenId, nota: nota });
 
         if (resp.ok) {
             window.sessionStorage.setItem("sgat_tecnico_exito", "Nota agregada a la bitácora correctamente.");
@@ -303,14 +319,10 @@ async function guardarFinalizacion() {
     boton.textContent = "Guardando...";
 
     try {
-        const resp = await fetch("/api/tecnico/finalizar", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                ordenId: ordenId,
-                solucionAplicada: solucion,
-                costoFinal: costo
-            })
+        const resp = await enviarAlTaller("/api/tecnico/finalizar", "PUT", {
+            ordenId: ordenId,
+            solucionAplicada: solucion,
+            costoFinal: costo
         });
 
         if (resp.ok) {

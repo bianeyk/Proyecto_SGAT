@@ -39,6 +39,7 @@ namespace SGAT.Web.Controllers
             var ordenes = await _tecnicoService
                 .ObtenerOrdenesAsync(
                     tecnicoId: TecnicoAsignado,
+                    incluirDisponibles: TecnicoAsignado is not null,
                     cancellationToken: HttpContext.RequestAborted);
 
             return View(ordenes);
@@ -93,6 +94,7 @@ namespace SGAT.Web.Controllers
                 .ObtenerOrdenesAsync(
                     estadoId,
                     TecnicoAsignado ?? tecnicoId,
+                    TecnicoAsignado is not null,
                     HttpContext.RequestAborted);
 
             return Ok(ordenes);

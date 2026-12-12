@@ -79,7 +79,14 @@ input[type="number"] {
 
 /* Listado de órdenes del técnico. */
 #tablaOrdenes .columna-falla {
-    max-width: 250px;
+    max-width: 160px;
+}
+
+/* Deja visibles las acciones sin desplazar la tabla en pantallas de escritorio. */
+#tablaOrdenes th,
+#tablaOrdenes td {
+    padding-left: .6rem;
+    padding-right: .6rem;
 }
 
 /* Indicador de seguimiento de la bitácora técnica. */

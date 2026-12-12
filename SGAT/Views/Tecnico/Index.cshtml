@@ -5,6 +5,7 @@
 @{
     ViewData["Title"] = "Taller Técnico";
     var ordenes = Model.ToList();
+    var esTecnico = User.IsInRole(SGAT.Domain.Constants.RolesSistema.Tecnico);
     var total = ordenes.Count;
     var pendientes = ordenes.Count(o => o.EstadoValor == 1);
     var enProceso = ordenes.Count(o => o.EstadoValor is 2 or 3 or 7);
@@ -65,6 +66,8 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
     }
+    <div id="alertaTecnicoError" class="alert alert-danger sg-alerta mb-3 d-none" role="alert"></div>
+
     <div id="alertaTecnicoExito" class="alert alert-success sg-alerta d-flex align-items-center gap-2 alert-dismissible fade show mb-3 d-none" role="status">
         <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
         <div id="alertaTecnicoExitoTexto"></div>
@@ -196,11 +199,19 @@
                         {
                             var ordenCerrada = o.Estado is "ENTREGADO" or "CANCELADO";
                             var badge = EstadoOrdenBadge(o.Estado);
+                            var puedeVerDetalle = !esTecnico || o.DiagnosticoIniciado;
                             <tr class="fila-orden" data-estado="@o.Estado">
                                 <td class="text-nowrap">
-                                    <a asp-controller="Tecnico" asp-action="Detalle" asp-route-id="@o.Id" class="sg-nombre d-inline-flex align-items-center gap-1">
-                                        <i class="bi bi-file-earmark-text text-primary" aria-hidden="true"></i>@o.NumeroOrden
-                                    </a>
+                                    @if (puedeVerDetalle)
+                                    {
+                                        <a asp-controller="Tecnico" asp-action="Detalle" asp-route-id="@o.Id" class="sg-nombre d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-file-earmark-text text-primary" aria-hidden="true"></i>@o.NumeroOrden
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <strong>@o.NumeroOrden</strong>
+                                    }
                                     <span class="sg-doc d-lg-none d-block">@o.FechaIngreso.ToString("dd/MM/yyyy HH:mm")</span>
                                 </td>
                                 <td class="d-none d-lg-table-cell sg-doc text-nowrap">
@@ -224,21 +235,37 @@
                                 </td>
                                 <td class="text-end text-nowrap">
                                     <div class="btn-group btn-group-sm" role="group" aria-label="Acciones para orden @o.NumeroOrden">
-                                        <a asp-controller="Tecnico" asp-action="Detalle" asp-route-id="@o.Id"
-                                           class="btn btn-light border text-primary"
-                                           title="Ver detalle completo"
-                                           aria-label="Ver detalle completo de @o.NumeroOrden">
-                                            <i class="bi bi-eye" aria-hidden="true"></i>
-                                        </a>
-
-                                        @if (!ordenCerrada)
+                                        @if (puedeVerDetalle)
                                         {
-                                            <button type="button" class="btn btn-light border text-warning"
-                                                    title="Registrar diagnóstico"
-                                                    aria-label="Registrar diagnóstico de @o.NumeroOrden"
-                                                    data-accion="diagnostico" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                                <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
+                                            <a asp-controller="Tecnico" asp-action="Detalle" asp-route-id="@o.Id"
+                                               class="btn btn-light border text-primary"
+                                               title="Ver detalle completo"
+                                               aria-label="Ver detalle completo de @o.NumeroOrden">
+                                                <i class="bi bi-eye" aria-hidden="true"></i>
+                                            </a>
+                                        }
+
+                                        @if (esTecnico && o.DisponibleParaTomar)
+                                        {
+                                            <button type="button" class="btn btn-primary"
+                                                    title="Tomar la orden e iniciar el diagnóstico"
+                                                    aria-label="Tomar la orden @o.NumeroOrden"
+                                                    data-accion="tomar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
+                                                Tomar orden
                                             </button>
+                                        }
+
+                                        @if (!ordenCerrada && puedeVerDetalle)
+                                        {
+                                            @if (o.DiagnosticoIniciado)
+                                            {
+                                                <button type="button" class="btn btn-light border text-warning"
+                                                        title="Registrar diagnóstico"
+                                                        aria-label="Registrar diagnóstico de @o.NumeroOrden"
+                                                        data-accion="diagnostico" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
+                                                    <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
+                                                </button>
+                                            }
 
                                             <button type="button" class="btn btn-light border text-primary"
                                                     title="Agregar nota a bitácora"
@@ -247,12 +274,15 @@
                                                 <i class="bi bi-journal-text" aria-hidden="true"></i>
                                             </button>
 
-                                            <button type="button" class="btn btn-light border text-success"
-                                                    title="Finalizar reparación"
-                                                    aria-label="Finalizar reparación de @o.NumeroOrden"
-                                                    data-accion="finalizar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                                <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                                            </button>
+                                            @if (o.DiagnosticoIniciado)
+                                            {
+                                                <button type="button" class="btn btn-light border text-success"
+                                                        title="Finalizar reparación"
+                                                        aria-label="Finalizar reparación de @o.NumeroOrden"
+                                                        data-accion="finalizar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
+                                                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                                </button>
+                                            }
                                         }
                                     </div>
                                 </td>
@@ -419,5 +449,6 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/tecnico/comun.js" asp-append-version="true"></script>
     <script src="~/js/tecnico/index.js" asp-append-version="true"></script>
 }
