@@ -10,7 +10,6 @@ namespace SGAT.Application.Interfaces.Repositories
         Task<IEnumerable<OrdenServicio>> GetOrdenesAsync(int? estadoId = null, string? tecnicoId = null, bool incluirDisponibles = false, CancellationToken cancellationToken = default);
         Task<OrdenServicio?> GetDetalleOrdenAsync(int ordenId, CancellationToken cancellationToken = default);
         Task<OrdenServicio?> GetOrdenParaActualizacionAsync(int ordenId, CancellationToken cancellationToken = default);
-        Task<string?> GetNombreEstadoAsync(int estadoId, CancellationToken cancellationToken = default);
         Task<DiagnosticoTecnico?> GetDiagnosticoPorOrdenIdAsync(int ordenId, CancellationToken cancellationToken = default);
         Task AddDiagnosticoAsync(DiagnosticoTecnico diagnostico, CancellationToken cancellationToken = default);
         void UpdateDiagnostico(DiagnosticoTecnico diagnostico);

@@ -9,10 +9,6 @@ public sealed class OrdenServicioViewModel
     [Range(1, int.MaxValue, ErrorMessage = "Selecciona un equipo.")]
     [Display(Name = "Equipo")]
     public int IdEquipo { get; set; }
-    [Required(ErrorMessage = "Debes seleccionar un estado.")]
-    [Range(1, int.MaxValue, ErrorMessage = "Selecciona un estado válido.")]
-    [Display(Name = "Estado del servicio")]
-    public int? IdEstadoServicio { get; set; }
     [Required, RegularExpression("^(BAJA|MEDIA|ALTA)$")]
     public string Prioridad { get; set; } = "MEDIA";
     [DataType(DataType.Date), Display(Name = "Fecha prometida")]
@@ -24,7 +20,6 @@ public sealed class OrdenServicioViewModel
     [StringLength(24)]
     public string Version { get; set; } = "";
     public IReadOnlyList<OpcionOrdenDto> Equipos { get; set; } = [];
-    public IReadOnlyList<OpcionOrdenDto> Estados { get; set; } = [];
 }
 
 public sealed class EstadoOrdenViewModel

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using SGAT.Domain.Enums;
 
 namespace SGAT.Application.DTOs.Tecnico
 {
@@ -19,7 +20,8 @@ namespace SGAT.Application.DTOs.Tecnico
         [Range(0, 99999999.99, ErrorMessage = "El costo de mano de obra debe ser un valor válido mayor o igual a 0.")]
         public decimal CostoManoDeObra { get; set; }
 
-        [AllowedValues(2, 3, 4, 7, ErrorMessage = "El nuevo estado seleccionado no es válido para el diagnóstico técnico.")]
-        public int NuevoEstado { get; set; }
+        [AllowedValues(EstadoOrden.EnDiagnostico, EstadoOrden.EsperandoRepuestos, EstadoOrden.EnReparacion,
+            ErrorMessage = "Selecciona un avance válido para el diagnóstico técnico.")]
+        public EstadoOrden Progreso { get; set; }
     }
 }

@@ -32,7 +32,7 @@
                     <p class="sg-panel-subtitle">
                         @(editando
                             ? "Actualiza la prioridad, fecha prometida u observaciones de recepción."
-                            : "Selecciona el equipo y registra el ingreso de la orden de servicio.")
+                            : "Selecciona el equipo y registra el ingreso. La orden inicia como recibida.")
                     </p>
                 </div>
             </div>
@@ -105,25 +105,7 @@
                             </div>
                         </div>
 
-                        @if (!editando)
-                        {
-                            <div class="col-12 col-md-4">
-                                <div class="sg-form-group">
-                                    <label asp-for="IdEstadoServicio" class="sg-label">
-                                        Estado inicial <span class="sg-req">*</span>
-                                    </label>
-                                    <select asp-for="IdEstadoServicio"
-                                            asp-items="@(new SelectList(Model.Estados, "Id", "Nombre"))"
-                                            class="form-select">
-                                        <option value="">Selecciona el estado</option>
-                                    </select>
-                                    <span asp-validation-for="IdEstadoServicio" class="text-danger small d-block"></span>
-                                    <span class="sg-hint">Por defecto inicia en RECIBIDO.</span>
-                                </div>
-                            </div>
-                        }
-
-                        <div class="col-12 @(editando ? "col-md-8" : "col-md-4")">
+                        <div class="col-12 col-md-8">
                             <div class="sg-form-group">
                                 <label asp-for="FechaPrometida" class="sg-label">Fecha prometida</label>
                                 <input asp-for="FechaPrometida" class="form-control" />

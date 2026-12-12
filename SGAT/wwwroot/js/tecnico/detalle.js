@@ -114,7 +114,7 @@ async function guardarDiagnosticoDesdeDetalle(formulario) {
     const requiereRep = document.getElementById("diagDetalleRequiereRepuestos").checked;
     const repuestos = document.getElementById("diagDetalleRepuestos").value.trim();
     const manoObra = Number(campoManoObra.value || 0);
-    const nuevoEstado = parseInt(document.getElementById("diagDetalleEstado").value, 10);
+    const progreso = parseInt(document.getElementById("diagDetalleProgreso").value, 10);
 
     campoTexto.classList.remove("is-invalid");
     campoManoObra.classList.remove("is-invalid");
@@ -143,7 +143,7 @@ async function guardarDiagnosticoDesdeDetalle(formulario) {
             requiereRepuestos: requiereRep,
             repuestosSugeridos: repuestos,
             costoManoDeObra: manoObra,
-            nuevoEstado: nuevoEstado
+            progreso: progreso
         });
 
         if (respuesta.ok) {

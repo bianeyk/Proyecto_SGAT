@@ -20,6 +20,10 @@ public sealed class CambiosGarantiasRepository(ApplicationDbContext context) : I
     public Task<Equipo?> CargarEquipoAsync(int id, CancellationToken cancellationToken = default)
         => context.Equipos.FindAsync([id], cancellationToken).AsTask();
 
+    public Task<bool> TieneAtencionAbiertaAsync(int idGarantia, CancellationToken cancellationToken = default)
+        => context.OrdenesServicio.AsNoTracking().SinEntregar()
+            .AnyAsync(o => o.IdGarantiaCliente == idGarantia, cancellationToken);
+
     public Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken = default)
         => context.OrdenesServicio.EsVigenteAsync(orden, cancellationToken);
 
@@ -29,10 +33,6 @@ public sealed class CambiosGarantiasRepository(ApplicationDbContext context) : I
     public Task<OperacionGarantiaRegistrada?> BuscarOperacionAsync(string clave, CancellationToken cancellationToken = default)
         => context.Auditorias.AsNoTracking().Where(a => a.Modulo == "Garantias" && a.Observacion == clave)
             .Select(a => new OperacionGarantiaRegistrada(a.RegistroId, a.ValoresNuevos)).SingleOrDefaultAsync(cancellationToken);
-
-    public Task<int> ObtenerEstadoRecibidoAsync(CancellationToken cancellationToken = default)
-        => context.EstadosServicio.AsNoTracking().Where(e => e.Nombre == "RECIBIDO")
-            .Select(e => e.IdEstadoServicio).SingleAsync(cancellationToken);
 
     public Task<int?> ObtenerEquipoOriginalAsync(int idOrden, CancellationToken cancellationToken = default)
         => context.OrdenesServicio.AsNoTracking().Where(o => o.IdOrdenServicio == idOrden)

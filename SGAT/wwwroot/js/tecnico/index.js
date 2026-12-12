@@ -143,7 +143,7 @@ function abrirModalDiagnostico(id, numOrden) {
     document.getElementById("diagRepuestosSugeridos").value = "";
     campoManoObra.value = "0.00";
     campoManoObra.classList.remove("is-invalid");
-    document.getElementById("diagNuevoEstado").value = "3";
+    document.getElementById("diagProgreso").value = "3";
     document.getElementById("diagRequiereRepuestos").checked = false;
     toggleRepuestosSugeridos();
 
@@ -181,7 +181,7 @@ async function guardarDiagnostico() {
     const requiereRep = document.getElementById("diagRequiereRepuestos").checked;
     const repuestos = document.getElementById("diagRepuestosSugeridos").value.trim();
     const manoObra = Number(campoManoObra.value || 0);
-    const nuevoEstado = parseInt(document.getElementById("diagNuevoEstado").value, 10);
+    const progreso = parseInt(document.getElementById("diagProgreso").value, 10);
 
     campoDetallado.classList.remove("is-invalid");
     campoManoObra.classList.remove("is-invalid");
@@ -210,7 +210,7 @@ async function guardarDiagnostico() {
             requiereRepuestos: requiereRep,
             repuestosSugeridos: repuestos,
             costoManoDeObra: manoObra,
-            nuevoEstado: nuevoEstado
+            progreso: progreso
         });
 
         if (resp.ok) {
@@ -277,11 +277,14 @@ async function guardarBitacora() {
 
 function abrirModalFinalizar(id, numOrden) {
     limpiarErrorEn("finError");
+    const campoResultado = document.getElementById("finResultado");
     const campoSolucion = document.getElementById("finSolucion");
     const campoCosto = document.getElementById("finCosto");
 
     document.getElementById("finOrdenId").value = id;
     document.getElementById("finNumOrden").value = numOrden;
+    campoResultado.value = "";
+    campoResultado.classList.remove("is-invalid");
     campoSolucion.value = "";
     campoSolucion.classList.remove("is-invalid");
     campoCosto.value = "";
@@ -293,13 +296,21 @@ async function guardarFinalizacion() {
     limpiarErrorEn("finError");
 
     const ordenId = parseInt(document.getElementById("finOrdenId").value, 10);
+    const campoResultado = document.getElementById("finResultado");
     const campoSolucion = document.getElementById("finSolucion");
     const campoCosto = document.getElementById("finCosto");
     const solucion = campoSolucion.value.trim();
     const costo = Number(campoCosto.value);
 
+    campoResultado.classList.remove("is-invalid");
     campoSolucion.classList.remove("is-invalid");
     campoCosto.classList.remove("is-invalid");
+
+    if (campoResultado.value === "") {
+        campoResultado.classList.add("is-invalid");
+        campoResultado.focus();
+        return;
+    }
 
     if (solucion.length < 3 || solucion.length > 2000) {
         campoSolucion.classList.add("is-invalid");
@@ -321,12 +332,13 @@ async function guardarFinalizacion() {
     try {
         const resp = await enviarAlTaller("/api/tecnico/finalizar", "PUT", {
             ordenId: ordenId,
+            resultado: Number(campoResultado.value),
             solucionAplicada: solucion,
             costoFinal: costo
         });
 
         if (resp.ok) {
-            window.sessionStorage.setItem("sgat_tecnico_exito", "Reparación finalizada correctamente. La orden quedó marcada como Listo.");
+            window.sessionStorage.setItem("sgat_tecnico_exito", "Resultado técnico registrado. La orden quedó lista para entregar.");
             window.location.reload();
         } else {
             const error = await extraerMensajeError(resp);

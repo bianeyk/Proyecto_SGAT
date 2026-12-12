@@ -9,9 +9,9 @@
     {
         "RECIBIDO" => ("recibido", "Recibido"),
         "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
-        "BODEGA" => ("bodega", "Esperando Repuestos"),
+        "BODEGA" => ("bodega", "En bodega"),
         "EN_REPARACION" => ("en-reparacion", "En Reparación"),
-        "LISTO" => ("listo", "Listo / Finalizado"),
+        "LISTO" => ("listo", "Listo"),
         "ENTREGADO" => ("entregado", "Entregado"),
         "CANCELADO" => ("cancelado", "Cancelado"),
         _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
@@ -100,8 +100,16 @@
                     <dd>@(Model.FechaPrometida?.ToString("dd/MM/yyyy") ?? "Sin fecha")</dd>
                 </div>
                 <div class="col-6 col-md-4">
-                    <dt>Fecha de cierre</dt>
-                    <dd>@(Model.FechaCierre?.ToString("dd/MM/yyyy HH:mm") ?? "Sin cierre")</dd>
+                    <dt>Cierre técnico</dt>
+                    <dd>@(Model.FechaCierre?.ToString("dd/MM/yyyy HH:mm") ?? "Sin cierre técnico")</dd>
+                </div>
+                <div class="col-6 col-md-4">
+                    <dt>Avance técnico</dt>
+                    <dd>@Model.EstadoOrden.Texto()</dd>
+                </div>
+                <div class="col-6 col-md-4">
+                    <dt>@(Model.Estado == "CANCELADO" ? "Devolución del equipo" : "Entrega")</dt>
+                    <dd>@(Model.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? (Model.Estado == "ENTREGADO" ? "Sin fecha registrada" : "Sin entregar"))</dd>
                 </div>
                 <div class="col-6 col-md-4">
                     <dt>Costo total</dt>
@@ -156,7 +164,7 @@
         </div>
     </div>
 
-    @if (!cerrada && !esOrdenGarantia && Model.IdEquipo.HasValue
+    @if (Model.Destinos.Count > 0
         && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
     {
         <div class="sg-detail-panel mb-4">
@@ -164,8 +172,8 @@
                 <div class="sg-panel-header-left">
                     <div class="sg-panel-icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
                     <div>
-                        <h2 class="sg-panel-title">Cambiar estado de la orden</h2>
-                        <p class="sg-panel-subtitle">Actualiza el estado administrativo dejando registro en el historial.</p>
+                        <h2 class="sg-panel-title">Custodia y entrega</h2>
+                        <p class="sg-panel-subtitle">El avance y el resultado técnico los registra el técnico desde el Taller.</p>
                     </div>
                 </div>
             </div>
@@ -184,12 +192,9 @@
                         <label for="IdEstadoServicio" class="form-label fw-semibold">Nuevo estado</label>
                         <select name="IdEstadoServicio" id="IdEstadoServicio" class="form-select" required>
                             <option value="">Selecciona un estado</option>
-                            @foreach (var estado in (IReadOnlyList<OpcionOrdenDto>)ViewBag.Estados)
+                            @foreach (var estado in Model.Destinos)
                             {
-                                if (estado.Id != Model.IdEstadoServicio)
-                                {
-                                    <option value="@estado.Id">@estado.Nombre</option>
-                                }
+                                <option value="@estado.Id">@EstadoOrdenBadge(estado.Nombre).Etiqueta</option>
                             }
                         </select>
                     </div>
@@ -202,7 +207,9 @@
 
                 <p class="text-muted small mt-3 mb-3">
                     <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                    <strong>CANCELADO</strong> realiza una baja lógica: conserva el historial y bloquea la edición. No se permite si existen facturas, pagos o productos asociados.
+                    <strong>En bodega</strong> guarda el equipo sin entregarlo ni cerrar la orden.
+                    <strong>Cancelado</strong> conserva el historial y bloquea la edición; no se permite si hay facturas, pagos o productos asociados.
+                    El equipo queda libre para otra orden cuando registras su entrega o devolución.
                 </p>
 
                 <div class="d-flex flex-wrap gap-2">

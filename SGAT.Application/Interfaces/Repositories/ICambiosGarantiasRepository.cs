@@ -11,10 +11,10 @@ public interface ICambiosGarantiasRepository
     Task<GarantiaCliente?> CargarClienteAsync(int id, CancellationToken cancellationToken = default);
     Task<OrdenServicio?> CargarOrdenAsync(int id, CancellationToken cancellationToken = default);
     Task<Equipo?> CargarEquipoAsync(int id, CancellationToken cancellationToken = default);
+    Task<bool> TieneAtencionAbiertaAsync(int idGarantia, CancellationToken cancellationToken = default);
     Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken = default);
     Task<LoteProducto?> CargarLoteAsync(int id, CancellationToken cancellationToken = default);
     Task<OperacionGarantiaRegistrada?> BuscarOperacionAsync(string clave, CancellationToken cancellationToken = default);
-    Task<int> ObtenerEstadoRecibidoAsync(CancellationToken cancellationToken = default);
     Task<int?> ObtenerEquipoOriginalAsync(int idOrden, CancellationToken cancellationToken = default);
     Task<bool> EquipoCorrespondeAsync(int idEquipo, int idCliente, CancellationToken cancellationToken = default);
 

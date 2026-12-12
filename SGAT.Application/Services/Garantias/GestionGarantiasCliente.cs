@@ -22,6 +22,8 @@ public sealed partial class GestionGarantiasService
             var detalle = Existente(await consultas.ObtenerClienteAsync(dto.IdGarantiaCliente, ct));
             Exigir(detalle.Garantia.Estado is not (EstadoGarantiaEnum.ANULADA or EstadoGarantiaEnum.SUSTITUIDA),
                 "La cobertura está anulada o sustituida. Consulte la garantía vigente.");
+            Exigir(!await cambios.TieneAtencionAbiertaAsync(dto.IdGarantiaCliente, ct),
+                "La cobertura ya tiene una reclamación abierta.");
             var idEquipo = await ResolverEquipoAsync(detalle, dto.IdEquipo, ct);
             var equipo = idEquipo is int id ? Existente(await cambios.CargarEquipoAsync(id, ct)) : null;
             var orden = new OrdenServicio
@@ -32,7 +34,8 @@ public sealed partial class GestionGarantiasService
                     : TipoAtencionOrdenServicioEnum.GARANTIA_PRODUCTO,
                 FechaIngreso = AhoraColombia(), Observaciones = dto.Observaciones
             };
-            EstadoAtencion.Aplicar(orden, await cambios.ObtenerEstadoRecibidoAsync(ct), esVigente: true);
+            // Con otra orden activa la reclamación se registra, pero no cambia la situación del equipo.
+            EstadoAtencion.AplicarProgreso(orden, EstadoOrden.PendienteRevision, await cambios.EsAtencionVigenteAsync(orden, ct));
             RegistrarHistorial(orden, "Atención de garantía registrada.");
             cambios.Agregar(orden);
             return await GuardarAltaAsync(() => orden.IdOrdenServicio, nameof(OrdenServicio), clave,
@@ -136,7 +139,7 @@ public sealed partial class GestionGarantiasService
         orden.FechaEntrega = fecha;
         if (orden.FechaInicioSuspension.HasValue)
             orden.FechaFinSuspension ??= fecha;
-        EstadoAtencion.Aplicar(orden, EstadosServicioSistema.Entregado, await cambios.EsAtencionVigenteAsync(orden, ct));
+        EstadoAtencion.AplicarCustodia(orden, EstadosServicioSistema.Entregado, await cambios.EsAtencionVigenteAsync(orden, ct));
         RegistrarHistorial(orden, "Entrega efectiva de la garantía.");
     }
 

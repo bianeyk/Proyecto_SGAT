@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SGAT.Domain.Enums;
 
 namespace SGAT.Application.DTOs.Tecnico
 {
@@ -9,6 +10,7 @@ namespace SGAT.Application.DTOs.Tecnico
         public string NumeroOrden { get; set; } = string.Empty;
         public string Estado { get; set; } = string.Empty;
         public int EstadoValor { get; set; }
+        public EstadoOrden Progreso { get; set; }
         public string Prioridad { get; set; } = string.Empty;
         public DateTime FechaIngreso { get; set; }
         public DateTime? FechaPrometida { get; set; }

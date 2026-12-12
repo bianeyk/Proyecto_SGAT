@@ -1,4 +1,5 @@
 @model IEnumerable<SGAT.Application.DTOs.Tecnico.OrdenTecnicoResumenDto>
+@using SGAT.Domain.Enums
 
 <div id="token-tecnico" hidden>@Html.AntiForgeryToken()</div>
 
@@ -8,17 +9,17 @@
     var esTecnico = User.IsInRole(SGAT.Domain.Constants.RolesSistema.Tecnico);
     var total = ordenes.Count;
     var pendientes = ordenes.Count(o => o.EstadoValor == 1);
-    var enProceso = ordenes.Count(o => o.EstadoValor is 2 or 3 or 7);
-    var finalizados = ordenes.Count(o => o.EstadoValor == 4);
+    var enProceso = ordenes.Count(o => o.EstadoValor is 2 or 3);
+    var finalizados = ordenes.Count(o => o.EstadoValor is 4 or 7);
     var cerradas = ordenes.Count(o => o.EstadoValor is 5 or 6);
 
     (string Clase, string Etiqueta) EstadoOrdenBadge(string? estado) => estado?.ToUpperInvariant() switch
     {
         "RECIBIDO" => ("recibido", "Recibido"),
         "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
-        "BODEGA" => ("bodega", "Esperando Repuestos"),
+        "BODEGA" => ("bodega", "En bodega"),
         "EN_REPARACION" => ("en-reparacion", "En Reparación"),
-        "LISTO" => ("listo", "Listo / Finalizado"),
+        "LISTO" => ("listo", "Listo"),
         "ENTREGADO" => ("entregado", "Entregado"),
         "CANCELADO" => ("cancelado", "Cancelado"),
         _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
@@ -157,9 +158,10 @@
                         <option value="">Todos los Estados</option>
                         <option value="RECIBIDO">Recibido / Pendiente</option>
                         <option value="DIAGNOSTICO">En Diagnóstico</option>
-                        <option value="BODEGA">En Bodega / Esperando Repuestos</option>
+                        <option value="ESPERANDO_REPUESTOS">Esperando Repuestos</option>
                         <option value="EN_REPARACION">En Reparación</option>
-                        <option value="LISTO">Listo / Finalizado</option>
+                        <option value="LISTO">Listo</option>
+                        <option value="BODEGA">En bodega</option>
                         <option value="ENTREGADO">Entregado</option>
                         <option value="CANCELADO">Cancelado</option>
                     </select>
@@ -198,9 +200,13 @@
                         @foreach (var o in ordenes)
                         {
                             var ordenCerrada = o.Estado is "ENTREGADO" or "CANCELADO";
-                            var badge = EstadoOrdenBadge(o.Estado);
+                            var esperaRepuestos = !ordenCerrada && o.Progreso == EstadoOrden.EsperandoRepuestos;
+                            var tieneResultado = o.Progreso is EstadoOrden.Finalizado or EstadoOrden.NoReparable;
+                            (string Clase, string Etiqueta) badge = esperaRepuestos
+                                ? ("bodega", "Esperando Repuestos")
+                                : EstadoOrdenBadge(o.Estado);
                             var puedeVerDetalle = !esTecnico || o.DiagnosticoIniciado;
-                            <tr class="fila-orden" data-estado="@o.Estado">
+                            <tr class="fila-orden" data-estado="@(esperaRepuestos ? "ESPERANDO_REPUESTOS" : o.Estado)">
                                 <td class="text-nowrap">
                                     @if (puedeVerDetalle)
                                     {
@@ -232,6 +238,10 @@
                                 </td>
                                 <td>
                                     <span class="sg-orden-estado @badge.Clase">@badge.Etiqueta</span>
+                                    @if (o.Progreso == EstadoOrden.NoReparable)
+                                    {
+                                        <span class="sg-doc d-block">No reparable</span>
+                                    }
                                 </td>
                                 <td class="text-end text-nowrap">
                                     <div class="btn-group btn-group-sm" role="group" aria-label="Acciones para orden @o.NumeroOrden">
@@ -255,7 +265,7 @@
                                             </button>
                                         }
 
-                                        @if (!ordenCerrada && puedeVerDetalle)
+                                        @if (!ordenCerrada && !tieneResultado && puedeVerDetalle)
                                         {
                                             @if (o.DiagnosticoIniciado)
                                             {
@@ -274,11 +284,11 @@
                                                 <i class="bi bi-journal-text" aria-hidden="true"></i>
                                             </button>
 
-                                            @if (o.DiagnosticoIniciado)
+                                            @if (esTecnico && o.DiagnosticoIniciado)
                                             {
                                                 <button type="button" class="btn btn-light border text-success"
-                                                        title="Finalizar reparación"
-                                                        aria-label="Finalizar reparación de @o.NumeroOrden"
+                                                        title="Registrar resultado técnico"
+                                                        aria-label="Registrar resultado técnico de @o.NumeroOrden"
                                                         data-accion="finalizar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
                                                     <i class="bi bi-check2-circle" aria-hidden="true"></i>
                                                 </button>
@@ -351,12 +361,11 @@
                         <div class="invalid-feedback">Ingresa un costo válido mayor o igual a 0.</div>
                     </div>
                     <div class="mb-0">
-                        <label for="diagNuevoEstado" class="form-label fw-semibold">Nuevo Estado de la Orden</label>
-                        <select id="diagNuevoEstado" class="form-select" required>
-                            <option value="2">En Diagnóstico</option>
-                            <option value="7">En Bodega / Esperando Repuestos</option>
-                            <option value="3" selected>En Reparación</option>
-                            <option value="4">Listo / Finalizado</option>
+                        <label for="diagProgreso" class="form-label fw-semibold">Avance técnico</label>
+                        <select id="diagProgreso" class="form-select" required>
+                            <option value="@((int)EstadoOrden.EnDiagnostico)">En Diagnóstico</option>
+                            <option value="@((int)EstadoOrden.EsperandoRepuestos)">Esperando Repuestos</option>
+                            <option value="@((int)EstadoOrden.EnReparacion)" selected>En Reparación</option>
                         </select>
                     </div>
                 </div>
@@ -414,7 +423,7 @@
             <form id="formFinalizar" novalidate>
                 <div class="modal-header bg-success bg-opacity-10 border-0">
                     <h5 class="modal-title fw-bold text-dark" id="modalFinalizarTitulo">
-                        <i class="bi bi-check2-circle me-2 text-success" aria-hidden="true"></i>Finalizar Reparación
+                        <i class="bi bi-check2-circle me-2 text-success" aria-hidden="true"></i>Registrar Resultado Técnico
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
@@ -427,9 +436,18 @@
                         <input type="text" id="finNumOrden" class="form-control-plaintext fw-bold text-success" readonly />
                     </div>
                     <div class="mb-3">
-                        <label for="finSolucion" class="form-label fw-semibold">Solución Aplicada <span class="text-danger">*</span></label>
-                        <textarea id="finSolucion" class="form-control" rows="3" minlength="3" maxlength="2000" required placeholder="Describe el trabajo realizado y componentes reemplazados..."></textarea>
-                        <div class="invalid-feedback">Describe la solución aplicada (entre 3 y 2000 caracteres).</div>
+                        <label for="finResultado" class="form-label fw-semibold">Resultado <span class="text-danger">*</span></label>
+                        <select id="finResultado" class="form-select" required>
+                            <option value="">Selecciona el resultado</option>
+                            <option value="@((int)EstadoOrden.Finalizado)">Finalizado: quedó reparado</option>
+                            <option value="@((int)EstadoOrden.NoReparable)">No reparable</option>
+                        </select>
+                        <div class="invalid-feedback">Selecciona el resultado técnico.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="finSolucion" class="form-label fw-semibold">Solución aplicada o motivo <span class="text-danger">*</span></label>
+                        <textarea id="finSolucion" class="form-control" rows="3" minlength="3" maxlength="2000" required placeholder="Describe el trabajo realizado, o por qué no se puede reparar..."></textarea>
+                        <div class="invalid-feedback">Describe la solución o el motivo (entre 3 y 2000 caracteres).</div>
                     </div>
                     <div class="mb-0">
                         <label for="finCosto" class="form-label fw-semibold">Costo Total Final ($) <span class="text-danger">*</span></label>
@@ -440,7 +458,7 @@
                 <div class="modal-footer border-0 p-4 pt-0">
                     <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
                     <button type="submit" id="btnGuardarFinalizacion" class="btn btn-success fw-semibold px-4">
-                        Completar Reparación
+                        Guardar Resultado
                     </button>
                 </div>
             </form>

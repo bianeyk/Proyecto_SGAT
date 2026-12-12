@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using SGAT.Domain.Enums;
 
 namespace SGAT.Application.DTOs.Tecnico
 {
@@ -7,8 +8,12 @@ namespace SGAT.Application.DTOs.Tecnico
         [Range(1, int.MaxValue, ErrorMessage = "El ID de la orden debe ser un número entero positivo.")]
         public int OrdenId { get; set; }
 
-        [Required(ErrorMessage = "La solución aplicada es obligatoria.")]
-        [StringLength(2000, MinimumLength = 3, ErrorMessage = "La solución aplicada debe tener entre 3 y 2000 caracteres.")]
+        [AllowedValues(EstadoOrden.Finalizado, EstadoOrden.NoReparable,
+            ErrorMessage = "Selecciona el resultado técnico.")]
+        public EstadoOrden Resultado { get; set; }
+
+        [Required(ErrorMessage = "La solución aplicada o el motivo es obligatorio.")]
+        [StringLength(2000, MinimumLength = 3, ErrorMessage = "La solución aplicada o el motivo debe tener entre 3 y 2000 caracteres.")]
         public string SolucionAplicada { get; set; } = string.Empty;
 
         [Range(0, 99999999.99, ErrorMessage = "El costo final debe ser mayor o igual a 0.")]

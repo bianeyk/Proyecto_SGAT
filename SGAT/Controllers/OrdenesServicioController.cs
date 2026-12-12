@@ -32,7 +32,6 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
     {
         var orden = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
         if (orden is null) return NotFound();
-        ViewBag.Estados = await ordenes.EstadosAsync(HttpContext.RequestAborted);
         return View(orden);
     }
 
@@ -48,8 +47,7 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
     {
         var vm = new OrdenServicioViewModel
         {
-            IdEquipo = idEquipo ?? 0,
-            Estados = await ordenes.EstadosAsync(HttpContext.RequestAborted)
+            IdEquipo = idEquipo ?? 0
         };
         if (idEquipo.HasValue)
         {
@@ -65,7 +63,6 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
         vm.IdOrdenServicio = 0;
         ModelState.Remove(nameof(vm.IdOrdenServicio));
         ModelState.Remove(nameof(vm.Version)); // La versión se genera al registrar la orden.
-        vm.Estados = await ordenes.EstadosAsync(HttpContext.RequestAborted);
         await CargarEquipoAsync(vm);
         var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(usuario)) return Forbid();
@@ -73,8 +70,7 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
         try
         {
             var orden = await ordenes.CrearAsync(new CrearOrdenServicioDto
-            { IdEquipo = vm.IdEquipo, IdEstadoServicio = vm.IdEstadoServicio!.Value,
-                Prioridad = vm.Prioridad, Diagnostico = vm.Diagnostico,
+            { IdEquipo = vm.IdEquipo, Prioridad = vm.Prioridad, Diagnostico = vm.Diagnostico,
                 Observaciones = vm.Observaciones, FechaPrometida = vm.FechaPrometida }, usuario);
             TempData["Success"] = "Orden registrada correctamente.";
             return RedirectToAction(nameof(Details), new { id = orden.IdOrdenServicio });

@@ -13,6 +13,8 @@ public partial class OrdenServicioRepository
         IdOrdenServicio = o.IdOrdenServicio,
         IdEquipo = o.IdEquipo,
         IdEstadoServicio = o.IdEstadoServicio,
+        EstadoOrden = o.EstadoOrden,
+        IdEstadoEquipo = o.Equipo == null ? null : o.Equipo.IdEstadoServicio,
         EsGarantia = o.IdGarantiaCliente.HasValue,
         Codigo = o.Codigo,
         Cliente = o.Equipo != null
@@ -24,7 +26,7 @@ public partial class OrdenServicioRepository
         Estado = o.EstadoServicio.Nombre,
         Prioridad = o.Prioridad.ToString(),
         CostoTotal = o.CostoTotal, Abono = o.Abono, FechaIngreso = o.FechaIngreso,
-        FechaPrometida = o.FechaPrometida, FechaCierre = o.FechaCierre,
+        FechaPrometida = o.FechaPrometida, FechaCierre = o.FechaCierre, FechaEntrega = o.FechaEntrega,
         Diagnostico = o.Diagnostico, Observaciones = o.Observaciones,
         TecnicoAsignado = o.DiagnosticoTecnico == null ? "" : o.DiagnosticoTecnico.Tecnico.NombreCompleto,
         Version = Convert.ToBase64String(o.Version)
@@ -95,6 +97,10 @@ public partial class OrdenServicioRepository
     public Task<bool> TieneMovimientosAsync(int id, CancellationToken cancellationToken) =>
         _dbSet.AnyAsync(o => o.IdOrdenServicio == id && (o.Facturas.Any() ||
             o.PagosCartera.Any() || o.Abono != 0 || o.DetallesProducto.Any()), cancellationToken);
+
+    public Task<string?> CodigoOrdenActivaAsync(int idEquipo, CancellationToken cancellationToken) =>
+        _dbSet.AsNoTracking().SinEntregar().Where(o => o.IdEquipo == idEquipo)
+            .OrderBy(o => o.IdOrdenServicio).Select(o => o.Codigo).FirstOrDefaultAsync(cancellationToken);
 
     public Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken) =>
         _dbSet.EsVigenteAsync(orden, cancellationToken);

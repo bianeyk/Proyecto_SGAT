@@ -1,5 +1,6 @@
 
 using Microsoft.EntityFrameworkCore;
+using SGAT.Application.DTOs.OrdenServicio;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
@@ -19,9 +20,6 @@ namespace SGAT.Application.Services
     {
         private const int EstadoRecibidoId = EstadosServicioSistema.Recibido;
         private const int EstadoDiagnosticoId = EstadosServicioSistema.Diagnostico;
-        private const int EstadoReparacionId = EstadosServicioSistema.EnReparacion;
-        private const int EstadoListoId = EstadosServicioSistema.Listo;
-        private const int EstadoBodegaId = EstadosServicioSistema.Bodega;
         private const int LongitudMaximaFalla = 500;
 
         private readonly ITecnicoRepository _tecnicoRepo;
@@ -74,6 +72,7 @@ namespace SGAT.Application.Services
 
                 Estado = ObtenerNombreEstado(o),
                 EstadoValor = o.IdEstadoServicio,
+                Progreso = o.EstadoOrden,
                 FechaIngreso = o.FechaIngreso,
                 DiagnosticoIniciado = o.DiagnosticoTecnico is not null,
                 DisponibleParaTomar = PuedeAutoasignarse(o)
@@ -110,6 +109,7 @@ namespace SGAT.Application.Services
                 NumeroOrden = orden.Codigo,
                 Estado = ObtenerNombreEstado(orden),
                 EstadoValor = orden.IdEstadoServicio,
+                Progreso = orden.EstadoOrden,
                 Prioridad = orden.Prioridad.ToString(),
                 FechaIngreso = orden.FechaIngreso,
                 FechaPrometida = orden.FechaPrometida,
@@ -252,9 +252,9 @@ namespace SGAT.Application.Services
                 }
             }
 
-            await CambiarEstadoAsync(
+            await AplicarProgresoAsync(
                 orden,
-                EstadoDiagnosticoId,
+                EstadoOrden.EnDiagnostico,
                 cancellationToken);
 
             _tecnicoRepo.UpdateOrden(orden);
@@ -307,26 +307,16 @@ namespace SGAT.Application.Services
                 return false;
             }
 
-            if (dto.NuevoEstado is not
-                (EstadoDiagnosticoId or
-                 EstadoReparacionId or
-                 EstadoListoId or
-                 EstadoBodegaId))
+            // El resultado se registra solo al finalizar.
+            if (dto.Progreso is not
+                (EstadoOrden.EnDiagnostico or
+                 EstadoOrden.EsperandoRepuestos or
+                 EstadoOrden.EnReparacion))
             {
                 return false;
             }
 
             if (dto.CostoManoDeObra < 0)
-            {
-                return false;
-            }
-
-            var nombreEstado = await _tecnicoRepo
-                .GetNombreEstadoAsync(
-                    dto.NuevoEstado,
-                    cancellationToken);
-
-            if (string.IsNullOrWhiteSpace(nombreEstado))
             {
                 return false;
             }
@@ -358,24 +348,17 @@ namespace SGAT.Application.Services
 
             orden.Diagnostico = dto.DiagnosticoDetallado;
 
-            await CambiarEstadoAsync(
+            await AplicarProgresoAsync(
                 orden,
-                dto.NuevoEstado,
+                dto.Progreso,
                 cancellationToken);
-
-            if (dto.NuevoEstado == EstadoListoId)
-            {
-                orden.FechaCierre = FechaNoAnterior(
-                    ahora,
-                    orden.FechaIngreso);
-            }
 
             _tecnicoRepo.UpdateOrden(orden);
 
             var nota =
                 $"Diagnóstico actualizado: " +
                 $"{dto.DiagnosticoDetallado}. " +
-                $"Nuevo estado: {nombreEstado}. " +
+                $"Avance: {dto.Progreso.Texto()}. " +
                 $"Requiere repuestos: " +
                 $"{(dto.RequiereRepuestos ? "Sí" : "No")}.";
 
@@ -448,6 +431,7 @@ namespace SGAT.Application.Services
         {
             if (string.IsNullOrWhiteSpace(actorId) ||
                 string.IsNullOrWhiteSpace(dto.SolucionAplicada) ||
+                !EstadoAtencion.TieneResultado(dto.Resultado) ||
                 dto.CostoFinal < 0)
             {
                 return false;
@@ -461,7 +445,8 @@ namespace SGAT.Application.Services
             if (orden is null ||
                 !EsOrdenEditable(orden) ||
                 !PuedeAcceder(orden, tecnicoId) ||
-                orden.DiagnosticoTecnico is null)
+                orden.DiagnosticoTecnico is null ||
+                !EsResponsable(orden, actorId))
             {
                 return false;
             }
@@ -488,9 +473,9 @@ namespace SGAT.Application.Services
                     dto.CostoFinal;
             }
 
-            await CambiarEstadoAsync(
+            await AplicarProgresoAsync(
                 orden,
-                EstadoListoId,
+                dto.Resultado,
                 cancellationToken);
 
             orden.FechaCierre = FechaNoAnterior(
@@ -499,9 +484,9 @@ namespace SGAT.Application.Services
 
             _tecnicoRepo.UpdateOrden(orden);
 
-            var nota =
-                $"Reparación finalizada. " +
-                $"Solución: {dto.SolucionAplicada}.";
+            var nota = dto.Resultado == EstadoOrden.NoReparable
+                ? $"Resultado: no reparable. Motivo: {dto.SolucionAplicada}."
+                : $"Reparación finalizada. Solución: {dto.SolucionAplicada}.";
 
             if (!EsGarantia(orden))
             {
@@ -532,6 +517,15 @@ namespace SGAT.Application.Services
                 tecnicoId;
         }
 
+        // Solo el técnico responsable determina el resultado.
+        private static bool EsResponsable(
+            OrdenServicio orden,
+            string actorId)
+        {
+            return orden.DiagnosticoTecnico?.TecnicoId ==
+                actorId;
+        }
+
         private static bool PuedeAutoasignarse(
             OrdenServicio orden)
         {
@@ -552,28 +546,22 @@ namespace SGAT.Application.Services
                     or TipoAtencionOrdenServicioEnum.GARANTIA_SERVICIO;
         }
 
+        // Se puede trabajar hasta que exista un resultado técnico,
+        // aunque una versión anterior la haya marcado como lista sin registrarlo.
         private static bool EsOrdenEditable(
             OrdenServicio orden)
         {
-            if (orden.FechaEntrega.HasValue ||
-                orden.FechaCierre.HasValue)
-            {
-                return false;
-            }
-
             if (orden.Equipo is null &&
                 !EsGarantia(orden))
             {
                 return false;
             }
 
-            var estado = orden.IdEstadoServicio;
-
-            return estado is
-                EstadoRecibidoId or
-                EstadoDiagnosticoId or
-                EstadoReparacionId or
-                EstadoBodegaId;
+            return !orden.FechaEntrega.HasValue &&
+                !EstadoAtencion.TieneResultado(orden.EstadoOrden) &&
+                orden.IdEstadoServicio is not
+                    (EstadosServicioSistema.Entregado or
+                     EstadosServicioSistema.Cancelado);
         }
 
         private static string? RecortarFalla(string? falla)
@@ -602,15 +590,15 @@ namespace SGAT.Application.Services
             return orden.EstadoServicio?.Nombre ?? "Sin estado";
         }
 
-        private async Task CambiarEstadoAsync(
+        private async Task AplicarProgresoAsync(
             OrdenServicio orden,
-            int estadoId,
+            EstadoOrden progreso,
             CancellationToken cancellationToken)
         {
             var esVigente = await _tecnicoRepo
                 .EsAtencionVigenteAsync(orden, cancellationToken);
 
-            EstadoAtencion.Aplicar(orden, estadoId, esVigente);
+            EstadoAtencion.AplicarProgreso(orden, progreso, esVigente);
         }
 
         // ==========================================

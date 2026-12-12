@@ -123,17 +123,6 @@ namespace SGAT.Infrastructure.Repositories
                     cancellationToken);
         }
 
-        public async Task<string?> GetNombreEstadoAsync(
-            int estadoId,
-            CancellationToken cancellationToken = default)
-        {
-            return await _context.EstadosServicio
-                .AsNoTracking()
-                .Where(e => e.IdEstadoServicio == estadoId)
-                .Select(e => e.Nombre)
-                .FirstOrDefaultAsync(cancellationToken);
-        }
-
         public async Task<DiagnosticoTecnico?> GetDiagnosticoPorOrdenIdAsync(
             int ordenId,
             CancellationToken cancellationToken = default)

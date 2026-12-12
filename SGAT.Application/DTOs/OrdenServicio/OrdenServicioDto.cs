@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using SGAT.Domain.Enums;
 
 namespace SGAT.Application.DTOs.OrdenServicio
 {
@@ -9,10 +10,14 @@ namespace SGAT.Application.DTOs.OrdenServicio
         public int IdOrdenServicio { get; set; }
         public int? IdEquipo { get; set; }
         public int IdEstadoServicio { get; set; }
+        public EstadoOrden EstadoOrden { get; set; }
+        public int? IdEstadoEquipo { get; set; }
+        public IReadOnlyList<OpcionOrdenDto> Destinos { get; set; } = [];
         public bool EsGarantia { get; set; }
         public string Version { get; set; } = "";
         public string? Observaciones { get; set; }
         public DateTime? FechaCierre { get; set; }
+        public DateTime? FechaEntrega { get; set; }
         public IReadOnlyList<HistorialOrdenDto> Historial { get; set; } = [];
         public string Codigo { get; set; } = string.Empty;
         public string Cliente { get; set; } = string.Empty;

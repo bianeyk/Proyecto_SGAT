@@ -1,4 +1,6 @@
 @model SGAT.Application.DTOs.Tecnico.DetalleOrdenTecnicoDto
+@using SGAT.Application.DTOs.OrdenServicio
+@using SGAT.Domain.Enums
 
 <div id="token-tecnico" hidden>
     @Html.AntiForgeryToken()
@@ -7,7 +9,8 @@
 @{
     ViewData["Title"] = $"Orden {Model.NumeroOrden} - Ficha Técnica";
 
-    var ordenCerrada = Model.EstadoValor is not (1 or 2 or 3 or 7);
+    var ordenCerrada = Model.EstadoValor is 5 or 6
+        || Model.Progreso is EstadoOrden.Finalizado or EstadoOrden.NoReparable;
 
     var esGarantia = Model.EsGarantiaProducto ||
         !string.IsNullOrWhiteSpace(Model.CoberturaGarantia);
@@ -20,9 +23,9 @@
         {
             "RECIBIDO" => ("recibido", "Recibido"),
             "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
-            "BODEGA" => ("bodega", "Esperando Repuestos"),
+            "BODEGA" => ("bodega", "En bodega"),
             "EN_REPARACION" => ("en-reparacion", "En Reparación"),
-            "LISTO" => ("listo", "Listo / Finalizado"),
+            "LISTO" => ("listo", "Listo"),
             "ENTREGADO" => ("entregado", "Entregado"),
             "CANCELADO" => ("cancelado", "Cancelado"),
             _ => ("recibido",
@@ -104,6 +107,10 @@
                         @prioridadBadge.Etiqueta
                     </span>
                 </span>
+
+                <span>·</span>
+
+                <span>Avance técnico: <strong>@Model.Progreso.Texto()</strong></span>
 
                 @if (esGarantia)
                 {
@@ -943,33 +950,33 @@
                         <!-- Estado de la orden -->
                         <div class="mb-0">
 
-                            <label for="diagDetalleEstado"
+                            <label for="diagDetalleProgreso"
                                    class="form-label fw-semibold">
 
-                                Nuevo Estado de la Orden
+                                Avance técnico
 
                             </label>
 
-                            <select id="diagDetalleEstado"
+                            <select id="diagDetalleProgreso"
                                     class="form-select"
                                     required>
 
-                                <option value="2"
-                                        selected="@(Model.EstadoValor is 1 or 2)">
+                                <option value="@((int)EstadoOrden.EnDiagnostico)"
+                                        selected="@(Model.Progreso is EstadoOrden.PendienteRevision or EstadoOrden.EnDiagnostico)">
 
                                     En Diagnóstico
 
                                 </option>
 
-                                <option value="7"
-                                        selected="@(Model.EstadoValor == 7)">
+                                <option value="@((int)EstadoOrden.EsperandoRepuestos)"
+                                        selected="@(Model.Progreso == EstadoOrden.EsperandoRepuestos)">
 
-                                    En Bodega / Esperando Repuestos
+                                    Esperando Repuestos
 
                                 </option>
 
-                                <option value="3"
-                                        selected="@(Model.EstadoValor == 3)">
+                                <option value="@((int)EstadoOrden.EnReparacion)"
+                                        selected="@(Model.Progreso == EstadoOrden.EnReparacion)">
 
                                     En Reparación
 
@@ -979,9 +986,8 @@
 
                             <div class="form-text">
 
-                                Para marcar la orden como LISTO,
-                                utiliza la operación Finalizar
-                                Reparación desde el Taller Técnico.
+                                El técnico responsable registra el
+                                resultado desde el Taller Técnico.
 
                             </div>
 

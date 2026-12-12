@@ -177,15 +177,10 @@ namespace SGAT.Web.Controllers
                     responsable,
                     RolesSistema.Tecnico);
 
-            var esGerente = await _userManager
-                .IsInRoleAsync(
-                    responsable,
-                    RolesSistema.Gerente);
-
-            if (!esTecnico && !esGerente)
+            if (!esTecnico)
             {
                 return BadRequest(
-                    "El responsable no tiene un rol autorizado para realizar diagnósticos.");
+                    "El responsable debe tener el rol Técnico.");
             }
 
             var exito = await _tecnicoService
@@ -245,7 +240,7 @@ namespace SGAT.Web.Controllers
             {
                 mensaje = "Diagnóstico técnico registrado satisfactoriamente.",
                 ordenId = dto.OrdenId,
-                nuevoEstado = dto.NuevoEstado
+                progreso = dto.Progreso
             });
         }
 
@@ -294,6 +289,7 @@ namespace SGAT.Web.Controllers
         // ==========================================
 
         [HttpPut("/api/tecnico/finalizar")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
         public async Task<IActionResult> FinalizarReparacion(
             [FromBody] FinalizarReparacionDto? dto)
         {
@@ -324,7 +320,7 @@ namespace SGAT.Web.Controllers
 
             return Ok(new
             {
-                mensaje = "Reparación finalizada. Orden marcada como LISTO.",
+                mensaje = "Resultado técnico registrado. Orden marcada como LISTO.",
                 ordenId = dto.OrdenId
             });
         }
