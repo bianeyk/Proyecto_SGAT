@@ -1,6 +1,7 @@
 
 using Microsoft.EntityFrameworkCore;
 using SGAT.Application.Interfaces.Repositories;
+using SGAT.Domain.Constants;
 using SGAT.Domain.Entities;
 using SGAT.Infrastructure.Data;
 using SGAT.SGAT.Domain.Enums;
@@ -13,8 +14,6 @@ namespace SGAT.Infrastructure.Repositories
 {
     public class TecnicoRepository : ITecnicoRepository
     {
-        private const int EstadoRecibidoId = 1;
-
         private readonly ApplicationDbContext _context;
 
         public TecnicoRepository(ApplicationDbContext context)
@@ -46,17 +45,7 @@ namespace SGAT.Infrastructure.Repositories
 
             if (estadoId.HasValue)
             {
-                query = query.Where(o =>
-                    (
-                        (o.IdGarantiaCliente != null || o.Equipo == null)
-                        && o.IdEstadoServicio == estadoId.Value
-                    )
-                    ||
-                    (
-                        o.IdGarantiaCliente == null
-                        && o.Equipo != null
-                        && o.Equipo.IdEstadoServicio == estadoId.Value
-                    ));
+                query = query.Where(o => o.IdEstadoServicio == estadoId.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(tecnicoId))
@@ -72,7 +61,7 @@ namespace SGAT.Infrastructure.Repositories
                         incluirDisponibles
                         && o.DiagnosticoTecnico == null
                         && o.Equipo != null
-                        && o.Equipo.IdEstadoServicio == EstadoRecibidoId
+                        && o.IdEstadoServicio == EstadosServicioSistema.Recibido
                         && o.FechaCierre == null
                         && o.FechaEntrega == null
                         && o.IdGarantiaCliente == null
@@ -185,6 +174,14 @@ namespace SGAT.Infrastructure.Repositories
         {
             await _context.HistorialServicios
                 .AddAsync(historial, cancellationToken);
+        }
+
+        public Task<bool> EsAtencionVigenteAsync(
+            OrdenServicio orden,
+            CancellationToken cancellationToken = default)
+        {
+            return _context.OrdenesServicio
+                .EsVigenteAsync(orden, cancellationToken);
         }
 
         public void UpdateOrden(OrdenServicio orden)

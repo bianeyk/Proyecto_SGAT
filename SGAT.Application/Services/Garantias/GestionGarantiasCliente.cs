@@ -1,5 +1,6 @@
 using SGAT.Application.DTOs.Garantias;
 using SGAT.Application.Interfaces.Services;
+using SGAT.Domain.Constants;
 using SGAT.Domain.Entities;
 using SGAT.Domain.Enums;
 using SGAT.SGAT.Domain.Enums;
@@ -21,16 +22,18 @@ public sealed partial class GestionGarantiasService
             var detalle = Existente(await consultas.ObtenerClienteAsync(dto.IdGarantiaCliente, ct));
             Exigir(detalle.Garantia.Estado is not (EstadoGarantiaEnum.ANULADA or EstadoGarantiaEnum.SUSTITUIDA),
                 "La cobertura está anulada o sustituida. Consulte la garantía vigente.");
-            var equipo = await ResolverEquipoAsync(detalle, dto.IdEquipo, ct);
+            var idEquipo = await ResolverEquipoAsync(detalle, dto.IdEquipo, ct);
+            var equipo = idEquipo is int id ? Existente(await cambios.CargarEquipoAsync(id, ct)) : null;
             var orden = new OrdenServicio
             {
-                IdGarantiaCliente = dto.IdGarantiaCliente, IdEquipo = equipo, IdUsuarioCrea = Actor,
-                Codigo = $"GAR-{Guid.NewGuid():N}", IdEstadoServicio = await cambios.ObtenerEstadoRecibidoAsync(ct),
-                EstadoOrden = EstadoOrden.PendienteRevision, CoberturaGarantia = CoberturaGarantiaEnum.PENDIENTE,
+                IdGarantiaCliente = dto.IdGarantiaCliente, IdEquipo = idEquipo, Equipo = equipo, IdUsuarioCrea = Actor,
+                Codigo = $"GAR-{Guid.NewGuid():N}", CoberturaGarantia = CoberturaGarantiaEnum.PENDIENTE,
                 TipoAtencion = detalle.TipoFacturado == "SERVICIO" ? TipoAtencionOrdenServicioEnum.GARANTIA_SERVICIO
                     : TipoAtencionOrdenServicioEnum.GARANTIA_PRODUCTO,
                 FechaIngreso = AhoraColombia(), Observaciones = dto.Observaciones
             };
+            EstadoAtencion.Aplicar(orden, await cambios.ObtenerEstadoRecibidoAsync(ct), esVigente: true);
+            RegistrarHistorial(orden, "Atención de garantía registrada.");
             cambios.Agregar(orden);
             return await GuardarAltaAsync(() => orden.IdOrdenServicio, nameof(OrdenServicio), clave,
                 new { HuellaSolicitud = huella, orden.IdGarantiaCliente, orden.IdEquipo, orden.TipoAtencion,
@@ -40,12 +43,14 @@ public sealed partial class GestionGarantiasService
 
     private async Task<int?> ResolverEquipoAsync(GarantiaClienteDetalleDto detalle, int? idEquipo, CancellationToken ct)
     {
-        if (detalle.TipoFacturado == "PRODUCTO")
+        // Venta directa: se atiende la unidad, sin equipo.
+        if (detalle.TipoFacturado == "PRODUCTO" && detalle.IdOrdenServicioFacturada is null)
         {
             Exigir(idEquipo is null && detalle.Garantia.UnidadVerificada, "La atención directa requiere una unidad verificada sin equipo.");
             return null;
         }
-        Exigir(detalle.TipoFacturado == "SERVICIO" && detalle.IdOrdenServicioFacturada.HasValue,
+        // Servicio, o producto instalado durante un servicio: se recibe el equipo completo.
+        Exigir(detalle.TipoFacturado is "SERVICIO" or "PRODUCTO" && detalle.IdOrdenServicioFacturada.HasValue,
             "No se pudo verificar la orden del servicio facturado.");
         var original = await cambios.ObtenerEquipoOriginalAsync(detalle.IdOrdenServicioFacturada.GetValueOrDefault(), ct);
         Exigir(original.HasValue && (idEquipo is null || original == idEquipo)
@@ -106,12 +111,12 @@ public sealed partial class GestionGarantiasService
         }, ct);
 
     public Task RegistrarEntregaAsync(int id, RegistrarEntregaGarantiaDto dto, CancellationToken ct = default)
-        => CambiarAtencionAsync(id, dto, "Entrega efectiva", orden =>
+        => CambiarAtencionAsync(id, dto, "Entrega efectiva", async orden =>
         {
             var fecha = FechaEfectiva(dto.FechaEntrega);
             ValidarEntrega(orden, fecha);
-            AplicarEntrega(orden, fecha);
-            return new { orden.FechaEntrega, orden.FechaFinSuspension };
+            await AplicarEntregaAsync(orden, fecha, ct);
+            return (object)new { orden.FechaEntrega, orden.FechaFinSuspension };
         }, ct);
 
     private static void ValidarEntrega(OrdenServicio orden, DateTime fecha)
@@ -126,12 +131,21 @@ public sealed partial class GestionGarantiasService
             "La entrega requiere un cierre técnico registrado y no puede ser anterior a ese cierre.");
     }
 
-    private static void AplicarEntrega(OrdenServicio orden, DateTime fecha)
+    private async Task AplicarEntregaAsync(OrdenServicio orden, DateTime fecha, CancellationToken ct)
     {
         orden.FechaEntrega = fecha;
         if (orden.FechaInicioSuspension.HasValue)
             orden.FechaFinSuspension ??= fecha;
+        EstadoAtencion.Aplicar(orden, EstadosServicioSistema.Entregado, await cambios.EsAtencionVigenteAsync(orden, ct));
+        RegistrarHistorial(orden, "Entrega efectiva de la garantía.");
     }
+
+    private void RegistrarHistorial(OrdenServicio orden, string comentario)
+        => orden.HistorialesServicio.Add(new HistorialServicio
+        {
+            IdEstadoServicio = orden.IdEstadoServicio, IdUsuario = Actor,
+            Comentario = comentario, CreatedAt = AhoraColombia()
+        });
 
     public async Task<int> RegistrarReemplazoAsync(int id, RegistrarReemplazoGarantiaDto dto, CancellationToken ct = default)
     {
@@ -189,7 +203,7 @@ public sealed partial class GestionGarantiasService
             FechaInicio = fecha, GarantiaDias = anterior.GarantiaDias, Estado = EstadoGarantiaEnum.ACTIVA
         };
         anterior.Estado = EstadoGarantiaEnum.SUSTITUIDA;
-        AplicarEntrega(orden, fecha);
+        await AplicarEntregaAsync(orden, fecha, ct);
         cambios.Agregar(nueva);
         Auditar(nameof(GarantiaCliente), anterior.IdGarantiaCliente, "Sustitución", new { reemplazo, operacion, fecha });
         return await GuardarAltaAsync(() => nueva.IdGarantiaCliente, nameof(GarantiaCliente), clave,
@@ -255,8 +269,12 @@ public sealed partial class GestionGarantiasService
         Exigir(permitido, "La unidad no está en un estado válido para esta operación.");
     }
 
-    private async Task CambiarAtencionAsync(int id, CambioVersionadoGarantiaDto dto, string operacion,
+    private Task CambiarAtencionAsync(int id, CambioVersionadoGarantiaDto dto, string operacion,
         Func<OrdenServicio, object> aplicar, CancellationToken ct)
+        => CambiarAtencionAsync(id, dto, operacion, orden => Task.FromResult(aplicar(orden)), ct);
+
+    private async Task CambiarAtencionAsync(int id, CambioVersionadoGarantiaDto dto, string operacion,
+        Func<OrdenServicio, Task<object>> aplicar, CancellationToken ct)
     {
         _ = Actor;
         Validar(dto);
@@ -264,7 +282,7 @@ public sealed partial class GestionGarantiasService
         await EjecutarAsync(RecursosAtencion(id, atencion.IdGarantiaCliente), async () =>
         {
             var orden = await CargarAtencionVersionadaAsync(id, atencion.IdGarantiaCliente, dto.Version, ct);
-            Auditar(nameof(OrdenServicio), id, operacion, aplicar(orden));
+            Auditar(nameof(OrdenServicio), id, operacion, await aplicar(orden));
             return true;
         }, ct);
     }

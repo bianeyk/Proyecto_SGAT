@@ -12,7 +12,7 @@ public partial class OrdenServicioRepository
     {
         IdOrdenServicio = o.IdOrdenServicio,
         IdEquipo = o.IdEquipo,
-        IdEstadoServicio = o.Equipo == null ? o.IdEstadoServicio : o.Equipo.IdEstadoServicio,
+        IdEstadoServicio = o.IdEstadoServicio,
         EsGarantia = o.IdGarantiaCliente.HasValue,
         Codigo = o.Codigo,
         Cliente = o.Equipo != null
@@ -21,7 +21,7 @@ public partial class OrdenServicioRepository
         Equipo = o.Equipo != null
             ? o.Equipo.Marca.Nombre + " " + o.Equipo.Modelo + " / " + o.Equipo.Serial
             : o.GarantiaCliente == null ? "Garantía de producto" : o.GarantiaCliente.FacturaDetalle.Descripcion,
-        Estado = o.Equipo == null ? o.EstadoServicio.Nombre : o.Equipo.EstadoServicio.Nombre,
+        Estado = o.EstadoServicio.Nombre,
         Prioridad = o.Prioridad.ToString(),
         CostoTotal = o.CostoTotal, Abono = o.Abono, FechaIngreso = o.FechaIngreso,
         FechaPrometida = o.FechaPrometida, FechaCierre = o.FechaCierre,
@@ -34,7 +34,7 @@ public partial class OrdenServicioRepository
     {
         var query = _dbSet.AsNoTracking();
         if (filtro.Estado.HasValue)
-            query = query.Where(o => (o.Equipo == null ? o.IdEstadoServicio : o.Equipo.IdEstadoServicio) == filtro.Estado);
+            query = query.Where(o => o.IdEstadoServicio == filtro.Estado);
         if (!string.IsNullOrEmpty(filtro.Termino))
             query = query.Where(o => o.Codigo.StartsWith(filtro.Termino) ||
                 o.Equipo.Cliente.Nombre.StartsWith(filtro.Termino) ||
@@ -95,6 +95,9 @@ public partial class OrdenServicioRepository
     public Task<bool> TieneMovimientosAsync(int id, CancellationToken cancellationToken) =>
         _dbSet.AnyAsync(o => o.IdOrdenServicio == id && (o.Facturas.Any() ||
             o.PagosCartera.Any() || o.Abono != 0 || o.DetallesProducto.Any()), cancellationToken);
+
+    public Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken) =>
+        _dbSet.EsVigenteAsync(orden, cancellationToken);
 
     public async Task PersistirAsync(OrdenServicio orden, CancellationToken cancellationToken)
     {

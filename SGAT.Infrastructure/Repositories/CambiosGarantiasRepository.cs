@@ -14,7 +14,14 @@ public sealed class CambiosGarantiasRepository(ApplicationDbContext context) : I
         => context.GarantiasCliente.FindAsync([id], cancellationToken).AsTask();
 
     public Task<OrdenServicio?> CargarOrdenAsync(int id, CancellationToken cancellationToken = default)
-        => context.OrdenesServicio.FindAsync([id], cancellationToken).AsTask();
+        => context.OrdenesServicio.Include(o => o.Equipo)
+            .SingleOrDefaultAsync(o => o.IdOrdenServicio == id, cancellationToken);
+
+    public Task<Equipo?> CargarEquipoAsync(int id, CancellationToken cancellationToken = default)
+        => context.Equipos.FindAsync([id], cancellationToken).AsTask();
+
+    public Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken = default)
+        => context.OrdenesServicio.EsVigenteAsync(orden, cancellationToken);
 
     public Task<LoteProducto?> CargarLoteAsync(int id, CancellationToken cancellationToken = default)
         => context.LotesProducto.FindAsync([id], cancellationToken).AsTask();

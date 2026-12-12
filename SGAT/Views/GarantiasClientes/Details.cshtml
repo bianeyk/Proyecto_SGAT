@@ -39,10 +39,14 @@
 </div>
 <partial name="_PaginacionGarantias" model="Model.Paginacion" />
 @if (g.Estado is not (EstadoGarantiaEnum.ANULADA or EstadoGarantiaEnum.SUSTITUIDA)
-    && (g.UnidadVerificada || (detalle.TipoFacturado == "SERVICIO" && detalle.IdOrdenServicioFacturada.HasValue)))
+    && (detalle.IdOrdenServicioFacturada.HasValue || (detalle.TipoFacturado == "PRODUCTO" && g.UnidadVerificada)))
 {
     <section class="card card-body mt-4">
         <h2 class="h5">Registrar atención</h2>
+        @if (detalle.IdOrdenServicioFacturada.HasValue)
+        {
+            <p class="text-body-secondary small">Recibe el equipo completo de la orden original. La evaluación se hace sobre el equipo.</p>
+        }
         <form asp-action="CrearAtencion" method="post">
             <input name="IdGarantiaCliente" type="hidden" value="@g.IdGarantiaCliente" />
             <input name="Operacion" type="hidden" value="@Guid.NewGuid()" />

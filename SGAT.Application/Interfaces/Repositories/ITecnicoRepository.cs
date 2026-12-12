@@ -16,6 +16,7 @@ namespace SGAT.Application.Interfaces.Repositories
         void UpdateDiagnostico(DiagnosticoTecnico diagnostico);
         Task AddBitacoraAsync(BitacoraTecnica bitacora, CancellationToken cancellationToken = default);
         Task AddHistorialAsync(HistorialServicio historial, CancellationToken cancellationToken = default);
+        Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken = default);
         void UpdateOrden(OrdenServicio orden);
         Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default);
     }

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
+using SGAT.Domain.Constants;
 using SGAT.Domain.Entities;
 using SGAT.Domain.Enums;
 using SGAT.SGAT.Domain.Enums;
@@ -16,13 +17,11 @@ namespace SGAT.Application.Services
 {
     public class TecnicoService : ITecnicoService
     {
-        private const int EstadoRecibidoId = 1;
-        private const int EstadoDiagnosticoId = 2;
-        private const int EstadoReparacionId = 3;
-        private const int EstadoListoId = 4;
-        private const int EstadoEntregadoId = 5;
-        private const int EstadoCanceladoId = 6;
-        private const int EstadoBodegaId = 7;
+        private const int EstadoRecibidoId = EstadosServicioSistema.Recibido;
+        private const int EstadoDiagnosticoId = EstadosServicioSistema.Diagnostico;
+        private const int EstadoReparacionId = EstadosServicioSistema.EnReparacion;
+        private const int EstadoListoId = EstadosServicioSistema.Listo;
+        private const int EstadoBodegaId = EstadosServicioSistema.Bodega;
         private const int LongitudMaximaFalla = 500;
 
         private readonly ITecnicoRepository _tecnicoRepo;
@@ -58,13 +57,13 @@ namespace SGAT.Application.Services
                 Id = o.IdOrdenServicio,
                 NumeroOrden = o.Codigo,
 
-                Dispositivo = ProductoCubierto(o)?.Nombre
-                    ?? o.Equipo?.CategoriaDispositivo?.Nombre
+                Dispositivo = o.Equipo?.CategoriaDispositivo?.Nombre
                     ?? o.Equipo?.Descripcion
+                    ?? ProductoCubierto(o)?.Nombre
                     ?? "Sin especificar",
 
-                Marca = ProductoCubierto(o)?.Marca?.Nombre
-                    ?? o.Equipo?.Marca?.Nombre
+                Marca = o.Equipo?.Marca?.Nombre
+                    ?? ProductoCubierto(o)?.Marca?.Nombre
                     ?? "Genérica",
 
                 Modelo = o.Equipo?.Modelo ?? "N/A",
@@ -74,7 +73,7 @@ namespace SGAT.Application.Services
                     ?? o.Observaciones,
 
                 Estado = ObtenerNombreEstado(o),
-                EstadoValor = ObtenerEstadoId(o),
+                EstadoValor = o.IdEstadoServicio,
                 FechaIngreso = o.FechaIngreso,
                 DiagnosticoIniciado = o.DiagnosticoTecnico is not null,
                 DisponibleParaTomar = PuedeAutoasignarse(o)
@@ -101,22 +100,26 @@ namespace SGAT.Application.Services
                 .FacturaDetalle.Factura.Cliente
                 ?? orden.Equipo?.Cliente;
 
-            var producto = ProductoCubierto(orden);
+            var producto = EsGarantiaSinEquipo(orden)
+                ? ProductoCubierto(orden)
+                : null;
 
             return new DetalleOrdenTecnicoDto
             {
                 Id = orden.IdOrdenServicio,
                 NumeroOrden = orden.Codigo,
                 Estado = ObtenerNombreEstado(orden),
-                EstadoValor = ObtenerEstadoId(orden),
+                EstadoValor = orden.IdEstadoServicio,
                 Prioridad = orden.Prioridad.ToString(),
                 FechaIngreso = orden.FechaIngreso,
                 FechaPrometida = orden.FechaPrometida,
                 Observaciones = orden.Observaciones,
 
                 EsGarantiaProducto =
-                    orden.TipoAtencion ==
-                    TipoAtencionOrdenServicioEnum.GARANTIA_PRODUCTO,
+                    EsGarantiaSinEquipo(orden),
+                ProductoCubierto = orden.Equipo is null
+                    ? null
+                    : ProductoCubierto(orden)?.Nombre,
 
                 CoberturaGarantia =
                     orden.CoberturaGarantia?.ToString(),
@@ -201,7 +204,7 @@ namespace SGAT.Application.Services
                 }
             }
 
-            var estadoActual = ObtenerEstadoId(orden);
+            var estadoActual = orden.IdEstadoServicio;
 
             if (estadoActual is not
                 (EstadoRecibidoId or EstadoDiagnosticoId))
@@ -249,9 +252,10 @@ namespace SGAT.Application.Services
                 }
             }
 
-            SincronizarEstado(
+            await CambiarEstadoAsync(
                 orden,
-                EstadoDiagnosticoId);
+                EstadoDiagnosticoId,
+                cancellationToken);
 
             _tecnicoRepo.UpdateOrden(orden);
 
@@ -354,9 +358,10 @@ namespace SGAT.Application.Services
 
             orden.Diagnostico = dto.DiagnosticoDetallado;
 
-            SincronizarEstado(
+            await CambiarEstadoAsync(
                 orden,
-                dto.NuevoEstado);
+                dto.NuevoEstado,
+                cancellationToken);
 
             if (dto.NuevoEstado == EstadoListoId)
             {
@@ -483,9 +488,10 @@ namespace SGAT.Application.Services
                     dto.CostoFinal;
             }
 
-            SincronizarEstado(
+            await CambiarEstadoAsync(
                 orden,
-                EstadoListoId);
+                EstadoListoId,
+                cancellationToken);
 
             orden.FechaCierre = FechaNoAnterior(
                 diagnostico.FechaFinalizacion.Value,
@@ -532,7 +538,7 @@ namespace SGAT.Application.Services
             return !EsGarantia(orden) &&
                 orden.Equipo is not null &&
                 orden.DiagnosticoTecnico is null &&
-                ObtenerEstadoId(orden) == EstadoRecibidoId &&
+                orden.IdEstadoServicio == EstadoRecibidoId &&
                 !orden.FechaCierre.HasValue &&
                 !orden.FechaEntrega.HasValue;
         }
@@ -561,7 +567,7 @@ namespace SGAT.Application.Services
                 return false;
             }
 
-            var estado = ObtenerEstadoId(orden);
+            var estado = orden.IdEstadoServicio;
 
             return estado is
                 EstadoRecibidoId or
@@ -587,65 +593,24 @@ namespace SGAT.Application.Services
         }
 
         // ==========================================
-        // COMPATIBILIDAD TEMPORAL DE ESTADOS
+        // ESTADO DE LA ATENCIÓN
         // ==========================================
-
-        private static bool UsaEstadoOrden(
-            OrdenServicio orden)
-        {
-            return orden.IdGarantiaCliente.HasValue ||
-                orden.Equipo is null;
-        }
-
-        private static int ObtenerEstadoId(
-            OrdenServicio orden)
-        {
-            return UsaEstadoOrden(orden)
-                ? orden.IdEstadoServicio
-                : orden.Equipo!.IdEstadoServicio;
-        }
 
         private static string ObtenerNombreEstado(
             OrdenServicio orden)
         {
-            return UsaEstadoOrden(orden)
-                ? orden.EstadoServicio?.Nombre ?? "Sin estado"
-                : orden.Equipo?.EstadoServicio?.Nombre
-                    ?? "Sin estado";
+            return orden.EstadoServicio?.Nombre ?? "Sin estado";
         }
 
-        private static void SincronizarEstado(
+        private async Task CambiarEstadoAsync(
             OrdenServicio orden,
-            int estadoId)
+            int estadoId,
+            CancellationToken cancellationToken)
         {
-            var estadoOrden = estadoId switch
-            {
-                EstadoRecibidoId =>
-                    EstadoOrden.PendienteRevision,
+            var esVigente = await _tecnicoRepo
+                .EsAtencionVigenteAsync(orden, cancellationToken);
 
-                EstadoDiagnosticoId =>
-                    EstadoOrden.EnDiagnostico,
-
-                EstadoReparacionId =>
-                    EstadoOrden.EnReparacion,
-
-                EstadoBodegaId =>
-                    EstadoOrden.EsperandoRepuestos,
-
-                EstadoListoId =>
-                    EstadoOrden.Finalizado,
-
-                _ => throw new InvalidOperationException(
-                    "Estado técnico no permitido.")
-            };
-
-            orden.EstadoOrden = estadoOrden;
-            orden.IdEstadoServicio = estadoId;
-
-            if (orden.Equipo is not null)
-            {
-                orden.Equipo.IdEstadoServicio = estadoId;
-            }
+            EstadoAtencion.Aplicar(orden, estadoId, esVigente);
         }
 
         // ==========================================
@@ -676,7 +641,7 @@ namespace SGAT.Application.Services
                 new HistorialServicio
                 {
                     IdOrdenServicio = orden.IdOrdenServicio,
-                    IdEstadoServicio = ObtenerEstadoId(orden),
+                    IdEstadoServicio = orden.IdEstadoServicio,
                     IdUsuario = actorId,
                     Comentario = notaBitacora,
                     CreatedAt = fecha
@@ -687,6 +652,15 @@ namespace SGAT.Application.Services
         // ==========================================
         // COMPATIBILIDAD CON GARANTÍAS
         // ==========================================
+
+        // Un producto instalado en un servicio se evalúa con su equipo completo.
+        private static bool EsGarantiaSinEquipo(
+            OrdenServicio orden)
+        {
+            return orden.Equipo is null &&
+                orden.TipoAtencion ==
+                TipoAtencionOrdenServicioEnum.GARANTIA_PRODUCTO;
+        }
 
         private static Producto? ProductoCubierto(
             OrdenServicio orden)

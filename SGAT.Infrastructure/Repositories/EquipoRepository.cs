@@ -83,7 +83,7 @@ public sealed class EquipoRepository(ApplicationDbContext context) : GenericRepo
         var total = await ordenes.CountAsync(ct);
         var historial = await ordenes.OrderByDescending(o => o.FechaIngreso).ThenByDescending(o => o.IdOrdenServicio)
             .Skip((pagina - 1) * 25).Take(25)
-            .Select(o => new OrdenEquipoDto(o.IdOrdenServicio, o.Codigo, o.FechaIngreso, o.Equipo.EstadoServicio.Nombre))
+            .Select(o => new OrdenEquipoDto(o.IdOrdenServicio, o.Codigo, o.FechaIngreso, o.EstadoServicio.Nombre))
             .ToListAsync(ct);
         return new(equipo, historial, total);
     }

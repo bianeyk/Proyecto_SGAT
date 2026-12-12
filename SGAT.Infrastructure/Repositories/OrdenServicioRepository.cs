@@ -48,7 +48,7 @@ namespace SGAT.Infrastructure.Repositories
         public async Task<IEnumerable<OrdenServicio>> GetByEstadoAsync(int idEstado)
         {
             return await _dbSet
-                .Where(o => o.Equipo.IdEstadoServicio == idEstado)
+                .Where(o => o.IdEstadoServicio == idEstado)
                 .Include(o => o.Equipo)
                     .ThenInclude(e => e.EstadoServicio)
                 .Include(o => o.UsuarioCrea)
