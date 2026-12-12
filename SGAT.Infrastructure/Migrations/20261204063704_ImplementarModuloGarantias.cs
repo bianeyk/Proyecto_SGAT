@@ -128,14 +128,6 @@ namespace SGAT.Infrastructure.Migrations
                 maxLength: 20,
                 nullable: true);
 
-            migrationBuilder.AddColumn<byte[]>(
-                name: "Version",
-                table: "OrdenesServicio",
-                type: "rowversion",
-                rowVersion: true,
-                nullable: false,
-                defaultValue: new byte[0]);
-
             migrationBuilder.AlterColumn<string>(
                 name: "Tipo",
                 table: "MovimientosInventario",
@@ -1082,10 +1074,6 @@ namespace SGAT.Infrastructure.Migrations
 
             migrationBuilder.DropColumn(
                 name: "TipoAtencion",
-                table: "OrdenesServicio");
-
-            migrationBuilder.DropColumn(
-                name: "Version",
                 table: "OrdenesServicio");
 
             migrationBuilder.DropColumn(

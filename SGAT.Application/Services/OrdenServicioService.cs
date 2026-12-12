@@ -61,10 +61,16 @@ public sealed class OrdenServicioService(
         ValidarFechaPrometidaCreacion(dto.FechaPrometida, ahoraServidor.Date);
         return new OrdenServicio
         {
-            IdEquipo = equipo.IdEquipo, Equipo = equipo, IdUsuarioCrea = usuario,
-            Codigo = await repository.GenerarCodigoAsync(), Prioridad = Prioridad(dto.Prioridad),
-            FechaIngreso = ahoraServidor, FechaPrometida = dto.FechaPrometida?.Date,
-            Diagnostico = Texto(dto.Diagnostico, 2000), Observaciones = Texto(dto.Observaciones, 2000)
+            IdEquipo = equipo.IdEquipo,
+            Equipo = equipo,
+            IdEstadoServicio = equipo.IdEstadoServicio,
+            IdUsuarioCrea = usuario,
+            Codigo = await repository.GenerarCodigoAsync(),
+            Prioridad = Prioridad(dto.Prioridad),
+            FechaIngreso = ahoraServidor,
+            FechaPrometida = dto.FechaPrometida?.Date,
+            Diagnostico = Texto(dto.Diagnostico, 2000),
+            Observaciones = Texto(dto.Observaciones, 2000)
         };
     }
 
