@@ -363,7 +363,7 @@
                     <div class="mb-3">
                         <label for="diagManoObra" class="form-label fw-semibold">Costo Mano de Obra ($)</label>
                         <input type="number" step="0.01" min="0" max="99999999.99" id="diagManoObra" class="form-control" value="0.00" />
-                        <div class="invalid-feedback">Ingresa un costo válido mayor o igual a 0.</div>
+                        <div class="invalid-feedback">Ingresa un costo mayor o igual a 0, con máximo dos decimales.</div>
                     </div>
                     <div class="mb-0">
                         <label for="diagProgreso" class="form-label fw-semibold">Avance técnico</label>
@@ -456,12 +456,13 @@
                         <div class="invalid-feedback">Describe la solución, la conclusión o el motivo (entre 3 y 2000 caracteres).</div>
                     </div>
                     <div id="finCostoAnterior" class="alert alert-warning small d-none">
-                        La orden se reevaluó. Su costo anterior es <strong id="finCostoAnteriorValor"></strong>. Confírmalo o escribe el nuevo valor.
+                        La orden se reevaluó. Su costo anterior es <strong id="finCostoAnteriorValor"></strong>.
+                        <span id="finCostoAyuda"></span>
                     </div>
                     <div class="mb-0">
                         <label for="finCosto" class="form-label fw-semibold">Costo Total Final ($) <span class="text-danger">*</span></label>
                         <input type="number" step="0.01" min="0" max="99999999.99" id="finCosto" class="form-control" placeholder="0.00" required />
-                        <div class="invalid-feedback">Ingresa un costo final válido mayor o igual a 0.</div>
+                        <div class="invalid-feedback">Ingresa un costo mayor o igual a 0, con máximo dos decimales.</div>
                     </div>
                     <div class="form-check mt-2 d-none" id="finConfirmarCosto">
                         <input class="form-check-input" type="checkbox" id="finCostoConfirmado" />

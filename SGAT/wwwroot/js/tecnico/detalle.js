@@ -125,7 +125,7 @@ async function guardarDiagnosticoDesdeDetalle(formulario) {
         return;
     }
 
-    if (Number.isNaN(manoObra) || manoObra < 0 || manoObra > 99999999.99) {
+    if (campoManoObra.validity.badInput || !esImporte(campoManoObra.value || "0")) {
         campoManoObra.classList.add("is-invalid");
         campoManoObra.focus();
         return;

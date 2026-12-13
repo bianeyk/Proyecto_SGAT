@@ -232,7 +232,7 @@ async function guardarDiagnostico() {
         return;
     }
 
-    if (Number.isNaN(manoObra) || manoObra < 0 || manoObra > 99999999.99) {
+    if (campoManoObra.validity.badInput || !esImporte(campoManoObra.value || "0")) {
         campoManoObra.classList.add("is-invalid");
         campoManoObra.focus();
         return;
@@ -333,15 +333,20 @@ async function abrirModalFinalizar(id, numOrden, boton) {
     campoSolucion.value = "";
     campoSolucion.classList.remove("is-invalid");
     campoCosto.classList.remove("is-invalid");
-    prepararCostoAnterior(campoCosto, orden.costoPorConfirmar);
+    campoCosto.dataset.version = orden.version;
+    prepararCostoAnterior(campoCosto, orden.costoPorConfirmar, orden.admiteCambiarCosto);
     bootstrap.Modal.getOrCreateInstance(document.getElementById("modalFinalizar")).show();
 }
 
 // Tras una reevaluación se propone el costo anterior. Sin cambios, hay que confirmarlo.
-function prepararCostoAnterior(campoCosto, anterior) {
+function prepararCostoAnterior(campoCosto, anterior, admiteCambiar) {
     const hayAnterior = anterior !== null;
     campoCosto.value = hayAnterior ? anterior.toFixed(2) : "";
     campoCosto.dataset.anterior = hayAnterior ? String(anterior) : "";
+    campoCosto.readOnly = hayAnterior && !admiteCambiar;
+    document.getElementById("finCostoAyuda").textContent = admiteCambiar
+        ? "Confírmalo o escribe el nuevo valor."
+        : "Hay una factura vigente o pagos: solo puedes confirmarlo.";
     document.getElementById("finCostoAnteriorValor").textContent = hayAnterior
         ? `$ ${anterior.toLocaleString("es-CO", { minimumFractionDigits: 2 })}` : "";
     document.getElementById("finCostoAnterior").classList.toggle("d-none", !hayAnterior);
@@ -386,7 +391,7 @@ async function guardarFinalizacion() {
         return;
     }
 
-    if (campoCosto.value === "" || Number.isNaN(costo) || costo < 0 || costo > 99999999.99) {
+    if (!esImporte(campoCosto.value)) {
         campoCosto.classList.add("is-invalid");
         campoCosto.focus();
         return;
@@ -412,7 +417,8 @@ async function guardarFinalizacion() {
             solucionAplicada: solucion,
             costoFinal: costo,
             costoAnterior: campoCosto.dataset.anterior ? Number(campoCosto.dataset.anterior) : null,
-            costoConfirmado: costoSinCambios() && confirmado.checked
+            costoConfirmado: costoSinCambios() && confirmado.checked,
+            version: campoCosto.dataset.version
         });
 
         if (resp.ok) {

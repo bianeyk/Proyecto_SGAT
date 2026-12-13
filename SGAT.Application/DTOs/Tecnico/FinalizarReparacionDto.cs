@@ -16,11 +16,17 @@ namespace SGAT.Application.DTOs.Tecnico
         [StringLength(2000, MinimumLength = 3, ErrorMessage = "La solución aplicada o el motivo debe tener entre 3 y 2000 caracteres.")]
         public string SolucionAplicada { get; set; } = string.Empty;
 
+        [Importe]
         [Range(0, 99999999.99, ErrorMessage = "El costo final debe ser mayor o igual a 0.")]
         public decimal CostoFinal { get; set; }
 
         // Solo tras una reevaluación: el costo que se le mostró al técnico y su confirmación si no lo cambia.
+        [Importe]
         public decimal? CostoAnterior { get; set; }
         public bool CostoConfirmado { get; set; }
+
+        // Versión de la orden que el técnico tenía a la vista. Obligatoria tras una reevaluación.
+        [StringLength(24)]
+        public string? Version { get; set; }
     }
 }

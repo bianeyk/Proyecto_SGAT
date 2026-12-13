@@ -23,6 +23,7 @@ namespace SGAT.Application.Services
         private const int EstadoRecibidoId = EstadosServicioSistema.Recibido;
         private const int EstadoDiagnosticoId = EstadosServicioSistema.Diagnostico;
         private const int LongitudMaximaFalla = 500;
+        private const int LongitudMaximaNota = 1000;
         private const string DiagnosticoInicial = "Inicio de diagnóstico técnico.";
         private const string NotaInicial = "Diagnóstico técnico iniciado.";
         private const string NotaDiagnostico = "Diagnóstico actualizado:";
@@ -132,6 +133,9 @@ namespace SGAT.Application.Services
                 CostoPorConfirmar = await EstaEnReevaluacionAsync(orden, cancellationToken)
                     ? orden.CostoTotal
                     : null,
+                AdmiteCambiarCosto = !intervencion.TieneCobros,
+                CostosReevaluados = await ObtenerCostosReevaluadosAsync(
+                    id, cancellationToken),
                 ImpedimentoReevaluacion = TerminadaSinEntregar(orden) ? impedimentoReevaluar : null,
                 NumeroOrden = orden.Codigo,
                 Estado = ObtenerNombreEstado(orden),
@@ -345,6 +349,8 @@ namespace SGAT.Application.Services
                 return false;
             }
 
+            ExigirImporte(dto.CostoManoDeObra);
+
             ExigirTransicion(orden.EstadoOrden, dto.Progreso,
                 EstadoAtencion.AvancesPermitidos(orden.EstadoOrden));
 
@@ -477,6 +483,20 @@ namespace SGAT.Application.Services
             string actorId,
             CancellationToken cancellationToken = default)
         {
+            var guardado = false;
+
+            await EnTransaccionAsync(dto.OrdenId, async () =>
+                guardado = await GuardarResultadoAsync(
+                    dto, actorId, cancellationToken));
+
+            return guardado;
+        }
+
+        private async Task<bool> GuardarResultadoAsync(
+            FinalizarReparacionDto dto,
+            string actorId,
+            CancellationToken cancellationToken)
+        {
             if (string.IsNullOrWhiteSpace(actorId) ||
                 string.IsNullOrWhiteSpace(dto.SolucionAplicada) ||
                 !EstadoAtencion.TieneResultado(dto.Resultado) ||
@@ -496,6 +516,14 @@ namespace SGAT.Application.Services
                 !EsResponsable(orden, actorId))
             {
                 return false;
+            }
+
+            ExigirImporte(dto.CostoFinal);
+
+            if (dto.Version is not null &&
+                dto.Version != Convert.ToBase64String(orden.Version))
+            {
+                throw new InvalidOperationException(OrdenCambio);
             }
 
             ExigirTransicion(orden.EstadoOrden, dto.Resultado,
@@ -541,7 +569,7 @@ namespace SGAT.Application.Services
 
             if (!EsGarantia(orden))
             {
-                nota = CostoEnHistorial.Agregar(nota, dto.CostoFinal) + cambioCosto;
+                nota = NotaConCosto(nota, dto.CostoFinal, cambioCosto);
             }
 
             await RegistrarSeguimientoAsync(
@@ -690,8 +718,8 @@ namespace SGAT.Application.Services
             DateTime fecha,
             CancellationToken cancellationToken)
         {
-            var notaBitacora = nota.Length > 1000
-                ? nota[..1000]
+            var notaBitacora = nota.Length > LongitudMaximaNota
+                ? nota[..LongitudMaximaNota]
                 : nota;
 
             await _tecnicoRepo.AddBitacoraAsync(

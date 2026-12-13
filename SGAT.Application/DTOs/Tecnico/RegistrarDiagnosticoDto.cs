@@ -23,6 +23,7 @@ namespace SGAT.Application.DTOs.Tecnico
         [StringLength(1000, ErrorMessage = "Los repuestos sugeridos no pueden superar los 1000 caracteres.")]
         public string? RepuestosSugeridos { get; set; }
 
+        [Importe]
         [Range(0, 99999999.99, ErrorMessage = "El costo de mano de obra debe ser un valor válido mayor o igual a 0.")]
         public decimal CostoManoDeObra { get; set; }
 

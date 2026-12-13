@@ -17,6 +17,9 @@ namespace SGAT.Application.DTOs.Tecnico
         public string? ImpedimentoReevaluacion { get; set; }
         // Costo del resultado anterior, mientras la reevaluación no tenga uno nuevo.
         public decimal? CostoPorConfirmar { get; set; }
+        // Con factura vigente o pagos el costo anterior solo se puede confirmar.
+        public bool AdmiteCambiarCosto { get; set; }
+        public IReadOnlyList<CambioCostoDto> CostosReevaluados { get; set; } = [];
         public EstadoOrden Progreso { get; set; }
         public IReadOnlyList<EstadoOrden> AvancesPermitidos { get; set; } = [];
         public string Prioridad { get; set; } = string.Empty;

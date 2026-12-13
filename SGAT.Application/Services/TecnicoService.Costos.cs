@@ -1,3 +1,4 @@
+using SGAT.Application.DTOs;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Domain.Constants;
 using SGAT.Domain.Entities;
@@ -19,10 +20,13 @@ public partial class TecnicoService
     {
         if (!await EstaEnReevaluacionAsync(orden, cancellationToken)) return "";
         var anterior = orden.CostoTotal;
-        if (dto.CostoAnterior != anterior)
+        if (dto.Version is null || dto.CostoAnterior != anterior)
             throw new InvalidOperationException(
                 "La orden se reevaluó y conserva un costo. Recarga la página para revisarlo antes de guardar.");
         var cambia = dto.CostoFinal != anterior;
+        if (cambia && await TieneCobrosAsync(orden, cancellationToken))
+            throw new InvalidOperationException(
+                "La orden tiene una factura vigente o pagos. Solo puedes confirmar el costo anterior.");
         if (!cambia && !dto.CostoConfirmado)
             throw new InvalidOperationException("Confirma el costo anterior o escribe el nuevo valor.");
 
@@ -33,4 +37,28 @@ public partial class TecnicoService
             orden, RegistroTaller.CostoReevaluado, detalle, actorId, fecha));
         return cambia ? $" Antes de la reevaluación: {anterior:N2}." : " Confirmado tras la reevaluación.";
     }
+
+    // Dentro de la transacción Serializable: una factura o un pago vinculado a la vez espera a que esto termine.
+    // Solo se ven los que guardan su orden. La pantalla de facturas todavía no lo hace.
+    private async Task<bool> TieneCobrosAsync(OrdenServicio orden, CancellationToken cancellationToken) =>
+        (await _tecnicoRepo.ConsultarIntervencionAsync(orden.IdOrdenServicio, NotaInicial, cancellationToken)).TieneCobros;
+
+    // La solución completa queda en el diagnóstico. Aquí se recorta ella y nunca el costo.
+    private static string NotaConCosto(string nota, decimal costo, string cambioCosto)
+    {
+        const string corte = "... (texto completo en la ficha técnica)";
+        var importe = CostoEnHistorial.Agregar("", costo) + cambioCosto;
+        var espacio = LongitudMaximaNota - importe.Length;
+        return (nota.Length <= espacio ? nota : nota[..(espacio - corte.Length)] + corte) + importe;
+    }
+
+    private static void ExigirImporte(decimal valor)
+    {
+        if (!ImporteAttribute.EsImporte(valor)) throw new InvalidOperationException(ImporteAttribute.Mensaje);
+    }
+
+    private async Task<IReadOnlyList<CambioCostoDto>> ObtenerCostosReevaluadosAsync(
+        int ordenId, CancellationToken cancellationToken) =>
+        (await _tecnicoRepo.ConsultarRegistrosAsync(ordenId, RegistroTaller.CostoReevaluado, cancellationToken))
+            .Select(r => new CambioCostoDto(RegistroTaller.Detalle(r.Nuevo), r.Usuario, r.Fecha)).ToList();
 }
