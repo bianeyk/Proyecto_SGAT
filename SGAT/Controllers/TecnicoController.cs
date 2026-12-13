@@ -70,6 +70,36 @@ namespace SGAT.Web.Controllers
         }
 
         // ==========================================
+        // LIBERAR LA ORDEN
+        // ==========================================
+
+        [HttpPost("/Tecnico/Liberar/{id:int}")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
+        [ApiExplorerSettings(IgnoreApi = true)]
+        public async Task<IActionResult> Liberar(int id, string version)
+        {
+            try
+            {
+                await _tecnicoService.LiberarOrdenAsync(
+                    new CambioResponsableDto(id, version),
+                    ObtenerUsuarioId()!,
+                    HttpContext.RequestAborted);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Detalle), new { id });
+            }
+
+            TempData["Success"] = "Liberaste la orden. Otro técnico ya puede tomarla.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // ==========================================
         // CONSULTAR ÓRDENES
         // ==========================================
 
@@ -202,7 +232,7 @@ namespace SGAT.Web.Controllers
                         actorId,
                         HttpContext.RequestAborted);
             }
-            catch (InvalidOperationException ex)
+            catch (InvalidOperationException ex) when (ex.InnerException is null)
             {
                 return Conflict(new { mensaje = ex.Message });
             }
@@ -292,7 +322,7 @@ namespace SGAT.Web.Controllers
                         actorId,
                         HttpContext.RequestAborted);
             }
-            catch (InvalidOperationException ex)
+            catch (InvalidOperationException ex) when (ex.InnerException is null)
             {
                 return Conflict(new { mensaje = ex.Message });
             }

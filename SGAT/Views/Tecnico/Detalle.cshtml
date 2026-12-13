@@ -156,6 +156,17 @@
                 </a>
             }
 
+            @if (puedeRegistrarDiagnostico && Model.AdmiteLiberacion)
+            {
+                <form asp-action="Liberar" asp-route-id="@Model.Id" method="post"
+                      data-confirmacion="¿Confirmas liberar la orden @Model.NumeroOrden? Otro técnico podrá tomarla.">
+                    <input name="Version" type="hidden" value="@Model.Version" />
+                    <button type="submit" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-box-arrow-left" aria-hidden="true"></i> Liberar orden
+                    </button>
+                </form>
+            }
+
         </div>
     </div>
 

@@ -23,6 +23,11 @@ namespace SGAT.Application.Interfaces.Services
             string actorId,
             CancellationToken cancellationToken = default);
 
+        Task LiberarOrdenAsync(
+            CambioResponsableDto dto,
+            string actorId,
+            CancellationToken cancellationToken = default);
+
         Task<bool> RegistrarDiagnosticoAsync(
             RegistrarDiagnosticoDto dto,
             string actorId,

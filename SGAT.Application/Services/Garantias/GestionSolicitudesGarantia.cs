@@ -126,6 +126,9 @@ public sealed partial class GestionGarantiasService
         => CambiarComoTecnicoAsync(id, dto, async (solicitud, tecnico) =>
         {
             Exigir(solicitud.Estado == EstadoSolicitudGarantiaEnum.EN_GESTION, "El resultado se registra en una garantía aprobada y en gestión.");
+            // Impide que el Taller reevalúe la orden entre esta comprobación y el guardado.
+            if (solicitud.IdOrdenServicio is int idOrden)
+                await AdquirirBloqueoAsync(RegistroTaller.Bloqueo(idOrden));
             Exigir((await cambios.ConsultarVinculosAsync(id, ct)).OrdenConResultado,
                 "La orden vinculada todavía no tiene resultado técnico. Regístralo desde el Taller.");
             solicitud.Estado = EstadoSolicitudGarantiaEnum.LISTA_ENTREGA;
@@ -169,6 +172,12 @@ public sealed partial class GestionGarantiasService
             Exigir(solicitud.Estado == EstadoSolicitudGarantiaEnum.EN_GESTION && solicitud.IdEquipo.HasValue && solicitud.IdOrdenServicio is null,
                 "Solo una garantía aprobada, con equipo y sin orden puede vincular una.");
             var orden = await cambios.BuscarOrdenAsync(dto.CodigoOrden.Trim(), ct);
+            if (orden is not null)
+            {
+                // Con el bloqueo tomado se vuelve a leer: el Taller pudo liberarla o cambiarla.
+                await AdquirirBloqueoAsync(RegistroTaller.Bloqueo(orden.IdOrdenServicio));
+                orden = await cambios.BuscarOrdenAsync(orden.Codigo, ct);
+            }
             Exigir(orden is { IdGarantiaCliente: null, FechaCierreAdministrativo: null } && orden.IdEquipo == solicitud.IdEquipo
                 && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado && orden.FechaIngreso.Date >= solicitud.FechaRecepcion.Date,
                 "La orden debe ser del mismo equipo, estar activa y haberse abierto después de recibir la garantía.");

@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace SGAT.Infrastructure.Repositories
 {
-    public class TecnicoRepository : ITecnicoRepository
+    public partial class TecnicoRepository : ITecnicoRepository
     {
         private readonly ApplicationDbContext _context;
 

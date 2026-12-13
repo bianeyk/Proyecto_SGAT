@@ -1,9 +1,11 @@
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SGAT.Application.DTOs.OrdenServicio;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
+using SGAT.Application.Interfaces.Transactions;
 using SGAT.Domain.Constants;
 using SGAT.Domain.Entities;
 using SGAT.Domain.Enums;
@@ -16,22 +18,32 @@ using System.Threading.Tasks;
 
 namespace SGAT.Application.Services
 {
-    public class TecnicoService : ITecnicoService
+    public partial class TecnicoService : ITecnicoService
     {
         private const int EstadoRecibidoId = EstadosServicioSistema.Recibido;
         private const int EstadoDiagnosticoId = EstadosServicioSistema.Diagnostico;
         private const int LongitudMaximaFalla = 500;
         private const string DiagnosticoInicial = "Inicio de diagnóstico técnico.";
+        internal const string NotaInicial = "Diagnóstico técnico iniciado.";
 
         private readonly ITecnicoRepository _tecnicoRepo;
         private readonly IFechaServidorService _fechaServidor;
+        private readonly ITransactionManager _transacciones;
+        private readonly IAppLockManager _bloqueos;
+        private readonly ILogger<TecnicoService> _logger;
 
         public TecnicoService(
             ITecnicoRepository tecnicoRepo,
-            IFechaServidorService fechaServidor)
+            IFechaServidorService fechaServidor,
+            ITransactionManager transacciones,
+            IAppLockManager bloqueos,
+            ILogger<TecnicoService> logger)
         {
             _tecnicoRepo = tecnicoRepo;
             _fechaServidor = fechaServidor;
+            _transacciones = transacciones;
+            _bloqueos = bloqueos;
+            _logger = logger;
         }
 
         // ==========================================
@@ -105,9 +117,14 @@ namespace SGAT.Application.Services
                 ? ProductoCubierto(orden)
                 : null;
 
+            var intervencion = await _tecnicoRepo
+                .ConsultarIntervencionAsync(id, NotaInicial, cancellationToken);
+
             return new DetalleOrdenTecnicoDto
             {
                 Id = orden.IdOrdenServicio,
+                Version = Convert.ToBase64String(orden.Version),
+                AdmiteLiberacion = ImpedimentoLiberar(orden, intervencion) is null,
                 NumeroOrden = orden.Codigo,
                 Estado = ObtenerNombreEstado(orden),
                 EstadoValor = orden.IdEstadoServicio,
@@ -249,7 +266,10 @@ namespace SGAT.Application.Services
             await RegistrarSeguimientoAsync(
                 orden,
                 actorId,
-                "Diagnóstico técnico iniciado.",
+                // Precisar la falla al tomar la orden ya es una anotación del técnico.
+                string.IsNullOrWhiteSpace(dto.FallaReportada)
+                    ? NotaInicial
+                    : $"{NotaInicial} Falla precisada: {dto.FallaReportada}",
                 ahora,
                 cancellationToken);
 

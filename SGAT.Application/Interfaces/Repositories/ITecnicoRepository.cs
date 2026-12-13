@@ -1,3 +1,4 @@
+using SGAT.Application.DTOs.Tecnico;
 using SGAT.Domain.Entities;
 using System.Collections.Generic;
 using System.Threading;
@@ -16,6 +17,9 @@ namespace SGAT.Application.Interfaces.Repositories
         Task AddBitacoraAsync(BitacoraTecnica bitacora, CancellationToken cancellationToken = default);
         Task AddHistorialAsync(HistorialServicio historial, CancellationToken cancellationToken = default);
         Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken = default);
+        Task<IntervencionOrdenDto> ConsultarIntervencionAsync(int ordenId, string notaInicial, CancellationToken cancellationToken = default);
+        void RemoveDiagnostico(DiagnosticoTecnico diagnostico);
+        void AddAuditoria(Auditoria registro);
         void UpdateOrden(OrdenServicio orden);
         Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default);
     }
