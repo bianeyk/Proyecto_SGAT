@@ -54,7 +54,7 @@
 
     @if (Model.ReclamoAbierto)
     {
-        <p class="alert alert-info sg-alerta">Tiene un reclamo abierto con el proveedor. Su destino se decide allí.</p>
+        <p class="alert alert-info sg-alerta">Tiene un reclamo con el proveedor sin terminar. Su destino se decide allí.</p>
     }
     @if (Model.Estado == EstadoLoteProductoEnum.RESERVADO)
     {
@@ -101,6 +101,10 @@
                             @if (m.IdFactura is int factura)
                             {
                                 <a asp-controller="Facturas" asp-action="Details" asp-route-id="@factura">@m.NumeroFactura</a>
+                            }
+                            @if (m.IdReclamo is int reclamo)
+                            {
+                                <a asp-controller="GarantiasProveedores" asp-action="Details" asp-route-id="@reclamo">Reclamo @reclamo</a>
                             }
                             @if (m.IdOrdenServicio is int orden)
                             {

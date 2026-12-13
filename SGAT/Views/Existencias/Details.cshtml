@@ -151,6 +151,10 @@
                             {
                                 <a asp-controller="Facturas" asp-action="Details" asp-route-id="@factura">@m.NumeroFactura</a>
                             }
+                            @if (m.IdReclamo is int reclamo)
+                            {
+                                <a asp-controller="GarantiasProveedores" asp-action="Details" asp-route-id="@reclamo">Reclamo @reclamo</a>
+                            }
                             @if (m.IdOrdenServicio is int orden)
                             {
                                 <a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@orden">@m.CodigoOrden</a>

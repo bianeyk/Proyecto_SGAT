@@ -38,10 +38,8 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<bool> TieneReclamoAbiertoAsync(int idLoteProducto, CancellationToken cancellationToken = default)
-        => context.GarantiasProveedor.AsNoTracking().AnyAsync(g => g.IdLoteProducto == idLoteProducto
-            && (g.Estado == EstadoGarantiaProveedorEnum.PENDIENTE_ENVIO
-                || g.Estado == EstadoGarantiaProveedorEnum.ENVIADO
-                || g.Estado == EstadoGarantiaProveedorEnum.EN_PROCESO), cancellationToken);
+        => context.GarantiasProveedor.AsNoTracking().Where(g => g.IdLoteProducto == idLoteProducto)
+            .AnyAsync(ReclamosProveedor.Abierto, cancellationToken);
 
     public Task<PagedResult<CostoReclamoProveedorDto>> ConsultarCostosProveedorAsync(
         FiltroGarantiasProveedorDto filtro, CancellationToken cancellationToken = default)

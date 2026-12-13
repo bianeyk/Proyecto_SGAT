@@ -146,7 +146,7 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
             m.Tipo == TipoMovimientoEnum.COMPRA || (m.Tipo == TipoMovimientoEnum.AJUSTE_SALIDA && m.IdProveedor != null)
                 ? (int?)m.LoteProducto.CompraDetalle!.IdCompra : null,
             (int?)m.FacturaDetalle!.IdFactura, m.FacturaDetalle.Factura.NumeroFactura,
-            m.IdOrdenServicio, m.OrdenServicio!.Codigo);
+            m.IdOrdenServicio, m.OrdenServicio!.Codigo, m.IdGarantiaProveedor);
 
     public async Task<UnidadInventarioDetalleDto?> UnidadAsync(int idLoteProducto, CancellationToken cancellationToken)
     {

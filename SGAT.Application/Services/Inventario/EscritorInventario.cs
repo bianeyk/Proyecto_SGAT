@@ -36,6 +36,7 @@ public sealed partial class EscritorInventario(
             if (transicion.Movimiento is not { } tipo) continue;
             var movimiento = NuevoMovimiento(tipo, contexto, i + 1);
             movimiento.IdFacturaDetalle = unidades[i].IdFacturaDetalle;
+            movimiento.IdGarantiaProveedor = unidades[i].IdGarantiaProveedor;
             Registrar(movimiento, unidad, producto, (transicion.Actual, transicion.Reservado));
         }
         await inventario.GuardarAsync(cancellationToken);
@@ -44,13 +45,14 @@ public sealed partial class EscritorInventario(
     private static void CambiarEstado(LoteProducto unidad, Producto producto, TransicionUnidad transicion)
     {
         if (!unidad.EsIndividualizado || unidad.Estado is not { } actual || !transicion.Desde.Contains(actual)
-            || unidad.Propiedad != PropiedadLoteProductoEnum.DEL_LOCAL || unidad.Custodia != TransicionUnidad.CustodiaDe(actual))
+            || (unidad.Propiedad != PropiedadLoteProductoEnum.DEL_LOCAL && !transicion.AdmiteDelCliente)
+            || unidad.Custodia != TransicionUnidad.CustodiaDe(actual))
             throw new InvalidOperationException(
                 $"La unidad {unidad.Serial ?? unidad.NumeroLote} de {producto.Nombre} no está {string.Join(" o ", transicion.Desde)}. Recarga la página.");
 
         unidad.Estado = transicion.Hasta;
         unidad.CantidadDisponible = transicion.Hasta == EstadoLoteProductoEnum.DISPONIBLE ? 1 : 0;
-        unidad.Custodia = TransicionUnidad.CustodiaDe(transicion.Hasta);
+        unidad.Custodia = transicion.Queda ?? TransicionUnidad.CustodiaDe(transicion.Hasta);
         if (unidad.Custodia == CustodiaLoteProductoEnum.CLIENTE) unidad.Propiedad = PropiedadLoteProductoEnum.DEL_CLIENTE;
     }
 
@@ -111,8 +113,8 @@ public sealed partial class EscritorInventario(
     {
         var previos = await inventario.MovimientosDeAsync(contexto.Operacion, cancellationToken);
         if (previos.Count == 0) return false;
-        var registradas = previos.Select(m => (m.IdLoteProducto, m.IdFacturaDetalle)).Order();
-        var pedidas = unidades.Select(u => ((int?)u.IdLoteProducto, u.IdFacturaDetalle)).Order();
+        var registradas = previos.Select(m => (m.IdLoteProducto, m.IdFacturaDetalle, m.IdGarantiaProveedor)).Order();
+        var pedidas = unidades.Select(u => ((int?)u.IdLoteProducto, u.IdFacturaDetalle, u.IdGarantiaProveedor)).Order();
         return previos.All(m => m.Tipo == tipo && m.IdOrdenServicio == contexto.IdOrdenServicio) && registradas.SequenceEqual(pedidas)
             ? true
             : throw OperacionDistinta();
@@ -134,9 +136,14 @@ public sealed partial class EscritorInventario(
             OperacionInventario.EntregarVenta => conFactura && !conOrden,
             OperacionInventario.Reservar or OperacionInventario.LiberarReserva or OperacionInventario.BloquearDefecto =>
                 conOrden || conFactura,
+            OperacionInventario.EntregarReemplazo => unidades.All(u => u.IdFacturaDetalle is null),
+            OperacionInventario.EnviarAlProveedor or OperacionInventario.RecibirDelProveedor
+                or OperacionInventario.DejarAlProveedor or OperacionInventario.DescartarDeGarantia
+                or OperacionInventario.DevolverVendida or OperacionInventario.DevolverUsada =>
+                !conOrden && unidades.All(u => u.IdGarantiaProveedor.HasValue),
             _ => !conOrden && unidades.All(u => u.IdFacturaDetalle is null)
         };
-        if (!valida) throw new ArgumentException("La orden o la factura indicada no corresponde a la operación.");
+        if (!valida) throw new ArgumentException("La orden, la factura o el reclamo indicado no corresponde a la operación.");
     }
 
     private static void ValidarContexto(ContextoInventarioDto contexto)

@@ -53,4 +53,4 @@ public sealed record UnidadExistenciaDto(
 public sealed record MovimientoExistenciaDto(
     int Id, DateTime Fecha, TipoMovimientoEnum Tipo, string? Serial, int Cantidad, int? SaldoAnterior, int? SaldoNuevo,
     decimal? Costo, string? Usuario, string? Motivo, int? IdCompra, int? IdFactura, string? NumeroFactura,
-    int? IdOrdenServicio, string? CodigoOrden);
+    int? IdOrdenServicio, string? CodigoOrden, int? IdReclamo);

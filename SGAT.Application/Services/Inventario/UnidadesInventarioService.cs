@@ -33,7 +33,7 @@ public sealed class UnidadesInventarioService(
             throw new InvalidOperationException("La unidad cambió mientras la revisabas. Mira cómo quedó y decide de nuevo.");
         if (!AccionesUnidad.Permitidas(unidad).Contains(dto.Accion))
             throw new InvalidOperationException(unidad.ReclamoAbierto
-                ? "La unidad tiene un reclamo abierto con el proveedor. Resuélvelo antes."
+                ? "La unidad tiene un reclamo con el proveedor sin terminar. Resuélvelo y registra su destino antes."
                 : "La unidad no admite ese cambio en su estado actual.");
 
         if (dto.Accion == AccionUnidad.Reincorporar) await ExigirPiezaUnicaAsync(unidad, cancellationToken);

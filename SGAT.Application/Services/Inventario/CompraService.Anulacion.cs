@@ -16,8 +16,10 @@ public sealed partial class CompraService
         await using var transaccion = await transacciones.BeginTransactionAsync();
         await bloqueos.TomarAsync($"compra:proveedor:{vista.IdProveedor}");
         // Los mismos de Garantías, para que nadie abra un reclamo sobre estas unidades mientras se anula.
-        foreach (var id in vista.Lineas.SelectMany(l => l.Unidades).Select(u => u.IdLoteProducto).Order())
-            await bloqueos.TomarAsync($"garantias:lote:{id}");
+        // Y en su mismo orden, que es el del texto, para no esperarse entre sí.
+        foreach (var recurso in vista.Lineas.SelectMany(l => l.Unidades)
+                     .Select(u => $"garantias:lote:{u.IdLoteProducto}").Order(StringComparer.Ordinal))
+            await bloqueos.TomarAsync(recurso);
         var compra = (await compras.DetalleAsync(dto.IdCompra, cancellationToken))!;
         if (compra.Anulacion is { } anterior)
         {

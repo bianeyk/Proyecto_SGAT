@@ -18,7 +18,8 @@ public static class AccionesUnidad
             EstadoLoteProductoEnum.DISPONIBLE => [AccionUnidad.ReportarDefecto, AccionUnidad.AjustarSalida],
             EstadoLoteProductoEnum.DEFECTUOSO => [AccionUnidad.IniciarRevision, AccionUnidad.DarDeBaja],
             EstadoLoteProductoEnum.EN_REVISION => [AccionUnidad.Recuperar, AccionUnidad.DarDeBaja],
-            EstadoLoteProductoEnum.BAJA when !unidad.CompraAnulada => [AccionUnidad.Reincorporar],
+            // La que se quedó el proveedor no está para volver.
+            EstadoLoteProductoEnum.BAJA when !unidad.CompraAnulada && unidad.Custodia == CustodiaLoteProductoEnum.FUERA_DE_CUSTODIA => [AccionUnidad.Reincorporar],
             _ => []
         };
         // Con un reclamo abierto al proveedor, el destino de la unidad lo decide el reclamo.

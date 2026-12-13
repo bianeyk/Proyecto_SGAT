@@ -13,7 +13,15 @@ public enum OperacionInventario
     Recuperar,
     DarDeBaja,
     AjustarSalida,
-    Reincorporar
+    Reincorporar,
+    // Garantías: una unidad propia defectuosa o la de un cliente va al proveedor y vuelve.
+    EnviarAlProveedor,
+    RecibirDelProveedor,
+    DejarAlProveedor,
+    DescartarDeGarantia,
+    DevolverVendida,
+    DevolverUsada,
+    EntregarReemplazo
 }
 
 // Operacion identifica una sola llamada: repetirla con los mismos datos no vuelve a mover nada.
@@ -22,8 +30,8 @@ public enum OperacionInventario
 public sealed record ContextoInventarioDto(
     Guid Operacion, string Usuario, string Motivo, int? IdOrdenServicio = null, int? IdProveedor = null);
 
-// En una venta cada unidad tiene su propia línea de factura.
-public sealed record UnidadInventarioDto(int IdLoteProducto, int? IdFacturaDetalle = null);
+// En una venta cada unidad tiene su propia línea de factura. En un envío al proveedor, su propio reclamo.
+public sealed record UnidadInventarioDto(int IdLoteProducto, int? IdFacturaDetalle = null, int? IdGarantiaProveedor = null);
 
 // Una línea de una compra ya guardada. Los seriales de fábrica son opcionales y van en el orden de las unidades.
 public sealed record UnidadesCompradasDto(
