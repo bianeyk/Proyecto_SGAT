@@ -16,6 +16,9 @@ public interface IGarantiasRepository
     Task<GarantiaClienteDetalleDto?> ObtenerClienteAsync(int id, CancellationToken cancellationToken = default);
     Task<GarantiaClienteDetalleDto?> ObtenerRenovacionAsync(
         int idGarantiaAnterior, CancellationToken cancellationToken = default);
+    // Null si la unidad no se reemplazó, o si la solicitud no terminó en un reemplazo.
+    Task<SustitucionGarantiaDto?> SustitucionDeUnidadAsync(int idLoteProducto, CancellationToken cancellationToken = default);
+    Task<SustitucionGarantiaDto?> SustitucionDeSolicitudAsync(int idSolicitud, CancellationToken cancellationToken = default);
     Task<PagedResult<AtencionGarantiaResumenDto>> BuscarAtencionesAsync(
         FiltroAtencionesGarantiaDto filtro, CancellationToken cancellationToken = default);
     Task<AtencionGarantiaDetalleDto?> ObtenerAtencionAsync(int idOrdenServicio, CancellationToken cancellationToken = default);

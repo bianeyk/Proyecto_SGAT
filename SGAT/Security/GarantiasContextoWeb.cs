@@ -9,6 +9,8 @@ public sealed class GarantiasContextoWeb(IHttpContextAccessor accessor) : IGaran
 {
     public string? IdGestor => IdConRol(RolesSistema.Administrador, RolesSistema.Gerente);
 
+    public bool EsAdministrador => IdConRol(RolesSistema.Administrador) is not null;
+
     public string? IdTecnico => IdConRol(RolesSistema.Tecnico);
 
     private string? IdConRol(params string[] roles)

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using SGAT.Application.DTOs.Inventario;
 using SGAT.Application.DTOs.Paginacion;
 using SGAT.Application.Interfaces.Repositories;
+using SGAT.Application.Services.Inventario;
 using SGAT.Domain.Entities;
 using SGAT.Infrastructure.Data;
 using SGAT.SGAT.Domain.Enums;
@@ -162,17 +163,23 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
                 ReclamoAbierto = l.GarantiasProveedor.AsQueryable().Any(ReclamosProveedor.Abierto),
                 CompraAnulada = movimientos.Any(m => m.Tipo == TipoMovimientoEnum.AJUSTE_SALIDA && m.IdProveedor != null)
             }).SingleOrDefaultAsync(cancellationToken);
-        return unidad is null ? null : unidad with
+        if (unidad is null) return null;
+        var lista = await movimientos.OrderByDescending(m => m.IdMovimientoInventario).Select(AMovimiento).ToListAsync(cancellationToken);
+        var baja = await RegistroAsync(idLoteProducto, UnidadesInventarioService.RegistroSolicitudBaja, cancellationToken);
+        return unidad with
         {
-            Movimientos = await movimientos.OrderByDescending(m => m.IdMovimientoInventario).Select(AMovimiento).ToListAsync(cancellationToken),
-            Revision = await RevisionAsync(idLoteProducto, cancellationToken)
+            Movimientos = lista,
+            Revision = await RegistroAsync(idLoteProducto, UnidadesInventarioService.RegistroRevision, cancellationToken),
+            Sustitucion = await SustitucionesGarantia.DeUnidadAsync(context, idLoteProducto, cancellationToken),
+            // Un movimiento posterior la deja atendida.
+            BajaSolicitada = baja is not null && baja.UltimoMovimiento == lista.FirstOrDefault()?.Id ? baja : null
         };
     }
 
-    private async Task<RevisionUnidadDto?> RevisionAsync(int idLoteProducto, CancellationToken cancellationToken)
+    private async Task<RevisionUnidadDto?> RegistroAsync(int idLoteProducto, string tipo, CancellationToken cancellationToken)
     {
         var registro = await context.Auditorias.AsNoTracking()
-            .Where(a => a.Tabla == "LotesProducto" && a.RegistroId == idLoteProducto && a.Modulo == "Inventario")
+            .Where(a => a.Tabla == "LotesProducto" && a.RegistroId == idLoteProducto && a.Modulo == "Inventario" && a.Observacion == tipo)
             .OrderByDescending(a => a.IdAuditoria)
             .Select(a => new { a.CreatedAt, Usuario = a.Usuario.NombreCompleto == "" ? a.Usuario.UserName! : a.Usuario.NombreCompleto, a.ValoresNuevos })
             .FirstOrDefaultAsync(cancellationToken);
@@ -180,6 +187,7 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
         using var datos = JsonDocument.Parse(registro.ValoresNuevos ?? "{}");
         return new(registro.CreatedAt, registro.Usuario,
             datos.RootElement.TryGetProperty("Detalle", out var detalle) ? detalle.GetString() : null,
-            datos.RootElement.TryGetProperty("Operacion", out var operacion) && operacion.TryGetGuid(out var clave) ? clave : null);
+            datos.RootElement.TryGetProperty("Operacion", out var operacion) && operacion.TryGetGuid(out var clave) ? clave : null,
+            datos.RootElement.TryGetProperty("UltimoMovimiento", out var ultimo) && ultimo.ValueKind == JsonValueKind.Number ? ultimo.GetInt32() : null);
     }
 }

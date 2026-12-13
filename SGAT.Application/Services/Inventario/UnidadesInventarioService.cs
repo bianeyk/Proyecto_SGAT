@@ -14,6 +14,7 @@ public sealed class UnidadesInventarioService(
     IExistenciasRepository existencias, IInventarioRepository inventario, IEscritorInventario escritor,
     ITransactionManager transacciones, IAppLockManager bloqueos, IFechaServidorService fechaServidor) : IUnidadesInventarioService
 {
+    public const string RegistroRevision = "Revisión de unidad", RegistroSolicitudBaja = "Solicitud de baja de unidad";
     private const int MaximoMotivo = 180;
 
     public Task<UnidadInventarioDetalleDto?> ObtenerAsync(int id, CancellationToken cancellationToken) =>
@@ -21,7 +22,6 @@ public sealed class UnidadesInventarioService(
 
     public async Task CambiarAsync(CambiarUnidadDto dto, string idUsuario, CancellationToken cancellationToken)
     {
-        var operacion = AccionesUnidad.Operacion(dto.Accion);
         var motivo = Validar(dto.Operacion, idUsuario, dto.Motivo);
         await using var transaccion = await transacciones.BeginTransactionAsync();
         // El mismo bloqueo que usa Garantías para esta unidad. Va antes que el del producto, que toma el escritor.
@@ -37,9 +37,12 @@ public sealed class UnidadesInventarioService(
                 : "La unidad no admite ese cambio en su estado actual.");
 
         if (dto.Accion == AccionUnidad.Reincorporar) await ExigirPiezaUnicaAsync(unidad, cancellationToken);
-        if (dto.Accion == AccionUnidad.IniciarRevision) await RegistrarRevisionAsync(dto, motivo, idUsuario, cancellationToken);
-        await GuardarAsync(() => escritor.AplicarAsync(operacion, [new(dto.IdLoteProducto)],
-            new(dto.Operacion, idUsuario, Compensa(dto.Accion, unidad) + motivo), cancellationToken));
+        if (dto.Accion is AccionUnidad.IniciarRevision or AccionUnidad.SolicitarBaja)
+            await RegistrarSinMovimientoAsync(dto, unidad, motivo, idUsuario, cancellationToken);
+        await GuardarAsync(() => dto.Accion == AccionUnidad.SolicitarBaja
+            ? inventario.GuardarAsync(cancellationToken)
+            : escritor.AplicarAsync(AccionesUnidad.Operacion(dto.Accion), [new(dto.IdLoteProducto)],
+                new(dto.Operacion, idUsuario, Compensa(dto.Accion, unidad) + motivo), cancellationToken));
         await transaccion.CommitAsync();
     }
 
@@ -47,6 +50,7 @@ public sealed class UnidadesInventarioService(
         CambiarUnidadDto dto, UnidadInventarioDetalleDto unidad, CancellationToken cancellationToken)
     {
         if (dto.Accion == AccionUnidad.IniciarRevision) return unidad.Revision?.Operacion == dto.Operacion;
+        if (dto.Accion == AccionUnidad.SolicitarBaja) return unidad.BajaSolicitada?.Operacion == dto.Operacion;
         var previos = await inventario.MovimientosDeAsync(dto.Operacion, cancellationToken);
         if (previos.Count == 0) return false;
         var esperado = TransicionUnidad.De(AccionesUnidad.Operacion(dto.Accion)).Movimiento;
@@ -70,17 +74,24 @@ public sealed class UnidadesInventarioService(
             ? $"Corrige el movimiento {original.Id} del {original.Fecha:dd/MM/yyyy}. "
             : "";
 
-    private async Task RegistrarRevisionAsync(
-        CambiarUnidadDto dto, string motivo, string idUsuario, CancellationToken cancellationToken) =>
+    private async Task RegistrarSinMovimientoAsync(CambiarUnidadDto dto, UnidadInventarioDetalleDto unidad,
+        string motivo, string idUsuario, CancellationToken cancellationToken)
+    {
+        var revision = dto.Accion == AccionUnidad.IniciarRevision;
         inventario.Agregar(new Auditoria
         {
             Tabla = "LotesProducto", RegistroId = dto.IdLoteProducto, IdUsuario = idUsuario, Modulo = "Inventario",
-            Accion = AccionAuditoriaEnum.UPDATE, Observacion = "Revisión de unidad",
+            Accion = AccionAuditoriaEnum.UPDATE, Observacion = revision ? RegistroRevision : RegistroSolicitudBaja,
             CreatedAt = await fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken),
-            ValoresAnteriores = JsonSerializer.Serialize(new { Estado = nameof(EstadoLoteProductoEnum.DEFECTUOSO) }),
+            ValoresAnteriores = JsonSerializer.Serialize(new { Estado = unidad.Estado.ToString() }),
             ValoresNuevos = JsonSerializer.Serialize(new
-            { Evento = "Revisión", Detalle = motivo, Estado = nameof(EstadoLoteProductoEnum.EN_REVISION), dto.Operacion })
+            {
+                Evento = revision ? "Revisión" : "Solicitud de baja", Detalle = motivo,
+                Estado = revision ? nameof(EstadoLoteProductoEnum.EN_REVISION) : unidad.Estado.ToString(), dto.Operacion,
+                UltimoMovimiento = unidad.Movimientos.FirstOrDefault()?.Id
+            })
         });
+    }
 
     public async Task<IReadOnlyList<int>> IngresarAsync(
         IngresoPropioDto dto, string idUsuario, CancellationToken cancellationToken)

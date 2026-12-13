@@ -28,7 +28,8 @@ public sealed class SolicitudesGarantiaController(ConsultaGarantiasService consu
         if (ficha is null) return NotFound();
         var reemplazos = ficha.Solicitud is { IdLoteProducto: int lote, Resumen: { Decision: CoberturaGarantiaEnum.APROBADA, FechaEntrega: null } }
             ? await consulta.UnidadesParaReponerAsync(lote, ct, EstadoLoteProductoEnum.DISPONIBLE) : [];
-        return View(new DetalleSolicitudViewModel(ficha, await consulta.TecnicosAsync(ct), reemplazos));
+        return View(new DetalleSolicitudViewModel(ficha, await consulta.TecnicosAsync(ct), reemplazos,
+            ficha.Solicitud.IdLoteProducto is int cubierta ? await consulta.LoteAsync(cubierta, ct) : null, await consulta.SustitucionAsync(id, ct)));
     }
 
     [HttpGet]
@@ -74,6 +75,10 @@ public sealed class SolicitudesGarantiaController(ConsultaGarantiasService consu
     [HttpPost]
     public Task<IActionResult> Reemplazo([FromRoute] int id, [FromForm] RegistrarReemplazoGarantiaDto dto, CancellationToken ct)
         => CambiarAsync(id, () => gestion.RegistrarReemplazoAsync(id, dto, ct));
+
+    [HttpPost]
+    public Task<IActionResult> RecibirUnidad([FromRoute] int id, [FromForm] RecibirUnidadReemplazadaDto dto, CancellationToken ct)
+        => CambiarAsync(id, () => gestion.RecibirUnidadReemplazadaAsync(id, dto, ct));
 
     private Task<IActionResult> CambiarAsync(int id, Func<Task> cambiar)
         => GuardarAsync(async () =>

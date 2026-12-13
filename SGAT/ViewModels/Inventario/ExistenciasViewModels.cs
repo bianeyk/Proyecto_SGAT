@@ -87,7 +87,7 @@ public static class TextoInventario
         TipoMovimientoEnum.VENTA => "Venta entregada",
         TipoMovimientoEnum.RESERVA => "Reserva",
         TipoMovimientoEnum.LIBERACION_RESERVA => "Reserva liberada",
-        TipoMovimientoEnum.INGRESO_PROPIO => "Ingreso sin compra",
+        TipoMovimientoEnum.INGRESO_PROPIO => "Ingreso propio",
         TipoMovimientoEnum.CONSUMO_SERVICIO => "Entregada en una orden",
         TipoMovimientoEnum.BLOQUEO_DEFECTO => "Bloqueo por defecto",
         TipoMovimientoEnum.SALIDA_GARANTIA_PROVEEDOR => "Envío al proveedor",

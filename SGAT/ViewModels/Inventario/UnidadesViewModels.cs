@@ -59,6 +59,7 @@ public static class TextoUnidad
         AccionUnidad.IniciarRevision => ("Iniciar la revisión", "Sigue apartada mientras se comprueba si sirve."),
         AccionUnidad.Recuperar => ("Recuperar", "Se comprobó que sirve. Vuelve a estar disponible."),
         AccionUnidad.DarDeBaja => ("Dar de baja", "No sirve. Sale del local y deja de contar en el valor del inventario."),
+        AccionUnidad.SolicitarBaja => ("Solicitar la baja", "La unidad sigue en el local hasta que el Administrador la dé de baja."),
         AccionUnidad.AjustarSalida => ("Ajustar: la unidad no está", "Úsalo si falta en el conteo, se perdió o se registró de más."),
         AccionUnidad.Reincorporar => ("Ajustar: la unidad apareció", "Corrige una baja o un ajuste. Vuelve en revisión, y al recuperarla queda disponible."),
         _ => (accion.ToString(), "")

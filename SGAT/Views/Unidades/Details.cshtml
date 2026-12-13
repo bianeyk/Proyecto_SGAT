@@ -8,7 +8,7 @@
     var serial = Model.Serial ?? $"sin serial {Model.IdLoteProducto}";
     ViewData["Title"] = $"Unidad {serial}";
     var acciones = AccionesUnidad.Permitidas(Model)
-        .Where(a => !AccionesUnidad.SoloAdministrador(a) || User.IsInRole(RolesSistema.Administrador)).ToList();
+        .Where(a => User.IsInRole(RolesSistema.Administrador) ? a != AccionUnidad.SolicitarBaja : !AccionesUnidad.SoloAdministrador(a, Model)).ToList();
     var version = Convert.ToBase64String(Model.Version);
 }
 
@@ -50,8 +50,26 @@
             <dt class="col-sm-3">Última revisión</dt>
             <dd class="col-sm-9 text-break">@revision.Fecha.ToString("dd/MM/yyyy HH:mm"), @revision.Usuario. @revision.Motivo</dd>
         }
+        <dt class="col-sm-3">Propiedad</dt>
+        <dd class="col-sm-9">@(Model.Propiedad switch { PropiedadLoteProductoEnum.DEL_LOCAL => "Del negocio", PropiedadLoteProductoEnum.DEL_CLIENTE => "De un cliente", _ => "Sin dato" })</dd>
+        @if (Model.Sustitucion is { } cambio)
+        {
+            <dt class="col-sm-3">Reemplazada</dt>
+            <dd class="col-sm-9 text-break">
+                En la garantía <a asp-controller="SolicitudesGarantia" asp-action="Details" asp-route-id="@cambio.IdSolicitud">@cambio.Codigo</a>.
+                El cliente recibió la unidad <a asp-action="Details" asp-route-id="@cambio.IdUnidadNueva">@(cambio.SerialNueva ?? "sin serial")</a>.
+            </dd>
+        }
     </dl>
 
+    @if (Model.BajaSolicitada is { } baja)
+    {
+        <p class="alert alert-warning sg-alerta text-break">Baja solicitada por @baja.Usuario el @baja.Fecha.ToString("dd/MM/yyyy HH:mm"): @baja.Motivo. La decide el Administrador.</p>
+    }
+    @if (Model is { IdCompra: not null, ReclamoAbierto: false, Propiedad: PropiedadLoteProductoEnum.DEL_LOCAL, Estado: EstadoLoteProductoEnum.DEFECTUOSO or EstadoLoteProductoEnum.EN_REVISION })
+    {
+        <p><a asp-controller="GarantiasProveedores" asp-action="Create" asp-route-idLoteProducto="@Model.IdLoteProducto" class="btn btn-outline-primary btn-sm">Reclamar al proveedor</a></p>
+    }
     @if (Model.ReclamoAbierto)
     {
         <p class="alert alert-info sg-alerta">Tiene un reclamo con el proveedor sin terminar. Su destino se decide allí.</p>

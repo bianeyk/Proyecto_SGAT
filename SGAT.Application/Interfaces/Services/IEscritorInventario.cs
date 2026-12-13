@@ -16,6 +16,9 @@ public interface IEscritorInventario
     Task<IReadOnlyList<int>> IngresarPropiasAsync(
         UnidadesPropiasDto ingreso, ContextoInventarioDto contexto, CancellationToken cancellationToken);
 
+    // La unidad de un cliente pasa a ser del negocio. No suma existencias: queda en revisión, o donde ya esté.
+    Task RecibirPropiedadAsync(int idLoteProducto, ContextoInventarioDto contexto, CancellationToken cancellationToken);
+
     Task AplicarAsync(OperacionInventario operacion, IReadOnlyList<UnidadInventarioDto> unidades,
         ContextoInventarioDto contexto, CancellationToken cancellationToken);
 }

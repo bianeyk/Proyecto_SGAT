@@ -112,6 +112,14 @@ public sealed record RegistrarReemplazoGarantiaDto : CambioVersionadoGarantiaDto
     [Range(1, int.MaxValue)] public int IdLoteProductoReemplazo { get; init; }
     [Required] public DateTime? FechaEntrega { get; init; }
     [Required, StringLength(255)] public string Constancia { get; init; } = string.Empty;
+    // Si el cliente entrega la defectuosa y pasa a ser del negocio. Se puede registrar después.
+    [Required(ErrorMessage = "Indica si el cliente entrega la unidad defectuosa al negocio.")] public bool? RecibeOriginal { get; init; }
+}
+
+public sealed record RecibirUnidadReemplazadaDto : CambioVersionadoGarantiaDto
+{
+    public Guid Operacion { get; init; }
+    [Required, StringLength(255)] public string Constancia { get; init; } = string.Empty;
 }
 
 public sealed record RegistrarCostosAtencionDto : CambioVersionadoGarantiaDto

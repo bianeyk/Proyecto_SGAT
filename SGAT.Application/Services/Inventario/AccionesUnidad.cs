@@ -7,8 +7,10 @@ namespace SGAT.Application.Services.Inventario;
 public static class AccionesUnidad
 {
     // Los ajustes corrigen el inventario. El Gerente decide sobre defectos, pero no ajusta.
-    public static bool SoloAdministrador(AccionUnidad accion) =>
-        accion is AccionUnidad.AjustarSalida or AccionUnidad.Reincorporar;
+    // La unidad recibida por una garantía la puede descartar solo el Administrador: el Gerente lo solicita.
+    public static bool SoloAdministrador(AccionUnidad accion, UnidadInventarioDetalleDto unidad) =>
+        accion is AccionUnidad.AjustarSalida or AccionUnidad.Reincorporar
+        || (accion == AccionUnidad.DarDeBaja && unidad.Sustitucion is not null);
 
     public static IReadOnlyList<AccionUnidad> Permitidas(UnidadInventarioDetalleDto unidad)
     {
@@ -22,6 +24,8 @@ public static class AccionesUnidad
             EstadoLoteProductoEnum.BAJA when !unidad.CompraAnulada && unidad.Custodia == CustodiaLoteProductoEnum.FUERA_DE_CUSTODIA => [AccionUnidad.Reincorporar],
             _ => []
         };
+        if (unidad.Sustitucion is not null && unidad.BajaSolicitada is null && acciones.Contains(AccionUnidad.DarDeBaja))
+            acciones = [.. acciones, AccionUnidad.SolicitarBaja];
         // Con un reclamo abierto al proveedor, el destino de la unidad lo decide el reclamo.
         return unidad.ReclamoAbierto
             ? acciones.Where(a => a is AccionUnidad.ReportarDefecto or AccionUnidad.IniciarRevision).ToList()

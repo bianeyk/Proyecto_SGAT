@@ -27,12 +27,15 @@ public sealed partial class GestionGarantiasService(
     internal static DateTime AhoraColombia() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ZonaColombia);
 
     // Toda unidad se mueve con el escritor de Inventario, en esta misma transacción (RF-INV-16).
-    private async Task MoverAsync(OperacionInventario operacion, IReadOnlyList<UnidadInventarioDto> unidades,
+    private Task MoverAsync(OperacionInventario operacion, IReadOnlyList<UnidadInventarioDto> unidades,
         ContextoInventarioDto movimiento, CancellationToken ct)
+        => EnInventarioAsync(() => escritor.AplicarAsync(operacion, unidades, movimiento, ct));
+
+    private async Task EnInventarioAsync(Func<Task> mover)
     {
         try
         {
-            await escritor.AplicarAsync(operacion, unidades, movimiento, ct);
+            await mover();
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         {

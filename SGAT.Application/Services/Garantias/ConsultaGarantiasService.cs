@@ -88,10 +88,15 @@ public sealed class ConsultaGarantiasService(
 
     public async Task<IReadOnlyList<DestinoFisicoGarantiaProveedorEnum>> DestinosAsync(GarantiaProveedorDetalleDto reclamo, CancellationToken ct)
     {
-        var cobertura = reclamo.IdGarantiaCliente is int id ? await ConsultarAsync(() => garantias.ObtenerClienteAsync(id, ct)) : null;
-        return DestinosProveedor.Permitidos(reclamo.FechaRecepcion.HasValue,
-            reclamo.Reclamo.Origen == OrigenGarantiaProveedorEnum.CLIENTE, cobertura?.Garantia.Estado == EstadoGarantiaEnum.SUSTITUIDA);
+        var unidad = reclamo.Reclamo.IdLoteProducto;
+        var propiedad = (await LoteAsync(unidad, ct))?.Propiedad;
+        var autorizaBaja = contexto.EsAdministrador || (propiedad == PropiedadLoteProductoEnum.DEL_LOCAL
+            && await ConsultarAsync(() => garantias.SustitucionDeUnidadAsync(unidad, ct)) is null);
+        return DestinosProveedor.Permitidos(reclamo.FechaRecepcion.HasValue, propiedad, reclamo.TipoResolucion, autorizaBaja);
     }
+
+    public Task<SustitucionGarantiaDto?> SustitucionAsync(int idSolicitud, CancellationToken ct)
+        => ConsultarAsync(() => garantias.SustitucionDeSolicitudAsync(idSolicitud, ct));
 
     public Task<PagedResult<MovimientoGarantiasDto>> MovimientosAsync(FiltroMovimientosGarantiasDto filtro, CancellationToken ct)
         => ConsultarAsync(() => inventario.BuscarMovimientosAsync(filtro, ct));

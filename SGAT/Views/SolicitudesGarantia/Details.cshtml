@@ -112,6 +112,20 @@
                     </select>
                     <label for="fechaReemplazo" class="form-label">Fecha y hora de entrega</label><input class="form-control mb-2" id="fechaReemplazo" name="FechaEntrega" type="datetime-local" required />
                     <label for="constanciaReemplazo" class="form-label">Quién recibe y constancia</label><input class="form-control mb-3" id="constanciaReemplazo" name="Constancia" maxlength="255" required />
+                    @if (Model.AdmiteRecibirOriginal)
+                    {
+                        <label for="recibeOriginal" class="form-label">¿El cliente entrega la unidad defectuosa al negocio?</label>
+                        <select class="form-select mb-1" id="recibeOriginal" name="RecibeOriginal" required>
+                            <option value="">Selecciona</option>
+                            <option value="true">Sí, pasa a ser del negocio</option>
+                            <option value="false">No, o todavía no</option>
+                        </select>
+                        <p class="form-text mb-3">No suma existencias. Queda en revisión para repararla, reclamarla al proveedor o darla de baja.</p>
+                    }
+                    else
+                    {
+                        <input type="hidden" name="RecibeOriginal" value="false" />
+                    }
                     <button class="btn btn-primary">Confirmar reemplazo</button>
                 </form>
             </details>
@@ -137,6 +151,32 @@
             <button class="btn btn-primary">Confirmar entrega</button>
         </form>
     </details>
+}
+@if (Model.Sustitucion is { } cambio && Model.Original is { } original)
+{
+    <section class="card card-body mb-3">
+        <h2 class="h5">Unidad reemplazada</h2>
+        <p>
+            El cliente recibió la unidad <a asp-controller="Unidades" asp-action="Details" asp-route-id="@cambio.IdUnidadNueva">@(cambio.SerialNueva ?? "sin serial")</a>,
+            con su <a asp-controller="GarantiasClientes" asp-action="Details" asp-route-id="@cambio.IdGarantiaNueva">nueva cobertura</a>.
+            La anterior es <a asp-controller="Unidades" asp-action="Details" asp-route-id="@original.IdLoteProducto">@(original.Serial ?? "sin serial")</a>
+            y @(cambio.Recibida ? "pasó a ser del negocio. Desde su página se revisa, se reclama al proveedor o se solicita su baja." : "sigue siendo del cliente.")
+        </p>
+        @if (Model.AdmiteRecibirOriginal)
+        {
+            <details>
+                <summary class="fw-semibold">Registrar que pasa a ser del negocio</summary>
+                <form asp-action="RecibirUnidad" asp-route-id="@r.IdSolicitudGarantia" method="post" class="mt-3">
+                    <input type="hidden" name="Operacion" value="@Guid.NewGuid()" />
+                    <input name="Version" type="hidden" value="@version" />
+                    <label for="constanciaPropiedad" class="form-label">Quién la entrega y constancia</label>
+                    <input class="form-control mb-3" id="constanciaPropiedad" name="Constancia" maxlength="255" required />
+                    <button class="btn btn-primary">Confirmar cambio de propiedad</button>
+                </form>
+            </details>
+            <p class="mt-3 mb-0"><a asp-controller="GarantiasProveedores" asp-action="Create" asp-route-idLoteProducto="@original.IdLoteProducto" asp-route-idGarantiaCliente="@r.IdGarantiaCliente" asp-route-idSolicitudGarantia="@r.IdSolicitudGarantia">Reclamar al proveedor sin cambiar de dueño</a></p>
+        }
+    </section>
 }
 @if (entregada && r.FechaCierre is null)
 {

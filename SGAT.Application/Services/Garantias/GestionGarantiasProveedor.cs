@@ -24,6 +24,10 @@ public sealed partial class GestionGarantiasService
             var lote = Existente(await inventario.ObtenerLoteAsync(dto.IdLoteProducto, ct));
             var proveedor = await ValidarReclamoAsync(dto, lote, fecha, ct);
             var reclamo = CrearReclamo(dto, proveedor, fecha);
+            // La unidad que se recibió de un cliente conserva el vínculo con su garantía, aunque ya esté cerrada.
+            if (dto.Origen == OrigenGarantiaProveedorEnum.BODEGA
+                && await consultas.SustitucionDeUnidadAsync(dto.IdLoteProducto, ct) is { } cambio)
+                (reclamo.IdGarantiaCliente, reclamo.IdSolicitudGarantia) = (cambio.IdGarantiaOriginal, cambio.IdSolicitud);
             cambios.Agregar(reclamo);
             return await GuardarAltaAsync(() => reclamo.IdGarantiaProveedor, nameof(GarantiaProveedor), clave,
                 new { HuellaSolicitud = huella, reclamo.IdLoteProducto, reclamo.IdProveedor, reclamo.Origen,
@@ -61,8 +65,8 @@ public sealed partial class GestionGarantiasService
             "La garantía del cliente no cubre el serial indicado.");
         var solicitud = dto.IdSolicitudGarantia is int id ? await consultas.ObtenerSolicitudAsync(id, ct) : null;
         Exigir(solicitud is not null && solicitud.Resumen.IdGarantiaCliente == dto.IdGarantiaCliente
-            && solicitud.Resumen.FechaEntrega is null,
-            "El reclamo de cliente requiere su solicitud de garantía, sin entregar y de la misma cobertura.");
+            && (solicitud.Resumen.FechaEntrega is null || await consultas.SustitucionDeSolicitudAsync(solicitud.Resumen.IdSolicitudGarantia, ct) is { Recibida: false }),
+            "El reclamo de cliente requiere su solicitud de garantía, de la misma cobertura y sin entregar, o resuelta con un reemplazo.");
     }
 
     private GarantiaProveedor CrearReclamo(RegistrarReclamoProveedorDto dto, int proveedor, DateTime fecha) => new()
@@ -297,14 +301,15 @@ public sealed partial class GestionGarantiasService
     private async Task AplicarDestinoAsync(
         GarantiaProveedor reclamo, DestinoFisicoGarantiaProveedorEnum destino, Guid operacion, CancellationToken ct)
     {
-        var cobertura = reclamo.IdGarantiaCliente is int id ? await cambios.CargarClienteAsync(id, ct) : null;
-        Exigir(DestinosProveedor.Permitidos(reclamo.FechaRecepcion.HasValue, reclamo.Origen == OrigenGarantiaProveedorEnum.CLIENTE,
-            cobertura?.Estado == EstadoGarantiaEnum.SUSTITUIDA).Contains(destino),
-            "Ese destino no corresponde. La unidad de un cliente vuelve a él, salvo que ya tenga su reemplazo. Una propia queda en el local o se da de baja.");
+        var unidad = Existente(await inventario.ObtenerLoteAsync(reclamo.IdLoteProducto, ct));
+        var autorizaBaja = contexto.EsAdministrador || (unidad.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL
+            && await consultas.SustitucionDeUnidadAsync(unidad.IdLoteProducto, ct) is null);
+        Exigir(DestinosProveedor.Permitidos(reclamo.FechaRecepcion.HasValue, unidad.Propiedad, reclamo.TipoResolucion, autorizaBaja).Contains(destino),
+            "Ese destino no corresponde. La unidad de un cliente vuelve a él: si ya recibió su reemplazo y la entrega, registra primero en su garantía que pasa a ser del negocio. La del negocio queda en el local o se da de baja, y si se recibió por una garantía esa baja la autoriza el Administrador. También si el proveedor se la queda sin dar nada a cambio.");
         if (destino == DestinoFisicoGarantiaProveedorEnum.RETORNO_LOCAL)
         {
             // Retornar al local no mueve la unidad: ya está en revisión desde que se recibió.
-            Exigir((await inventario.ObtenerLoteAsync(reclamo.IdLoteProducto, ct))?.Estado == EstadoLoteProductoEnum.EN_REVISION,
+            Exigir(unidad.Estado == EstadoLoteProductoEnum.EN_REVISION,
                 "La unidad no está en revisión. Comprueba su recepción.");
             return;
         }

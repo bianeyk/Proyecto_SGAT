@@ -1,3 +1,4 @@
+using SGAT.Application.DTOs.Garantias;
 using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Application.DTOs.Inventario;
@@ -9,7 +10,8 @@ public enum AccionUnidad
     Recuperar,
     DarDeBaja,
     AjustarSalida,
-    Reincorporar
+    Reincorporar,
+    SolicitarBaja
 }
 
 public enum OrigenIngreso
@@ -40,11 +42,16 @@ public sealed record UnidadInventarioDetalleDto
     // Su compra se anuló: la unidad nunca entró de verdad y no puede volver.
     public bool CompraAnulada { get; init; }
     public RevisionUnidadDto? Revision { get; init; }
+    // Se recibió de un cliente a cambio de otra. Su baja la autoriza el Administrador.
+    public SustitucionGarantiaDto? Sustitucion { get; init; }
+    // Null si nadie la pidió o si la unidad se movió después.
+    public RevisionUnidadDto? BajaSolicitada { get; init; }
     public IReadOnlyList<MovimientoExistenciaDto> Movimientos { get; init; } = [];
 }
 
-// Iniciar la revisión no mueve cantidades: queda en Auditorias, no en los movimientos.
-public sealed record RevisionUnidadDto(DateTime Fecha, string Usuario, string? Motivo, Guid? Operacion);
+// Iniciar la revisión y solicitar la baja no mueven cantidades: quedan en Auditorias, no en los movimientos.
+// UltimoMovimiento es el que tenía la unidad al registrarlo: las fechas no guardan fracciones de segundo para ordenarlos.
+public sealed record RevisionUnidadDto(DateTime Fecha, string Usuario, string? Motivo, Guid? Operacion, int? UltimoMovimiento);
 
 // Operacion identifica el formulario: enviarlo dos veces no repite el cambio.
 public sealed record CambiarUnidadDto(int IdLoteProducto, AccionUnidad Accion, string Motivo, string Version, Guid Operacion);

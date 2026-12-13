@@ -116,7 +116,7 @@
             </select>
             @if (g.FechaRecepcion is null)
             {
-                <p class="form-text">Si la unidad volvió, registra primero la recepción.</p>
+                <p class="form-text">Si la unidad volvió, registra primero la recepción.@(Model.Destinos.Count == 0 ? " Si el proveedor se la queda sin dar nada a cambio, lo registra el Administrador." : "")</p>
             }
             <label for="fechaDestino" class="form-label">Fecha y hora efectiva</label>
             <input id="fechaDestino" name="FechaDestinoEfectivo" class="form-control mb-3" type="datetime-local" required />

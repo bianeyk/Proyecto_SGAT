@@ -273,10 +273,9 @@ public sealed partial class GestionGarantiasService
         Validar(dto);
         var clave = ClaveOperacion($"reemplazo:{id}", dto.Operacion);
         var fecha = FechaEfectiva(dto.FechaEntrega);
-        var huella = HuellaSolicitud(new { dto.IdLoteProductoReemplazo, fecha });
+        var huella = HuellaSolicitud(new { dto.IdLoteProductoReemplazo, fecha, dto.RecibeOriginal, Constancia = dto.Constancia.Trim() });
         // También la unidad original: su destino depende de si ya hubo reemplazo.
-        var original = (await EjecutarConManejoPersistenciaAsync(() => consultas.ObtenerSolicitudAsync(id, ct)))?.IdLoteProducto
-            ?? dto.IdLoteProductoReemplazo;
+        var original = await UnidadCubiertaAsync(id, ct);
         return await EjecutarAsync([$"garantias:solicitud:{id}", $"garantias:lote:{original}",
             $"garantias:lote:{dto.IdLoteProductoReemplazo}"], async () =>
         {
@@ -289,22 +288,61 @@ public sealed partial class GestionGarantiasService
             Exigir(vinculos.OrdenEntregada, "Registra primero la entrega de la orden vinculada.");
             Exigir(vinculos.UltimoDestino != DestinoFisicoGarantiaProveedorEnum.DEVOLUCION_CLIENTE,
                 "La unidad ya volvió al cliente desde el proveedor. No se puede entregar además un reemplazo.");
-            await ValidarReemplazoAsync(anterior, dto.IdLoteProductoReemplazo, ct);
+            await ValidarReemplazoAsync(anterior, original, dto.IdLoteProductoReemplazo, ct);
             await MoverAsync(OperacionInventario.EntregarReemplazo, [new(dto.IdLoteProductoReemplazo)],
                 new(dto.Operacion, Actor, $"Reemplazo de la garantía {solicitud.Codigo}", solicitud.IdOrdenServicio), ct);
+            if (dto.RecibeOriginal == true)
+                await RecibirPropiedadAsync(solicitud, original, dto.Constancia, ct);
             return await RenovarAsync(solicitud, anterior, dto, clave, huella, fecha, vinculos, ct);
         }, ct);
     }
 
-    private async Task ValidarReemplazoAsync(GarantiaCliente anterior, int idReemplazo, CancellationToken ct)
+    private async Task<int> UnidadCubiertaAsync(int idSolicitud, CancellationToken ct)
+    {
+        var solicitud = Existente(await EjecutarConManejoPersistenciaAsync(() => consultas.ObtenerSolicitudAsync(idSolicitud, ct)));
+        Exigir(solicitud.IdLoteProducto.HasValue, "Debe verificarse la unidad cubierta antes del reemplazo.");
+        return solicitud.IdLoteProducto.GetValueOrDefault();
+    }
+
+    public async Task RecibirUnidadReemplazadaAsync(int id, RecibirUnidadReemplazadaDto dto, CancellationToken ct = default)
+    {
+        _ = Actor;
+        Validar(dto);
+        var clave = ClaveOperacion($"recibe-unidad:{id}", dto.Operacion);
+        var constancia = dto.Constancia.Trim();
+        var huella = HuellaSolicitud(new { constancia });
+        var original = await UnidadCubiertaAsync(id, ct);
+        await EjecutarAsync([$"garantias:solicitud:{id}", $"garantias:lote:{original}"], async () =>
+        {
+            if (await BuscarReintentoAsync(clave, huella, ct) is not null)
+                return true;
+            var solicitud = await CargarSolicitudVersionadaAsync(id, dto.Version, ct);
+            Exigir(await consultas.SustitucionDeSolicitudAsync(id, ct) is { Recibida: false } cambio && cambio.IdUnidadOriginal == original,
+                "Solo se recibe, y una sola vez, la unidad de un cliente que ya tiene su reemplazo.");
+            await RecibirPropiedadAsync(solicitud, original, constancia, ct);
+            Auditar(nameof(LoteProducto), original, clave, new { HuellaSolicitud = huella, constancia });
+            return true;
+        }, ct);
+    }
+
+    // Formaliza el cambio de dueño. No suma existencias: alguien la revisa antes de poder venderla.
+    private async Task RecibirPropiedadAsync(SolicitudGarantia solicitud, int idUnidad, string constancia, CancellationToken ct)
+    {
+        var unidad = Existente(await inventario.ObtenerLoteAsync(idUnidad, ct));
+        await EnInventarioAsync(() => escritor.RecibirPropiedadAsync(idUnidad, new(Guid.NewGuid(), Actor,
+            SustitucionGarantiaDto.MotivoRecepcion + solicitud.Codigo), ct));
+        Anotar(solicitud, "Cambio de propiedad", $"La unidad {unidad.Serial} pasa a ser del negocio. {constancia.Trim()}");
+    }
+
+    private async Task ValidarReemplazoAsync(GarantiaCliente anterior, int idCubierta, int idReemplazo, CancellationToken ct)
     {
         Exigir(anterior.Estado is not (EstadoGarantiaEnum.SUSTITUIDA or EstadoGarantiaEnum.ANULADA)
             && anterior.GarantiaDias > 0 && await consultas.ObtenerRenovacionAsync(anterior.IdGarantiaCliente, ct) is null,
             "La cobertura original no admite otra renovación.");
         var origen = Existente(await consultas.ObtenerClienteAsync(anterior.IdGarantiaCliente, ct));
-        Exigir(origen.TipoFacturado == "PRODUCTO" && origen.Garantia.UnidadVerificada && origen.Garantia.IdLoteProducto.HasValue,
+        Exigir(origen.TipoFacturado == "PRODUCTO" && origen.Garantia.UnidadVerificada && origen.Garantia.IdLoteProducto == idCubierta,
             "Debe verificarse la unidad cubierta antes del reemplazo.");
-        var original = Existente(await inventario.ObtenerLoteAsync(origen.Garantia.IdLoteProducto.GetValueOrDefault(), ct));
+        var original = Existente(await inventario.ObtenerLoteAsync(idCubierta, ct));
         var reemplazo = Existente(await inventario.ObtenerLoteAsync(idReemplazo, ct));
         Exigir(reemplazo.IdLoteProducto != original.IdLoteProducto && reemplazo.EsIndividualizado
             && reemplazo.IdProducto == original.IdProducto && reemplazo.Estado == EstadoLoteProductoEnum.DISPONIBLE

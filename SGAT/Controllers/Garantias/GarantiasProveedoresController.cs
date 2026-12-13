@@ -42,7 +42,9 @@ public sealed class GarantiasProveedoresController(ConsultaGarantiasService cons
         => View(new RegistrarReclamoProveedorDto
         {
             IdLoteProducto = idLoteProducto ?? 0, IdGarantiaCliente = idGarantiaCliente, IdSolicitudGarantia = idSolicitudGarantia,
-            Origen = idSolicitudGarantia.HasValue ? OrigenGarantiaProveedorEnum.CLIENTE : null, Operacion = Guid.NewGuid()
+            Origen = idSolicitudGarantia.HasValue ? OrigenGarantiaProveedorEnum.CLIENTE
+                : idLoteProducto.HasValue ? OrigenGarantiaProveedorEnum.BODEGA : null,
+            Operacion = Guid.NewGuid()
         });
 
     [HttpPost]
