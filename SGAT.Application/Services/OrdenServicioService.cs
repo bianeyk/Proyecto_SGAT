@@ -182,6 +182,7 @@ public sealed class OrdenServicioService(
         var orden = await ObtenerVersionadaAsync(id, dto.Version, default);
         ValidarCustodia(orden, dto.IdEstadoServicio);
         var comentario = ComentarioCustodia(dto);
+        if (dto.IdEstadoServicio == EstadosServicioSistema.Entregado) await ExigirFacturaAsync(orden);
         if (dto.IdEstadoServicio == EstadosServicioSistema.Cancelado && await repository.TieneMovimientosAsync(id, default))
             throw new InvalidOperationException("No se puede cancelar una orden con facturas, pagos o productos asociados.");
         var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
@@ -259,6 +260,15 @@ public sealed class OrdenServicioService(
         ValoresAnteriores = JsonSerializer.Serialize(FotoDiagnostico.De(orden)),
         ValoresNuevos = JsonSerializer.Serialize(new { Evento = "Reasignación", Detalle = detalle, TecnicoId = nuevo.Id })
     };
+
+    // Con cobro, la factura va antes de la entrega. Pagarla se exige al cerrar, no al entregar.
+    private async Task ExigirFacturaAsync(OrdenServicio orden)
+    {
+        if (orden.CostoTotal <= 0 || orden.IdEstadoServicio == EstadosServicioSistema.Cancelado) return;
+        var datos = await repository.DatosCierreAsync(orden.IdOrdenServicio, default);
+        if (!datos.CubiertaPorGarantia && datos.Facturas.Count == 0)
+            throw new InvalidOperationException("La orden tiene costo y falta su factura. Regístrala antes de entregar el equipo.");
+    }
 
     private async Task<IReadOnlyList<string>> PendientesCierreAsync(OrdenServicio orden) =>
         CierreAdministrativo.Pendientes(orden.FechaEntrega.HasValue,
