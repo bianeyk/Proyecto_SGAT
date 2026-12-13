@@ -31,6 +31,10 @@ public sealed class OrdenServicioService(
     {
         var orden = await repository.DetalleAsync(id, cancellationToken);
         if (orden is null || orden.EsGarantia || !orden.IdEquipo.HasValue) return orden;
+        if (orden is { FechaEntrega: not null, FechaCierreAdministrativo: null })
+            orden.PendientesCierre = CierreAdministrativo.Pendientes(entregada: true,
+                orden.IdEstadoServicio == EstadosServicioSistema.Cancelado, orden.EstadoOrden, orden.CostoTotal,
+                await repository.DatosCierreAsync(id, cancellationToken));
         var destinos = EstadoAtencion.DestinosCustodia(
             orden.IdEstadoServicio, orden.EstadoOrden, orden.IdEstadoEquipo, orden.FechaEntrega.HasValue);
         orden.Destinos = (await EstadosAsync(cancellationToken)).Where(e => destinos.Contains(e.Id)).ToList();
@@ -55,9 +59,10 @@ public sealed class OrdenServicioService(
         await bloqueos.AcquireLockAsync($"orden:equipo:{dto.IdEquipo}");
         if (!await repository.EquipoActivoAsync(dto.IdEquipo, default))
             throw new ArgumentException("Selecciona un equipo activo de un cliente activo.");
-        if (await repository.CodigoOrdenActivaAsync(dto.IdEquipo, default) is string codigo)
-            throw new InvalidOperationException(
-                $"El equipo tiene activa la orden {codigo}. Registra su entrega antes de abrir otra.");
+        if (await repository.OrdenActivaAsync(dto.IdEquipo, default) is { } activa)
+            throw new InvalidOperationException(activa.Entregada
+                ? $"La orden {activa.Codigo} ya fue entregada, pero falta su cierre administrativo. Consúltala para ver qué está pendiente."
+                : $"El equipo tiene activa la orden {activa.Codigo}. Registra su entrega antes de abrir otra.");
         var equipo = await repository.ObtenerEquipoAsync(dto.IdEquipo, default)
             ?? throw new ArgumentException("El equipo no existe.");
         var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
@@ -115,12 +120,49 @@ public sealed class OrdenServicioService(
         var destino = (await EstadosAsync()).Single(e => e.Id == dto.IdEstadoServicio).Nombre;
         RegistrarHistorial(orden, dto.IdEstadoServicio, idUsuario,
             Texto(dto.Comentario, 1000) ?? $"Cambio a {destino}.", ahoraServidor);
+        if (orden.FechaEntrega.HasValue && (await PendientesCierreAsync(orden)).Count == 0)
+            AplicarCierre(orden, idUsuario, ahoraServidor);
         await repository.PersistirAsync(orden, default);
         await transaction.CommitAsync();
         return true;
     }
 
+    public async Task CerrarAsync(int id, string version, string idUsuario)
+    {
+        ValidarUsuario(idUsuario);
+        await using var transaction = await transactions.BeginTransactionAsync(IsolationLevel.Serializable);
+        var orden = await ObtenerOrdinariaAsync(id, version, default);
+        if (orden.FechaCierreAdministrativo.HasValue)
+            throw new InvalidOperationException("La orden ya tiene su cierre administrativo.");
+        var pendientes = await PendientesCierreAsync(orden);
+        if (pendientes.Count > 0)
+            throw new InvalidOperationException("No se puede cerrar. " + string.Join(" ", pendientes));
+        AplicarCierre(orden, idUsuario, await fechaServidor.ObtenerFechaHoraActualAsync());
+        await repository.PersistirAsync(orden, default);
+        await transaction.CommitAsync();
+    }
+
+    private async Task<IReadOnlyList<string>> PendientesCierreAsync(OrdenServicio orden) =>
+        CierreAdministrativo.Pendientes(orden.FechaEntrega.HasValue,
+            orden.IdEstadoServicio == EstadosServicioSistema.Cancelado, orden.EstadoOrden, orden.CostoTotal,
+            await repository.DatosCierreAsync(orden.IdOrdenServicio, default));
+
+    private static void AplicarCierre(OrdenServicio orden, string usuario, DateTime ahoraServidor)
+    {
+        orden.FechaCierreAdministrativo = ahoraServidor < orden.FechaEntrega ? orden.FechaEntrega : ahoraServidor;
+        RegistrarHistorial(orden, orden.IdEstadoServicio, usuario,
+            "Cierre administrativo: no quedan obligaciones pendientes.", ahoraServidor);
+    }
+
     private async Task<OrdenServicio> ObtenerVersionadaAsync(int id, string version, CancellationToken cancellationToken)
+    {
+        var orden = await ObtenerOrdinariaAsync(id, version, cancellationToken);
+        if (orden.FechaEntrega.HasValue || orden.IdEstadoServicio == EstadosServicioSistema.Entregado)
+            throw new InvalidOperationException(OrdenCerrada);
+        return orden;
+    }
+
+    private async Task<OrdenServicio> ObtenerOrdinariaAsync(int id, string version, CancellationToken cancellationToken)
     {
         var orden = await repository.ObtenerAsync(id, cancellationToken)
             ?? throw new KeyNotFoundException("Orden no encontrada.");
@@ -128,8 +170,6 @@ public sealed class OrdenServicioService(
             throw new InvalidOperationException("Las órdenes de garantía se gestionan desde el módulo Garantías.");
         if (string.IsNullOrEmpty(version) || version != Convert.ToBase64String(orden.Version))
             throw new InvalidOperationException("La orden cambió. Recarga la página antes de guardar.");
-        if (orden.FechaEntrega.HasValue || orden.IdEstadoServicio == EstadosServicioSistema.Entregado)
-            throw new InvalidOperationException(OrdenCerrada);
         return orden;
     }
 
@@ -157,7 +197,7 @@ public sealed class OrdenServicioService(
     private static void RegistrarHistorial(
         OrdenServicio orden, int idEstado, string usuario, string comentario, DateTime ahoraServidor) =>
         orden.HistorialesServicio.Add(new HistorialServicio
-        { IdEstadoServicio = idEstado, IdUsuario = usuario, Comentario = comentario, CreatedAt = ahoraServidor });
+        { IdEstadoServicio = idEstado, EstadoOrden = orden.EstadoOrden, IdUsuario = usuario, Comentario = comentario, CreatedAt = ahoraServidor });
 
     private static PrioridadEnum Prioridad(string? valor) =>
         Enum.TryParse<PrioridadEnum>(valor, out var prioridad) && Enum.IsDefined(prioridad)

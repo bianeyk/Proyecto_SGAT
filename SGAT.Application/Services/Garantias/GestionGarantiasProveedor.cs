@@ -46,7 +46,7 @@ public sealed partial class GestionGarantiasService
         if (dto.Origen == OrigenGarantiaProveedorEnum.BODEGA)
         {
             Exigir(lote.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL && dto.IdGarantiaCliente is null
-                && dto.IdOrdenServicio is null, "El reclamo de bodega debe corresponder a una unidad propia.");
+                && dto.IdSolicitudGarantia is null, "El reclamo de bodega debe corresponder a una unidad propia.");
             return;
         }
 
@@ -55,15 +55,16 @@ public sealed partial class GestionGarantiasService
         var garantia = Existente(await consultas.ObtenerClienteAsync(dto.IdGarantiaCliente.GetValueOrDefault(), ct));
         Exigir(garantia.Garantia.IdLoteProducto == lote.IdLoteProducto && garantia.Garantia.UnidadVerificada,
             "La garantía del cliente no cubre el serial indicado.");
-        if (dto.IdOrdenServicio is int atencion)
-            Exigir((await consultas.ObtenerAtencionAsync(atencion, ct))?.IdGarantiaCliente == dto.IdGarantiaCliente,
-                "La orden no corresponde a la garantía del cliente.");
+        var solicitud = dto.IdSolicitudGarantia is int id ? await consultas.ObtenerSolicitudAsync(id, ct) : null;
+        Exigir(solicitud is not null && solicitud.Resumen.IdGarantiaCliente == dto.IdGarantiaCliente
+            && solicitud.Resumen.FechaEntrega is null,
+            "El reclamo de cliente requiere su solicitud de garantía, sin entregar y de la misma cobertura.");
     }
 
     private GarantiaProveedor CrearReclamo(RegistrarReclamoProveedorDto dto, int proveedor, DateTime fecha) => new()
     {
         IdLoteProducto = dto.IdLoteProducto, IdProveedor = proveedor, IdGarantiaCliente = dto.IdGarantiaCliente,
-        IdOrdenServicio = dto.IdOrdenServicio, Cantidad = 1, Origen = dto.Origen, MotivoReclamo = dto.MotivoReclamo.Trim(),
+        IdSolicitudGarantia = dto.IdSolicitudGarantia, Cantidad = 1, Origen = dto.Origen, MotivoReclamo = dto.MotivoReclamo.Trim(),
         Estado = EstadoGarantiaProveedorEnum.PENDIENTE_ENVIO, Observacion = dto.Observacion,
         FechaDeteccion = fecha, JustificacionDeteccionRetrospectiva = dto.JustificacionDeteccionRetrospectiva,
         IdUsuarioRegistro = Actor, FechaRegistro = DateTime.UtcNow, FechaUltimaModificacion = DateTime.UtcNow

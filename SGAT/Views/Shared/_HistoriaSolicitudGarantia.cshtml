@@ -1,0 +1,13 @@
+@model IReadOnlyList<SGAT.Application.DTOs.Garantias.EventoGarantiaDto>
+<h2 class="h5 mt-4">Historial</h2>
+<div class="table-responsive">
+    <table class="table align-middle">
+        <thead><tr><th>Fecha</th><th>Evento</th><th>Usuario</th><th>Detalle</th></tr></thead>
+        <tbody>
+        @foreach (var e in Model)
+        {
+            <tr><td class="text-nowrap">@e.Fecha.ToString("dd/MM/yyyy HH:mm")</td><td>@e.Evento</td><td>@e.Usuario</td><td class="text-break">@e.Detalle</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

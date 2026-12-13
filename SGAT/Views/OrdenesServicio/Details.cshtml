@@ -4,6 +4,7 @@
     ViewData["Title"] = $"Orden {Model.Codigo}";
     var cerrada = Model.Estado is "ENTREGADO" or "CANCELADO";
     var esOrdenGarantia = Model.EsGarantia;
+    var pendienteCierre = !esOrdenGarantia && Model.FechaEntrega.HasValue && Model.FechaCierreAdministrativo is null;
 
     (string Clase, string Etiqueta) EstadoOrdenBadge(string? estado) => estado?.ToUpperInvariant() switch
     {
@@ -112,6 +113,10 @@
                     <dd>@(Model.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? (Model.Estado == "ENTREGADO" ? "Sin fecha registrada" : "Sin entregar"))</dd>
                 </div>
                 <div class="col-6 col-md-4">
+                    <dt>Cierre administrativo</dt>
+                    <dd>@(Model.FechaCierreAdministrativo?.ToString("dd/MM/yyyy HH:mm") ?? (pendienteCierre ? "Pendiente" : "Sin cierre"))</dd>
+                </div>
+                <div class="col-6 col-md-4">
                     <dt>Costo total</dt>
                     <dd class="fw-semibold">$ @Model.CostoTotal.ToString("N2")</dd>
                 </div>
@@ -209,7 +214,7 @@
                     <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
                     <strong>En bodega</strong> guarda el equipo sin entregarlo ni cerrar la orden.
                     <strong>Cancelado</strong> conserva el historial y bloquea la edición; no se permite si hay facturas, pagos o productos asociados.
-                    El equipo queda libre para otra orden cuando registras su entrega o devolución.
+                    Al registrar la entrega o devolución, la orden se cierra sola si no tiene cobros ni reservas pendientes.
                 </p>
 
                 <div class="d-flex flex-wrap gap-2">
@@ -218,6 +223,45 @@
                     </button>
                 </div>
             </form>
+        </div>
+    }
+
+    @if (pendienteCierre)
+    {
+        <div class="sg-detail-panel mb-4">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-lock" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Pendiente de cierre</h2>
+                        <p class="sg-panel-subtitle">El equipo ya se entregó. Queda libre para otra orden cuando se cierre esta.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 p-sm-4">
+                @if (Model.PendientesCierre.Count > 0)
+                {
+                    <ul class="mb-0">
+                        @foreach (var pendiente in Model.PendientesCierre)
+                        {
+                            <li>@pendiente</li>
+                        }
+                    </ul>
+                }
+                else if (User.IsInRole("Administrador") || User.IsInRole("Gerente"))
+                {
+                    <form asp-action="Cerrar" asp-route-id="@Model.IdOrdenServicio" method="post">
+                        <input name="Version" type="hidden" value="@Model.Version" />
+                        <button type="submit" class="btn sg-btn-primary">
+                            <i class="bi bi-lock" aria-hidden="true"></i> Cerrar orden
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <p class="mb-0">No quedan obligaciones pendientes. El Administrador o el Gerente puede cerrarla.</p>
+                }
+            </div>
         </div>
     }
 
@@ -256,7 +300,13 @@
                             var evBadge = EstadoOrdenBadge(evento.Estado);
                             <tr>
                                 <td class="ps-3 small text-muted text-nowrap">@evento.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
-                                <td><span class="sg-orden-estado @evBadge.Clase">@evBadge.Etiqueta</span></td>
+                                <td>
+                                    <span class="sg-orden-estado @evBadge.Clase">@evBadge.Etiqueta</span>
+                                    @if (evento.Avance is { } avance)
+                                    {
+                                        <span class="d-block small text-muted mt-1">@avance.Texto()</span>
+                                    }
+                                </td>
                                 <td class="d-none d-sm-table-cell small">@(string.IsNullOrWhiteSpace(evento.Usuario) ? "—" : evento.Usuario)</td>
                                 <td class="pe-3 small text-break">@(string.IsNullOrWhiteSpace(evento.Comentario) ? "—" : evento.Comentario)</td>
                             </tr>

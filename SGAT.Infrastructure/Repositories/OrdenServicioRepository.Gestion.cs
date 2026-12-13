@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SGAT.Application.DTOs.OrdenServicio;
 using SGAT.Application.DTOs.Paginacion;
 using SGAT.Domain.Entities;
+using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Infrastructure.Repositories;
 
@@ -27,6 +28,7 @@ public partial class OrdenServicioRepository
         Prioridad = o.Prioridad.ToString(),
         CostoTotal = o.CostoTotal, Abono = o.Abono, FechaIngreso = o.FechaIngreso,
         FechaPrometida = o.FechaPrometida, FechaCierre = o.FechaCierre, FechaEntrega = o.FechaEntrega,
+        FechaCierreAdministrativo = o.FechaCierreAdministrativo,
         Diagnostico = o.Diagnostico, Observaciones = o.Observaciones,
         TecnicoAsignado = o.DiagnosticoTecnico == null ? "" : o.DiagnosticoTecnico.Tecnico.NombreCompleto,
         Version = Convert.ToBase64String(o.Version)
@@ -59,7 +61,7 @@ public partial class OrdenServicioRepository
         orden.Historial = await _context.HistorialServicios.AsNoTracking()
             .Where(h => h.IdOrdenServicio == id).OrderByDescending(h => h.IdHistorialServicio)
             .Take(100).Select(h => new HistorialOrdenDto(h.CreatedAt, h.EstadoServicio.Nombre,
-                h.Usuario.NombreCompleto, h.Comentario)).ToListAsync(cancellationToken);
+                h.Usuario.NombreCompleto == "" ? h.Usuario.UserName! : h.Usuario.NombreCompleto, h.Comentario, h.EstadoOrden)).ToListAsync(cancellationToken);
         return orden;
     }
 
@@ -98,9 +100,26 @@ public partial class OrdenServicioRepository
         _dbSet.AnyAsync(o => o.IdOrdenServicio == id && (o.Facturas.Any() ||
             o.PagosCartera.Any() || o.Abono != 0 || o.DetallesProducto.Any()), cancellationToken);
 
-    public Task<string?> CodigoOrdenActivaAsync(int idEquipo, CancellationToken cancellationToken) =>
-        _dbSet.AsNoTracking().SinEntregar().Where(o => o.IdEquipo == idEquipo)
-            .OrderBy(o => o.IdOrdenServicio).Select(o => o.Codigo).FirstOrDefaultAsync(cancellationToken);
+    // Una orden sigue activa hasta su cierre administrativo, aunque el equipo ya se haya entregado.
+    public Task<OrdenActivaDto?> OrdenActivaAsync(int idEquipo, CancellationToken cancellationToken) =>
+        _dbSet.AsNoTracking().Where(o => o.IdEquipo == idEquipo && o.FechaCierreAdministrativo == null)
+            .OrderBy(o => o.IdOrdenServicio).Select(o => new OrdenActivaDto(o.Codigo, o.FechaEntrega != null))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<DatosCierreOrdenDto> DatosCierreAsync(int id, CancellationToken cancellationToken)
+    {
+        var reservas = await _context.OrdenServicioDetalleProductos.AnyAsync(p =>
+            p.IdOrdenServicio == id && p.Estado == EstadoOrdenServicioProductoEnum.RESERVADO, cancellationToken);
+        var garantia = await _context.SolicitudesGarantia.AnyAsync(s =>
+            s.IdOrdenServicio == id && s.Decision == CoberturaGarantiaEnum.APROBADA, cancellationToken);
+        var facturas = await _context.Facturas.AsNoTracking()
+            .Where(f => f.Estado != EstadoFacturaEnum.ANULADA && (f.IdOrdenServicio == id
+                || f.Detalles.Any(d => d.OrdenServicioDetalle != null && d.OrdenServicioDetalle.IdOrdenServicio == id)))
+            .Select(f => new FacturaCierreDto(f.NumeroFactura, f.SaldoPendiente,
+                f.Estado == EstadoFacturaEnum.PAGADA && f.SaldoPendiente == 0))
+            .ToListAsync(cancellationToken);
+        return new(reservas, garantia, facturas);
+    }
 
     public Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken) =>
         _dbSet.EsVigenteAsync(orden, cancellationToken);

@@ -9,7 +9,9 @@ namespace SGAT.Application.Services.Garantias;
 public sealed record VigenciaGarantiaDto(string Estado, DateTime? Vence);
 public sealed record CoberturaClienteDto(GarantiaClienteResumenDto Cobertura, VigenciaGarantiaDto Vigencia);
 public sealed record DetalleCoberturaDto(GarantiaClienteDetalleDto Detalle, VigenciaGarantiaDto Vigencia,
-    PagedResult<AtencionGarantiaResumenDto> Atenciones);
+    PagedResult<SolicitudGarantiaResumenDto> Solicitudes, PagedResult<AtencionGarantiaResumenDto> AtencionesAnteriores);
+public sealed record FichaSolicitudDto(SolicitudGarantiaDetalleDto Solicitud, IReadOnlyList<EventoGarantiaDto> Eventos,
+    VigenciaGarantiaDto VigenciaAlRecibir);
 
 public sealed class ConsultaGarantiasService(
     IGarantiasRepository garantias, IInventarioGarantiasRepository inventario, IGarantiasContexto contexto)
@@ -26,6 +28,44 @@ public sealed class ConsultaGarantiasService(
 
     public Task<AtencionGarantiaDetalleDto?> AtencionAsync(int id, CancellationToken ct)
         => ConsultarAsync(() => garantias.ObtenerAtencionAsync(id, ct));
+
+    public Task<PagedResult<SolicitudGarantiaResumenDto>> SolicitudesAsync(FiltroSolicitudesGarantiaDto filtro, CancellationToken ct)
+        => ConsultarAsync(() => garantias.BuscarSolicitudesAsync(filtro, ct));
+
+    public Task<IReadOnlyList<TecnicoGarantiaDto>> TecnicosAsync(CancellationToken ct)
+        => ConsultarAsync(() => garantias.ConsultarTecnicosAsync(ct));
+
+    public Task<FichaSolicitudDto?> SolicitudAsync(int id, CancellationToken ct)
+        => ConsultarAsync(() => FichaAsync(id, ct));
+
+    // El técnico solo ve las garantías que tiene asignadas, sin los costos internos.
+    public Task<PagedResult<SolicitudGarantiaResumenDto>> AsignadasAsync(EstadoSolicitudGarantiaEnum? estado, int pagina, CancellationToken ct)
+        => garantias.BuscarSolicitudesAsync(new(Estado: estado, IdTecnico: Tecnico, Pagina: new(pagina)), ct);
+
+    public async Task<FichaSolicitudDto?> AsignadaAsync(int id, CancellationToken ct)
+    {
+        var tecnico = Tecnico;
+        var ficha = await FichaAsync(id, ct);
+        return ficha?.Solicitud.IdTecnico != tecnico ? null : ficha with
+        {
+            Solicitud = ficha.Solicitud with { Costos = new(null, null, null) },
+            Eventos = ficha.Eventos.Where(e => e.Evento != EventoCostos).ToList()
+        };
+    }
+
+    internal const string EventoCostos = "Costos internos";
+
+    private string Tecnico => contexto.IdTecnico ?? throw new UnauthorizedAccessException();
+
+    private async Task<FichaSolicitudDto?> FichaAsync(int id, CancellationToken ct)
+    {
+        if (await garantias.ObtenerSolicitudAsync(id, ct) is not { } solicitud
+            || await garantias.ObtenerClienteAsync(solicitud.Resumen.IdGarantiaCliente, ct) is not { } cobertura)
+            return null;
+        var suspensiones = await garantias.ConsultarSuspensionesAsync(solicitud.Resumen.IdGarantiaCliente, ct);
+        return new(solicitud, await garantias.ConsultarEventosAsync(id, ct),
+            VigenciaCliente(cobertura.Garantia, suspensiones, solicitud.Resumen.FechaRecepcion));
+    }
 
     public Task<PagedResult<LoteGarantiasDto>> LotesAsync(FiltroLotesGarantiasDto filtro, CancellationToken ct)
         => ConsultarAsync(() => inventario.BuscarLotesAsync(filtro, ct));
@@ -60,8 +100,9 @@ public sealed class ConsultaGarantiasService(
         if (ficha is null)
             return null;
         var suspensiones = await garantias.ConsultarSuspensionesAsync(filtro.IdGarantiaCliente, ct);
-        var ordenes = await garantias.BuscarAtencionesAsync(filtro, ct);
-        return new(ficha, VigenciaCliente(ficha.Garantia, suspensiones, GestionGarantiasService.AhoraColombia()), ordenes);
+        return new(ficha, VigenciaCliente(ficha.Garantia, suspensiones, GestionGarantiasService.AhoraColombia()),
+            await garantias.BuscarSolicitudesAsync(new(filtro.IdGarantiaCliente, Pagina: filtro.Pagina), ct),
+            await garantias.BuscarAtencionesAsync(filtro, ct));
     }
 
     public static VigenciaGarantiaDto VigenciaProveedor(LoteGarantiasDto lote)

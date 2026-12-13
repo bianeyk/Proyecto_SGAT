@@ -30,9 +30,15 @@ public sealed partial class GestionGarantiasService(
             "La operación requiere el escritor compartido de Inventario. Aún no está disponible.");
 
     private Task<T> EjecutarAsync<T>(IEnumerable<string> recursos, Func<Task<T>> operacion, CancellationToken ct)
+    {
+        _ = Actor;
+        return EjecutarTransaccionAsync(recursos, operacion, ct);
+    }
+
+    // Quien la llame comprueba antes el permiso: gestor en EjecutarAsync, técnico en CambiarComoTecnicoAsync.
+    private Task<T> EjecutarTransaccionAsync<T>(IEnumerable<string> recursos, Func<Task<T>> operacion, CancellationToken ct)
         => EjecutarConManejoPersistenciaAsync(async () =>
         {
-            _ = Actor;
             ct.ThrowIfCancellationRequested();
             await using var transaccion = await transacciones.BeginTransactionAsync();
             foreach (var recurso in recursos.Distinct().Order(StringComparer.Ordinal))

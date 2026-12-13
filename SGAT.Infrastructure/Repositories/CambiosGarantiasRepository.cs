@@ -1,7 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using SGAT.Application.DTOs.Garantias;
 using SGAT.Application.Interfaces.Repositories;
+using SGAT.Domain.Constants;
 using SGAT.Domain.Entities;
+using SGAT.Domain.Enums;
 using SGAT.Infrastructure.Data;
+using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Infrastructure.Repositories;
 
@@ -20,12 +24,48 @@ public sealed class CambiosGarantiasRepository(ApplicationDbContext context) : I
     public Task<Equipo?> CargarEquipoAsync(int id, CancellationToken cancellationToken = default)
         => context.Equipos.FindAsync([id], cancellationToken).AsTask();
 
-    public Task<bool> TieneAtencionAbiertaAsync(int idGarantia, CancellationToken cancellationToken = default)
-        => context.OrdenesServicio.AsNoTracking().SinEntregar()
-            .AnyAsync(o => o.IdGarantiaCliente == idGarantia, cancellationToken);
+    public Task<SolicitudGarantia?> CargarSolicitudAsync(int id, CancellationToken cancellationToken = default)
+        => context.SolicitudesGarantia.Include(s => s.Equipo)
+            .SingleOrDefaultAsync(s => s.IdSolicitudGarantia == id, cancellationToken);
 
-    public Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken = default)
-        => context.OrdenesServicio.EsVigenteAsync(orden, cancellationToken);
+    public Task<bool> TieneSolicitudAbiertaAsync(int idGarantia, CancellationToken cancellationToken = default)
+        => context.SolicitudesGarantia.AsNoTracking().AnyAsync(s => s.IdGarantiaCliente == idGarantia
+            && s.Estado != EstadoSolicitudGarantiaEnum.CERRADA, cancellationToken);
+
+    public Task<bool> EsTecnicoActivoAsync(string idUsuario, CancellationToken cancellationToken = default)
+        => context.TecnicosActivos().AnyAsync(u => u.Id == idUsuario, cancellationToken);
+
+    public Task<string?> NombreUsuarioAsync(string idUsuario, CancellationToken cancellationToken = default)
+        => context.Users.AsNoTracking().Where(u => u.Id == idUsuario)
+            .Select(u => (string?)u.NombreCompleto).SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<bool> EquipoSinOtraAtencionAsync(
+        int idEquipo, int idSolicitud, CancellationToken cancellationToken = default)
+        => !await context.OrdenesServicio.AsNoTracking().SinEntregar()
+                .AnyAsync(o => o.IdEquipo == idEquipo, cancellationToken)
+            && !await context.SolicitudesGarantia.AsNoTracking().AnyAsync(s => s.IdEquipo == idEquipo
+                && s.IdSolicitudGarantia != idSolicitud && s.FechaEntrega == null, cancellationToken);
+
+    public Task<OrdenServicio?> BuscarOrdenAsync(string codigo, CancellationToken cancellationToken = default)
+        => context.OrdenesServicio.AsNoTracking().Include(o => o.DiagnosticoTecnico)
+            .SingleOrDefaultAsync(o => o.Codigo == codigo, cancellationToken);
+
+    public Task<bool> OrdenVinculadaAsync(int idOrden, CancellationToken cancellationToken = default)
+        => context.SolicitudesGarantia.AsNoTracking().AnyAsync(s => s.IdOrdenServicio == idOrden, cancellationToken);
+
+    public Task<VinculosSolicitudDto> ConsultarVinculosAsync(int idSolicitud, CancellationToken cancellationToken = default)
+        => context.SolicitudesGarantia.AsNoTracking().Where(s => s.IdSolicitudGarantia == idSolicitud)
+            .Select(s => new VinculosSolicitudDto(
+                s.OrdenServicio == null || s.OrdenServicio.EstadoOrden == EstadoOrden.Finalizado
+                    || s.OrdenServicio.EstadoOrden == EstadoOrden.NoReparable
+                    || s.OrdenServicio.IdEstadoServicio == EstadosServicioSistema.Cancelado,
+                s.OrdenServicio == null || s.OrdenServicio.FechaEntrega != null,
+                s.OrdenServicio == null || s.OrdenServicio.FechaCierreAdministrativo != null,
+                context.GarantiasProveedor.Any(g => g.IdSolicitudGarantia == idSolicitud
+                    && (g.Estado == EstadoGarantiaProveedorEnum.PENDIENTE_ENVIO
+                        || g.Estado == EstadoGarantiaProveedorEnum.ENVIADO
+                        || g.Estado == EstadoGarantiaProveedorEnum.EN_PROCESO))))
+            .SingleAsync(cancellationToken);
 
     public Task<LoteProducto?> CargarLoteAsync(int id, CancellationToken cancellationToken = default)
         => context.LotesProducto.FindAsync([id], cancellationToken).AsTask();
@@ -43,7 +83,7 @@ public sealed class CambiosGarantiasRepository(ApplicationDbContext context) : I
 
     public void Agregar(GarantiaProveedor garantia) => context.GarantiasProveedor.Add(garantia);
     public void Agregar(GarantiaCliente garantia) => context.GarantiasCliente.Add(garantia);
-    public void Agregar(OrdenServicio orden) => context.OrdenesServicio.Add(orden);
+    public void Agregar(SolicitudGarantia solicitud) => context.SolicitudesGarantia.Add(solicitud);
     public void Agregar(MovimientoInventario movimiento) => context.MovimientosInventario.Add(movimiento);
     public void Agregar(Auditoria auditoria) => context.Auditorias.Add(auditoria);
 

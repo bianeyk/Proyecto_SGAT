@@ -1,0 +1,41 @@
+@using SGAT.SGAT.Domain.Enums
+@using SGAT.Web.ViewModels.Garantias
+@model ListadoSolicitudesViewModel
+@{
+    ViewData["Title"] = "Solicitudes de garantía";
+    var f = Model.Filtro;
+}
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-sm-6 col-lg-3"><label for="codigo" class="form-label">Código</label><input id="codigo" class="form-control" name="codigo" maxlength="40" value="@f.Codigo" /></div>
+    <div class="col-sm-6 col-lg-3"><label for="cliente" class="form-label">Cliente</label><input id="cliente" class="form-control" name="cliente" maxlength="150" value="@f.Cliente" /></div>
+    <div class="col-sm-6 col-lg-3"><label for="factura" class="form-label">Id de factura</label><input id="factura" class="form-control" name="idFactura" type="number" min="1" value="@f.IdFactura" /></div>
+    <div class="col-sm-6 col-lg-3"><label for="serial" class="form-label">Serial</label><input id="serial" class="form-control" name="serial" maxlength="150" value="@f.Serial" /></div>
+    <div class="col-sm-6 col-lg-3">
+        <label for="estado" class="form-label">Estado</label>
+        <select id="estado" name="estado" class="form-select">
+            <option value="">Todos</option>
+            @foreach (var estado in Enum.GetValues<EstadoSolicitudGarantiaEnum>())
+            {
+                <option value="@estado" selected="@(f.Estado == estado)">@estado.Texto()</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <label for="tecnico" class="form-label">Técnico</label>
+        <select id="tecnico" name="idTecnico" class="form-select">
+            <option value="">Todos</option>
+            @foreach (var tecnico in Model.Tecnicos)
+            {
+                <option value="@tecnico.Id" selected="@(f.IdTecnico == tecnico.Id)">@tecnico.Nombre</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-lg-2"><label for="desde" class="form-label">Recibida desde</label><input id="desde" class="form-control" name="desde" type="date" value="@f.Desde?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-6 col-lg-2"><label for="hasta" class="form-label">Hasta</label><input id="hasta" class="form-control" name="hasta" type="date" value="@f.Hasta?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-lg-2"><button class="btn btn-primary w-100">Buscar</button></div>
+</form>
+<partial name="_TablaSolicitudesGarantia" model="Model.Resultado.Items" />
+<partial name="_PaginacionGarantias" model="f.Paginacion(Model.Resultado.TotalCount)" />
+<p class="text-body-secondary small mt-3">Para recibir una garantía, abre la cobertura en <a asp-controller="GarantiasClientes" asp-action="Index">Garantías de clientes</a>.</p>

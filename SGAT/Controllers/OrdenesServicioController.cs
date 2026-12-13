@@ -136,7 +136,30 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
         {
             await ordenes.CambiarEstadoAsync(id, new CambiarEstadoDto
             { IdEstadoServicio = vm.IdEstadoServicio, Comentario = vm.Comentario, Version = vm.Version }, usuario);
-            TempData["Success"] = "Estado actualizado. El historial se conserva.";
+            var actual = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
+            TempData["Success"] = actual switch
+            {
+                { FechaCierreAdministrativo: not null } => "Entrega registrada. La orden quedó cerrada.",
+                { FechaEntrega: not null } => "Entrega registrada. Falta el cierre administrativo.",
+                _ => "Estado actualizado. El historial se conserva."
+            };
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        { TempData["Error"] = ex.Message; }
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Roles = "Administrador,Gerente")]
+    public async Task<IActionResult> Cerrar(int id, string version)
+    {
+        var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(usuario)) return Forbid();
+        try
+        {
+            await ordenes.CerrarAsync(id, version, usuario);
+            TempData["Success"] = "Orden cerrada. El equipo queda libre para otra orden.";
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)

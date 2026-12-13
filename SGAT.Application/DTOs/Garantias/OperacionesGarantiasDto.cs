@@ -16,7 +16,7 @@ public sealed record RegistrarReclamoProveedorDto
     [Required, EnumDataType(typeof(OrigenGarantiaProveedorEnum))]
     public OrigenGarantiaProveedorEnum? Origen { get; init; }
     [Range(1, int.MaxValue)] public int? IdGarantiaCliente { get; init; }
-    [Range(1, int.MaxValue)] public int? IdOrdenServicio { get; init; }
+    [Range(1, int.MaxValue)] public int? IdSolicitudGarantia { get; init; }
     [Required] public DateTime? FechaDeteccion { get; init; }
     [Required, StringLength(255)] public string MotivoReclamo { get; init; } = string.Empty;
     [StringLength(255)] public string? JustificacionDeteccionRetrospectiva { get; init; }
@@ -88,14 +88,6 @@ public sealed record RegistrarDestinoProveedorDto : CambioVersionadoGarantiaDto
     [Required] public DateTime? FechaDestinoEfectivo { get; init; }
 }
 
-public sealed record RegistrarAtencionGarantiaDto
-{
-    public Guid Operacion { get; init; }
-    [Range(1, int.MaxValue)] public int IdGarantiaCliente { get; init; }
-    [Range(1, int.MaxValue)] public int? IdEquipo { get; init; }
-    [StringLength(255)] public string? Observaciones { get; init; }
-}
-
 public sealed record DecidirCoberturaGarantiaDto : CambioVersionadoGarantiaDto
 {
     [Required] public bool? Aprobar { get; init; }
@@ -111,6 +103,7 @@ public sealed record RegistrarSuspensionGarantiaDto : CambioVersionadoGarantiaDt
 public sealed record RegistrarEntregaGarantiaDto : CambioVersionadoGarantiaDto
 {
     [Required] public DateTime? FechaEntrega { get; init; }
+    [Required, StringLength(255)] public string Constancia { get; init; } = string.Empty;
 }
 
 public sealed record RegistrarReemplazoGarantiaDto : CambioVersionadoGarantiaDto
@@ -118,6 +111,7 @@ public sealed record RegistrarReemplazoGarantiaDto : CambioVersionadoGarantiaDto
     public Guid Operacion { get; init; }
     [Range(1, int.MaxValue)] public int IdLoteProductoReemplazo { get; init; }
     [Required] public DateTime? FechaEntrega { get; init; }
+    [Required, StringLength(255)] public string Constancia { get; init; } = string.Empty;
 }
 
 public sealed record RegistrarProductoDefectuosoDto : CambioVersionadoGarantiaDto

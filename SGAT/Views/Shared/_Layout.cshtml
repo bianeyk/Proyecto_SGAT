@@ -107,14 +107,26 @@
                                 </a>
                             </li>
 
+                            @if (User.IsInRole(RolesSistema.Tecnico))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @(controlador == "GarantiasAsignadas" ? "active fw-semibold text-primary" : "text-dark")"
+                                       aria-current="@(controlador == "GarantiasAsignadas" ? "page" : null)"
+                                       asp-area="" asp-controller="GarantiasAsignadas" asp-action="Index">
+                                        <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Garantías asignadas
+                                    </a>
+                                </li>
+                            }
+
                             @if (esAdminOGerente)
                             {
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle @(controlador is "GarantiasClientes" or "GarantiasProveedores" or "ProductosDefectuosos" or "ReportesGarantias" ? "active fw-semibold text-primary" : "text-dark")"
+                                    <a class="nav-link dropdown-toggle @(controlador is "SolicitudesGarantia" or "GarantiasClientes" or "GarantiasProveedores" or "ProductosDefectuosos" or "ReportesGarantias" ? "active fw-semibold text-primary" : "text-dark")"
                                        href="#" id="menuGarantias" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                         <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Garantías
                                     </a>
                                     <ul class="dropdown-menu shadow-sm border-0" aria-labelledby="menuGarantias">
+                                        <li><a class="dropdown-item" asp-area="" asp-controller="SolicitudesGarantia" asp-action="Index">Solicitudes de garantía</a></li>
                                         <li><a class="dropdown-item" asp-area="" asp-controller="GarantiasClientes" asp-action="Index">Garantías de clientes</a></li>
                                         <li><a class="dropdown-item" asp-area="" asp-controller="GarantiasProveedores" asp-action="Index">Garantías de proveedores</a></li>
                                         <li><a class="dropdown-item" asp-area="" asp-controller="ProductosDefectuosos" asp-action="Index">Productos defectuosos</a></li>

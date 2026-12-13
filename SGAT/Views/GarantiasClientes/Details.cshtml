@@ -20,39 +20,53 @@
         <dt class="col-sm-4">Garantía anterior</dt><dd class="col-sm-8"><a asp-action="Details" asp-route-id="@anterior">#@anterior</a></dd>
     }
 </dl>
-<h2 class="h5">Atenciones</h2>
-<div class="table-responsive">
-    <table class="table table-striped align-middle">
-        <thead><tr><th>Orden</th><th>Ingreso</th><th>Cobertura</th><th>Estado</th><th>Entrega</th><th>Costo interno registrado</th></tr></thead>
-        <tbody>
-        @foreach (var o in Model.Detalle.Atenciones.Items)
-        {
-            <tr>
-                <td><a asp-action="Atencion" asp-route-id="@o.IdOrdenServicio">@o.Codigo</a></td>
-                <td>@o.FechaIngreso.ToString("dd/MM/yyyy")</td><td>@o.CoberturaGarantia</td><td>@o.EstadoOrden</td>
-                <td>@(o.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
-                <td>@(ConsultaGarantiasService.NetoAtencion(o.Costos)?.ToString("N2") ?? "Sin dato completo")</td>
-            </tr>
-        }
-        </tbody>
-    </table>
-</div>
+<h2 class="h5">Solicitudes</h2>
+<partial name="_TablaSolicitudesGarantia" model="Model.Detalle.Solicitudes.Items" />
+@if (Model.Detalle.AtencionesAnteriores.Items.Count > 0)
+{
+    <h2 class="h5">Atenciones anteriores</h2>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead><tr><th>Orden</th><th>Ingreso</th><th>Cobertura</th><th>Estado</th><th>Entrega</th><th>Costo interno registrado</th></tr></thead>
+            <tbody>
+            @foreach (var o in Model.Detalle.AtencionesAnteriores.Items)
+            {
+                <tr>
+                    <td><a asp-action="Atencion" asp-route-id="@o.IdOrdenServicio">@o.Codigo</a></td>
+                    <td>@o.FechaIngreso.ToString("dd/MM/yyyy")</td><td>@o.CoberturaGarantia</td><td>@o.EstadoOrden</td>
+                    <td>@(o.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                    <td>@(ConsultaGarantiasService.NetoAtencion(o.Costos)?.ToString("N2") ?? "Sin dato completo")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
 <partial name="_PaginacionGarantias" model="Model.Paginacion" />
-@if (g.Estado is not (EstadoGarantiaEnum.ANULADA or EstadoGarantiaEnum.SUSTITUIDA)
+@if (Model.Detalle.Solicitudes.Items.Any(s => s.FechaCierre is null))
+{
+    <p class="alert alert-info mt-4">Esta cobertura ya tiene una solicitud abierta. Podrás recibir otra cuando se cierre.</p>
+}
+else if (g.Estado is not (EstadoGarantiaEnum.ANULADA or EstadoGarantiaEnum.SUSTITUIDA)
     && (detalle.IdOrdenServicioFacturada.HasValue || (detalle.TipoFacturado == "PRODUCTO" && g.UnidadVerificada)))
 {
     <section class="card card-body mt-4">
-        <h2 class="h5">Registrar atención</h2>
+        <h2 class="h5">Recibir una garantía</h2>
         @if (detalle.IdOrdenServicioFacturada.HasValue)
         {
             <p class="text-body-secondary small">Recibe el equipo completo de la orden original. La evaluación se hace sobre el equipo.</p>
         }
-        <form asp-action="CrearAtencion" method="post">
+        <form asp-controller="SolicitudesGarantia" asp-action="Create" asp-route-id="" method="post">
             <input name="IdGarantiaCliente" type="hidden" value="@g.IdGarantiaCliente" />
             <input name="Operacion" type="hidden" value="@Guid.NewGuid()" />
-            <label for="observaciones" class="form-label">Motivo de la atención</label>
-            <textarea class="form-control mb-3" id="observaciones" name="Observaciones" maxlength="255"></textarea>
-            <button class="btn btn-primary">Crear orden</button>
+            <label for="falla" class="form-label">Falla reportada</label>
+            <textarea class="form-control mb-3" id="falla" name="FallaReportada" maxlength="1000" required></textarea>
+            <label for="estadoFisico" class="form-label">Estado físico</label>
+            <input class="form-control mb-3" id="estadoFisico" name="EstadoFisico" maxlength="500" required />
+            <label for="accesorios" class="form-label">Accesorios que entrega</label>
+            <input class="form-control mb-3" id="accesorios" name="Accesorios" maxlength="500" />
+            <p class="text-body-secondary small">Recibir no significa aprobar. La cobertura se decide después del diagnóstico.</p>
+            <button class="btn btn-primary">Registrar solicitud</button>
         </form>
     </section>
 }

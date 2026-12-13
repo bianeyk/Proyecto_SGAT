@@ -37,7 +37,7 @@ public sealed record DetalleProveedorViewModel(GarantiaProveedorDetalleDto Detal
     bool InventarioDisponible, bool EsEnvioAgrupado);
 public sealed record DetalleUnidadGarantiaViewModel(LoteGarantiasDto Lote, PagedResult<MovimientoGarantiasDto> Movimientos,
     PaginacionGarantiasViewModel Paginacion, bool InventarioDisponible);
-public sealed record DetalleAtencionGarantiaViewModel(AtencionGarantiaDetalleDto Orden, bool InventarioDisponible, decimal? NetoDocumentado);
+public sealed record DetalleAtencionGarantiaViewModel(AtencionGarantiaDetalleDto Orden, decimal? NetoDocumentado);
 public sealed record DetalleClienteGarantiaViewModel(DetalleCoberturaDto Detalle, PaginacionGarantiasViewModel Paginacion);
 
 public sealed record GrupoEnvioGarantiasViewModel(int IdProveedor, Guid Operacion,

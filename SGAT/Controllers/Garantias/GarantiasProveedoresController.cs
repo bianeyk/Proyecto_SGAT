@@ -35,8 +35,12 @@ public sealed class GarantiasProveedoresController(ConsultaGarantiasService cons
     }
 
     [HttpGet]
-    public IActionResult Create(int? idLoteProducto)
-        => View(new RegistrarReclamoProveedorDto { IdLoteProducto = idLoteProducto ?? 0, Operacion = Guid.NewGuid() });
+    public IActionResult Create(int? idLoteProducto, int? idGarantiaCliente, int? idSolicitudGarantia)
+        => View(new RegistrarReclamoProveedorDto
+        {
+            IdLoteProducto = idLoteProducto ?? 0, IdGarantiaCliente = idGarantiaCliente, IdSolicitudGarantia = idSolicitudGarantia,
+            Origen = idSolicitudGarantia.HasValue ? OrigenGarantiaProveedorEnum.CLIENTE : null, Operacion = Guid.NewGuid()
+        });
 
     [HttpPost]
     public Task<IActionResult> Create([FromForm] RegistrarReclamoProveedorDto dto, CancellationToken ct)

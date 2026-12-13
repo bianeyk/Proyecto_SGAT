@@ -14,11 +14,20 @@ public interface IGestionGarantiasService
     Task RegistrarDestinoAsync(int id, RegistrarDestinoProveedorDto destino, CancellationToken cancellationToken = default);
     Task RegistrarTransporteAgrupadoAsync(RegistrarTransporteAgrupadoDto transporte, CancellationToken cancellationToken = default);
 
-    Task<int> RegistrarAtencionAsync(RegistrarAtencionGarantiaDto atencion, CancellationToken cancellationToken = default);
-    Task DecidirCoberturaAsync(int idOrden, DecidirCoberturaGarantiaDto decision, CancellationToken cancellationToken = default);
-    Task RegistrarSuspensionAsync(int idOrden, RegistrarSuspensionGarantiaDto suspension, CancellationToken cancellationToken = default);
-    Task RegistrarEntregaAsync(int idOrden, RegistrarEntregaGarantiaDto entrega, CancellationToken cancellationToken = default);
-    Task<int> RegistrarReemplazoAsync(int idOrden, RegistrarReemplazoGarantiaDto reemplazo, CancellationToken cancellationToken = default);
+    Task<int> RegistrarSolicitudAsync(RegistrarSolicitudGarantiaDto solicitud, CancellationToken cancellationToken = default);
+    Task AsignarTecnicoAsync(int id, AsignarTecnicoGarantiaDto asignacion, CancellationToken cancellationToken = default);
+    Task DecidirCoberturaAsync(int id, DecidirCoberturaGarantiaDto decision, CancellationToken cancellationToken = default);
+    Task VincularOrdenAsync(int id, VincularOrdenGarantiaDto vinculo, CancellationToken cancellationToken = default);
+    Task RegistrarSuspensionAsync(int id, RegistrarSuspensionGarantiaDto suspension, CancellationToken cancellationToken = default);
+    Task RegistrarCostosAsync(int id, RegistrarCostosAtencionDto costos, CancellationToken cancellationToken = default);
+    Task RegistrarEntregaAsync(int id, RegistrarEntregaGarantiaDto entrega, CancellationToken cancellationToken = default);
+    Task CerrarSolicitudAsync(int id, CerrarSolicitudGarantiaDto cierre, CancellationToken cancellationToken = default);
+    Task<int> RegistrarReemplazoAsync(int id, RegistrarReemplazoGarantiaDto reemplazo, CancellationToken cancellationToken = default);
+
+    // Solo el técnico asignado.
+    Task RegistrarDiagnosticoAsync(int id, RegistrarDiagnosticoGarantiaDto diagnostico, CancellationToken cancellationToken = default);
+    Task RegistrarResultadoAsync(int id, RegistrarResultadoGarantiaDto resultado, CancellationToken cancellationToken = default);
+
     Task RegistrarDefectoAsync(RegistrarProductoDefectuosoDto defecto, CancellationToken cancellationToken = default);
     Task IniciarRevisionAsync(RegistrarProductoDefectuosoDto unidad, CancellationToken cancellationToken = default);
     Task RecuperarUnidadAsync(RegistrarProductoDefectuosoDto unidad, CancellationToken cancellationToken = default);

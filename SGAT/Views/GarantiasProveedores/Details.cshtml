@@ -14,6 +14,10 @@
     <dt class="col-sm-4">Proveedor</dt><dd class="col-sm-8">@r.Proveedor</dd>
     <dt class="col-sm-4">Unidad original</dt><dd class="col-sm-8"><a asp-controller="ProductosDefectuosos" asp-action="Details" asp-route-id="@r.IdLoteProducto">@r.Producto · @(r.Serial ?? "Sin serial verificado")</a></dd>
     <dt class="col-sm-4">Vigencia de proveedor</dt><dd class="col-sm-8">@Model.Vigencia.Estado · @(Model.Vigencia.Vence?.ToString("dd/MM/yyyy") ?? "—")</dd>
+    @if (g.IdSolicitudGarantia is int idSolicitud)
+    {
+        <dt class="col-sm-4">Solicitud del cliente</dt><dd class="col-sm-8"><a asp-controller="SolicitudesGarantia" asp-action="Details" asp-route-id="@idSolicitud">#@idSolicitud</a></dd>
+    }
     <dt class="col-sm-4">Motivo</dt><dd class="col-sm-8">@g.MotivoReclamo</dd>
     <dt class="col-sm-4">Grupo y fecha de envío</dt><dd class="col-sm-8">@(r.ReferenciaEnvio?.ToString() ?? "—") · @(r.FechaEnvio?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
     <dt class="col-sm-4">Respuesta final</dt><dd class="col-sm-8">@(g.TipoResolucion?.ToString() ?? "—") · @(g.FechaRespuesta?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>

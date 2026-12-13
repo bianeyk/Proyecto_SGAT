@@ -1,0 +1,54 @@
+@using SGAT.Web.ViewModels.Garantias
+@model SGAT.Application.Services.Garantias.FichaSolicitudDto
+@{
+    var s = Model.Solicitud;
+    var r = s.Resumen;
+    string Fecha(DateTime? fecha) => fecha?.ToString("dd/MM/yyyy HH:mm") ?? "—";
+}
+<p><span class="badge text-bg-secondary">@r.EstadoTexto()</span> <span class="badge text-bg-info">Cobertura: @r.Decision.Texto()</span></p>
+<dl class="row">
+    <dt class="col-sm-4">Cliente</dt><dd class="col-sm-8">@r.Cliente</dd>
+    <dt class="col-sm-4">Factura</dt><dd class="col-sm-8">@s.NumeroFactura</dd>
+    <dt class="col-sm-4">Producto o servicio cubierto</dt><dd class="col-sm-8">@r.Concepto @(s.Serial is null ? "" : $"· Serial {s.Serial}")</dd>
+    <dt class="col-sm-4">Se recibe</dt><dd class="col-sm-8">@(r.Equipo ?? "La unidad vendida, sin equipo")</dd>
+    <dt class="col-sm-4">Recibida</dt><dd class="col-sm-8">@Fecha(r.FechaRecepcion) por @s.RecibidaPor</dd>
+    <dt class="col-sm-4">Vigencia al recibir</dt><dd class="col-sm-8">@Model.VigenciaAlRecibir.Estado @(Model.VigenciaAlRecibir.Vence is DateTime vence ? $"· vence {vence:dd/MM/yyyy}" : "")</dd>
+    <dt class="col-sm-4">Falla reportada</dt><dd class="col-sm-8 text-break">@s.FallaReportada</dd>
+    <dt class="col-sm-4">Estado físico</dt><dd class="col-sm-8 text-break">@(s.EstadoFisico ?? "—")</dd>
+    <dt class="col-sm-4">Accesorios</dt><dd class="col-sm-8 text-break">@(s.Accesorios ?? "Ninguno")</dd>
+    <dt class="col-sm-4">Técnico responsable</dt><dd class="col-sm-8">@(r.Tecnico ?? "Sin asignar")</dd>
+    @if (s.CodigoOrden is not null)
+    {
+        <dt class="col-sm-4">Orden vinculada</dt><dd class="col-sm-8"><a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@s.IdOrdenServicio">@s.CodigoOrden</a></dd>
+    }
+    @if (s.FechaInicioSuspension is not null)
+    {
+        <dt class="col-sm-4">Plazo suspendido</dt><dd class="col-sm-8">@Fecha(s.FechaInicioSuspension) a @Fecha(s.FechaFinSuspension)</dd>
+    }
+    <dt class="col-sm-4">Entrega</dt><dd class="col-sm-8">@Fecha(r.FechaEntrega)</dd>
+    <dt class="col-sm-4">Cierre</dt><dd class="col-sm-8">@Fecha(r.FechaCierre)</dd>
+</dl>
+<section class="card card-body mb-3">
+    <h2 class="h5">Diagnóstico</h2>
+    @if (s.FechaDiagnostico is null)
+    {
+        <p class="mb-0 text-body-secondary">El técnico responsable todavía no lo registra.</p>
+    }
+    else
+    {
+        <dl class="row mb-0">
+            <dt class="col-sm-4">Causa</dt><dd class="col-sm-8 text-break">@s.Causa</dd>
+            <dt class="col-sm-4">Hallazgos</dt><dd class="col-sm-8 text-break">@s.Hallazgos</dd>
+            <dt class="col-sm-4">Recomendación</dt><dd class="col-sm-8 text-break">@s.Recomendacion</dd>
+            <dt class="col-sm-4">Registrado por</dt><dd class="col-sm-8 mb-0">@s.DiagnosticadaPor · @Fecha(s.FechaDiagnostico)</dd>
+        </dl>
+    }
+</section>
+@if (s.FechaDecision is not null)
+{
+    <section class="card card-body mb-3">
+        <h2 class="h5">Decisión: @r.Decision.Texto()</h2>
+        <p class="mb-1 text-break">@s.MotivoDecision</p>
+        <p class="mb-0 small text-body-secondary">@s.DecididaPor · @Fecha(s.FechaDecision)</p>
+    </section>
+}

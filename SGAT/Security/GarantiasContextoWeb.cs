@@ -7,16 +7,16 @@ namespace SGAT.Web.Security;
 
 public sealed class GarantiasContextoWeb(IHttpContextAccessor accessor) : IGarantiasContexto
 {
-    public string? IdGestor
+    public string? IdGestor => IdConRol(RolesSistema.Administrador, RolesSistema.Gerente);
+
+    public string? IdTecnico => IdConRol(RolesSistema.Tecnico);
+
+    private string? IdConRol(params string[] roles)
     {
-        get
-        {
-            var usuario = accessor.HttpContext?.User;
-            if (usuario?.Identity?.IsAuthenticated != true
-                || !(usuario.IsInRole(RolesSistema.Administrador) || usuario.IsInRole(RolesSistema.Gerente)))
-                return null;
-            var id = usuario.FindFirstValue(ClaimTypes.NameIdentifier);
-            return IdentityIdValidator.EsValido(id) ? id : null;
-        }
+        var usuario = accessor.HttpContext?.User;
+        if (usuario?.Identity?.IsAuthenticated != true || !roles.Any(usuario.IsInRole))
+            return null;
+        var id = usuario.FindFirstValue(ClaimTypes.NameIdentifier);
+        return IdentityIdValidator.EsValido(id) ? id : null;
     }
 }

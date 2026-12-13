@@ -1,0 +1,153 @@
+@using SGAT.SGAT.Domain.Enums
+@model SGAT.Web.ViewModels.Garantias.DetalleSolicitudViewModel
+@{
+    var s = Model.Ficha.Solicitud;
+    var r = s.Resumen;
+    var version = Convert.ToBase64String(s.Version);
+    var entregada = r.FechaEntrega.HasValue;
+    var asignable = !entregada && r.Estado is EstadoSolicitudGarantiaEnum.RECIBIDA
+        or EstadoSolicitudGarantiaEnum.EN_EVALUACION or EstadoSolicitudGarantiaEnum.EN_GESTION;
+    ViewData["Title"] = "Solicitud de garantía";
+}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver a solicitudes</a>
+    <a asp-controller="GarantiasClientes" asp-action="Details" asp-route-id="@r.IdGarantiaCliente" class="btn btn-outline-secondary">Ver la cobertura</a>
+    <a asp-action="Comprobante" asp-route-id="@r.IdSolicitudGarantia" class="btn btn-outline-secondary">Comprobante de recepción</a>
+</div>
+<h1 class="h3">Garantía @r.Codigo</h1>
+<partial name="_GarantiasMensajes" />
+<partial name="_FichaSolicitudGarantia" model="Model.Ficha" />
+@if (asignable)
+{
+    <details class="card card-body mb-3" open="@(s.IdTecnico is null)">
+        <summary class="fw-semibold">@(s.IdTecnico is null ? "Asignar técnico" : "Reasignar técnico")</summary>
+        <form asp-action="Asignar" asp-route-id="@r.IdSolicitudGarantia" method="post" class="mt-3">
+            <input name="Version" type="hidden" value="@version" />
+            <label for="tecnico" class="form-label">Técnico responsable</label>
+            <select id="tecnico" name="IdTecnico" class="form-select mb-3" required>
+                <option value="">Selecciona un técnico</option>
+                @foreach (var tecnico in Model.Tecnicos.Where(t => t.Id != s.IdTecnico))
+                {
+                    <option value="@tecnico.Id">@tecnico.Nombre</option>
+                }
+            </select>
+            @if (s.IdTecnico is not null)
+            {
+                <label for="motivoReasignacion" class="form-label">Motivo de la reasignación</label>
+                <input id="motivoReasignacion" name="Motivo" class="form-control mb-3" maxlength="255" required />
+            }
+            <button class="btn btn-primary">Guardar</button>
+        </form>
+    </details>
+}
+@if (r.Decision == CoberturaGarantiaEnum.PENDIENTE)
+{
+    <details class="card card-body mb-3">
+        <summary class="fw-semibold">Decidir la garantía</summary>
+        <form asp-action="Decidir" asp-route-id="@r.IdSolicitudGarantia" method="post" class="mt-3">
+            <input name="Version" type="hidden" value="@version" />
+            <p class="small text-body-secondary">Decide sobre el diagnóstico del técnico. Si se recibió fuera de vigencia, puedes rechazarla sin diagnóstico.</p>
+            <label for="motivo" class="form-label">Motivo de la decisión</label>
+            <textarea class="form-control mb-3" id="motivo" name="Motivo" required maxlength="255"></textarea>
+            <button name="Aprobar" value="true" class="btn btn-success">Aprobar</button>
+            <button name="Aprobar" value="false" class="btn btn-outline-danger">Rechazar</button>
+        </form>
+    </details>
+}
+@if (r.Estado == EstadoSolicitudGarantiaEnum.EN_GESTION)
+{
+    <p class="alert alert-info">El técnico responsable debe registrar el resultado para poder entregar.</p>
+    @if (s.IdEquipo is int idEquipo && s.IdOrdenServicio is null)
+    {
+        <details class="card card-body mb-3">
+            <summary class="fw-semibold">Vincular una orden de servicio</summary>
+            <p class="small text-body-secondary mt-2">Solo si la reparación necesita una orden. <a asp-controller="OrdenesServicio" asp-action="Create" asp-route-idEquipo="@idEquipo">Abre la orden del equipo</a> y escribe aquí su código.</p>
+            <form asp-action="Orden" asp-route-id="@r.IdSolicitudGarantia" method="post">
+                <input name="Version" type="hidden" value="@version" />
+                <label for="codigoOrden" class="form-label">Código de la orden</label>
+                <input id="codigoOrden" name="CodigoOrden" class="form-control mb-3" maxlength="50" required />
+                <button class="btn btn-primary">Vincular</button>
+            </form>
+        </details>
+    }
+}
+@if (r.Decision == CoberturaGarantiaEnum.APROBADA && !entregada)
+{
+    @if (s.FechaFinSuspension is null)
+    {
+        <details class="card card-body mb-3">
+            <summary class="fw-semibold">@(s.FechaInicioSuspension is null ? "Suspender el plazo de la garantía" : "Terminar la suspensión")</summary>
+            <form asp-action="Suspension" asp-route-id="@r.IdSolicitudGarantia" method="post" class="row g-2 mt-2">
+                <input name="Version" type="hidden" value="@version" />
+                @if (s.FechaInicioSuspension is null)
+                {
+                    <div class="col-sm"><label for="inicio" class="form-label">Inicio</label><input class="form-control" id="inicio" name="FechaInicio" type="datetime-local" required /></div>
+                }
+                <div class="col-sm"><label for="fin" class="form-label">Fin</label><input class="form-control" id="fin" name="FechaFin" type="datetime-local" required="@(s.FechaInicioSuspension.HasValue)" /></div>
+                <div class="col-sm-auto align-self-end"><button class="btn btn-primary">Guardar</button></div>
+            </form>
+        </details>
+    }
+    @if (s.IdLoteProducto is int idLote)
+    {
+        <a asp-controller="GarantiasProveedores" asp-action="Create" asp-route-idLoteProducto="@idLote" asp-route-idGarantiaCliente="@r.IdGarantiaCliente" asp-route-idSolicitudGarantia="@r.IdSolicitudGarantia" class="btn btn-outline-primary mb-3">Reclamar al proveedor</a>
+    }
+    @if (s.TipoFacturado == "PRODUCTO")
+    {
+        @if (Model.InventarioDisponible)
+        {
+            <details class="card card-body mb-3">
+                <summary class="fw-semibold">Entregar reemplazo y renovar garantía</summary>
+                <form asp-action="Reemplazo" asp-route-id="@r.IdSolicitudGarantia" method="post" class="mt-3">
+                    <input type="hidden" name="Operacion" value="@Guid.NewGuid()" />
+                    <input name="Version" type="hidden" value="@version" />
+                    <label for="reemplazo" class="form-label">Unidad de reemplazo</label><input class="form-control mb-2" id="reemplazo" name="IdLoteProductoReemplazo" type="number" min="1" required />
+                    <label for="fechaReemplazo" class="form-label">Fecha y hora de entrega</label><input class="form-control mb-2" id="fechaReemplazo" name="FechaEntrega" type="datetime-local" required />
+                    <label for="constanciaReemplazo" class="form-label">Quién recibe y constancia</label><input class="form-control mb-3" id="constanciaReemplazo" name="Constancia" maxlength="255" required />
+                    <button class="btn btn-primary">Confirmar reemplazo</button>
+                </form>
+            </details>
+        }
+        else
+        {
+            <p class="alert alert-info">El reemplazo de la unidad requiere la integración con Inventario.</p>
+        }
+    }
+}
+@if (r.Estado == EstadoSolicitudGarantiaEnum.LISTA_ENTREGA && !entregada)
+{
+    <details class="card card-body mb-3" open>
+        <summary class="fw-semibold">Registrar entrega</summary>
+        <form asp-action="Entrega" asp-route-id="@r.IdSolicitudGarantia" method="post" class="mt-3">
+            <input name="Version" type="hidden" value="@version" />
+            <label for="entrega" class="form-label">Fecha y hora de entrega</label>
+            <input class="form-control mb-3" id="entrega" name="FechaEntrega" type="datetime-local" required />
+            <label for="constancia" class="form-label">Quién recibe y constancia</label>
+            <input class="form-control mb-3" id="constancia" name="Constancia" maxlength="255" required />
+            <button class="btn btn-primary">Confirmar entrega</button>
+        </form>
+    </details>
+}
+@if (entregada && r.FechaCierre is null)
+{
+    <section class="card card-body mb-3">
+        <h2 class="h5">Pendiente de cierre</h2>
+        <p>La orden vinculada debe tener su cierre administrativo.</p>
+        <form asp-action="Cerrar" asp-route-id="@r.IdSolicitudGarantia" method="post">
+            <input name="Version" type="hidden" value="@version" />
+            <button class="btn btn-primary">Cerrar garantía</button>
+        </form>
+    </section>
+}
+<details class="card card-body mb-3">
+    <summary class="fw-semibold">Costos internos</summary>
+    <form asp-action="Costos" asp-route-id="@r.IdSolicitudGarantia" method="post" class="row g-2 mt-2">
+        <input name="Version" type="hidden" value="@version" />
+        <div class="col-sm"><label for="manoObra" class="form-label">Mano de obra interna</label><input id="manoObra" name="CostoManoObraInterna" inputmode="decimal" class="form-control" value="@s.Costos.CostoManoObraInterna" /></div>
+        <div class="col-sm"><label for="servicioExterno" class="form-label">Servicio externo</label><input id="servicioExterno" name="CostoServicioExterno" inputmode="decimal" class="form-control" value="@s.Costos.CostoServicioExterno" /></div>
+        <div class="col-sm"><label for="otrosCostos" class="form-label">Otros costos internos</label><input id="otrosCostos" name="OtrosCostosGarantia" inputmode="decimal" class="form-control" value="@s.Costos.OtrosCostosGarantia" /></div>
+        <small class="text-body-secondary">Deja en blanco lo que no conozcas. No se cobran al cliente.</small>
+        <div class="col-12"><button class="btn btn-primary">Guardar costos</button></div>
+    </form>
+</details>
+<partial name="_HistoriaSolicitudGarantia" model="Model.Ficha.Eventos" />

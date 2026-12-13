@@ -19,7 +19,7 @@ public sealed record GarantiaProveedorDetalleDto(
     string? JustificacionDeteccionRetrospectiva, DateTime? FechaRegistro, DateTime? FechaRespuesta,
     DateTime? FechaRecepcion, DateTime? FechaDestinoEfectivo, DateTime? FechaUltimaModificacion,
     string? IdUsuarioRegistro, string? IdUsuarioEnvio, string? IdUsuarioCierre,
-    CostosGarantiaProveedorDto Costos, byte[] Version);
+    CostosGarantiaProveedorDto Costos, byte[] Version, int? IdSolicitudGarantia = null);
 
 public sealed record GarantiaClienteResumenDto(
     int IdGarantiaCliente, int IdCliente, int IdFactura, int IdFacturaDetalle, string Descripcion,
@@ -44,7 +44,7 @@ public sealed record AtencionGarantiaDetalleDto(
     DateTime? FechaInicioSuspension, DateTime? FechaFinSuspension, byte[] Version);
 
 public sealed record SuspensionGarantiaDto(
-    int IdOrdenServicio, DateTime Inicio, DateTime? Fin, CoberturaGarantiaEnum? Cobertura, int IdGarantiaCliente);
+    DateTime Inicio, DateTime? Fin, CoberturaGarantiaEnum? Cobertura, int IdGarantiaCliente);
 
 public sealed record CostoReclamoProveedorDto(
     int IdGarantiaProveedor, int IdProveedor, int IdLoteProducto, CostosGarantiaProveedorDto Costos);

@@ -1,3 +1,4 @@
+using SGAT.Application.DTOs.Garantias;
 using SGAT.Domain.Entities;
 
 namespace SGAT.Application.Interfaces.Repositories;
@@ -11,8 +12,15 @@ public interface ICambiosGarantiasRepository
     Task<GarantiaCliente?> CargarClienteAsync(int id, CancellationToken cancellationToken = default);
     Task<OrdenServicio?> CargarOrdenAsync(int id, CancellationToken cancellationToken = default);
     Task<Equipo?> CargarEquipoAsync(int id, CancellationToken cancellationToken = default);
-    Task<bool> TieneAtencionAbiertaAsync(int idGarantia, CancellationToken cancellationToken = default);
-    Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken = default);
+    Task<SolicitudGarantia?> CargarSolicitudAsync(int id, CancellationToken cancellationToken = default);
+    Task<bool> TieneSolicitudAbiertaAsync(int idGarantia, CancellationToken cancellationToken = default);
+    Task<bool> EsTecnicoActivoAsync(string idUsuario, CancellationToken cancellationToken = default);
+    Task<string?> NombreUsuarioAsync(string idUsuario, CancellationToken cancellationToken = default);
+    // Falso si el equipo está en una orden sin entregar o en otra reclamación sin entregar.
+    Task<bool> EquipoSinOtraAtencionAsync(int idEquipo, int idSolicitud, CancellationToken cancellationToken = default);
+    Task<OrdenServicio?> BuscarOrdenAsync(string codigo, CancellationToken cancellationToken = default);
+    Task<bool> OrdenVinculadaAsync(int idOrden, CancellationToken cancellationToken = default);
+    Task<VinculosSolicitudDto> ConsultarVinculosAsync(int idSolicitud, CancellationToken cancellationToken = default);
     Task<LoteProducto?> CargarLoteAsync(int id, CancellationToken cancellationToken = default);
     Task<OperacionGarantiaRegistrada?> BuscarOperacionAsync(string clave, CancellationToken cancellationToken = default);
     Task<int?> ObtenerEquipoOriginalAsync(int idOrden, CancellationToken cancellationToken = default);
@@ -20,7 +28,7 @@ public interface ICambiosGarantiasRepository
 
     void Agregar(GarantiaProveedor garantia);
     void Agregar(GarantiaCliente garantia);
-    void Agregar(OrdenServicio orden);
+    void Agregar(SolicitudGarantia solicitud);
     void Agregar(MovimientoInventario movimiento);
     void Agregar(Auditoria auditoria);
 

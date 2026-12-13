@@ -33,7 +33,8 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
                 g.JustificacionDeteccionRetrospectiva, g.FechaRegistro, g.FechaRespuesta, g.FechaRecepcion,
                 g.FechaDestinoEfectivo, g.FechaUltimaModificacion, g.IdUsuarioRegistro, g.IdUsuarioEnvio,
                 g.IdUsuarioCierre, new CostosGarantiaProveedorDto(
-                    g.CostoEnvio, g.CostoRetorno, g.ValorRecuperado, g.ReferenciaDocumentoCompensacion), g.Version))
+                    g.CostoEnvio, g.CostoRetorno, g.ValorRecuperado, g.ReferenciaDocumentoCompensacion), g.Version,
+                g.IdSolicitudGarantia))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<bool> TieneReclamoAbiertoAsync(int idLoteProducto, CancellationToken cancellationToken = default)
@@ -93,6 +94,20 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
                 o.FechaDecisionCobertura, o.FechaInicioSuspension, o.FechaFinSuspension, o.Version))
             .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<PagedResult<SolicitudGarantiaResumenDto>> BuscarSolicitudesAsync(
+        FiltroSolicitudesGarantiaDto filtro, CancellationToken cancellationToken = default)
+        => SolicitudesGarantiaConsultas.BuscarAsync(context, filtro, cancellationToken);
+
+    public Task<SolicitudGarantiaDetalleDto?> ObtenerSolicitudAsync(int id, CancellationToken cancellationToken = default)
+        => SolicitudesGarantiaConsultas.ObtenerAsync(context, id, cancellationToken);
+
+    public Task<IReadOnlyList<EventoGarantiaDto>> ConsultarEventosAsync(
+        int idSolicitud, CancellationToken cancellationToken = default)
+        => SolicitudesGarantiaConsultas.EventosAsync(context, idSolicitud, cancellationToken);
+
+    public Task<IReadOnlyList<TecnicoGarantiaDto>> ConsultarTecnicosAsync(CancellationToken cancellationToken = default)
+        => SolicitudesGarantiaConsultas.TecnicosAsync(context, cancellationToken);
+
     public async Task<EconomiaOrdenGarantiaDto> ConsultarEconomiaOrdenAsync(int idOrdenServicio, CancellationToken ct = default)
     {
         var repuestos = await context.OrdenServicioDetalleProductos.AsNoTracking()
@@ -119,13 +134,21 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
 
     public async Task<IReadOnlyList<SuspensionGarantiaDto>> ConsultarSuspensionesAsync(
         IReadOnlyCollection<int> idsGarantias, CancellationToken cancellationToken = default)
-        => await context.OrdenesServicio.AsNoTracking()
+    {
+        // Las atenciones antiguas se guardaron como órdenes; las nuevas, como solicitudes.
+        var anteriores = await context.OrdenesServicio.AsNoTracking()
             .Where(o => o.IdGarantiaCliente.HasValue && idsGarantias.Contains(o.IdGarantiaCliente.Value)
                 && o.FechaInicioSuspension != null)
-            .OrderBy(o => o.FechaInicioSuspension).ThenBy(o => o.IdOrdenServicio)
-            .Select(o => new SuspensionGarantiaDto(o.IdOrdenServicio,
+            .Select(o => new SuspensionGarantiaDto(
                 o.FechaInicioSuspension!.Value, o.FechaFinSuspension, o.CoberturaGarantia, o.IdGarantiaCliente!.Value))
             .ToListAsync(cancellationToken);
+        var solicitudes = await context.SolicitudesGarantia.AsNoTracking()
+            .Where(s => idsGarantias.Contains(s.IdGarantiaCliente) && s.FechaInicioSuspension != null)
+            .Select(s => new SuspensionGarantiaDto(
+                s.FechaInicioSuspension!.Value, s.FechaFinSuspension, s.Decision, s.IdGarantiaCliente))
+            .ToListAsync(cancellationToken);
+        return [.. anteriores, .. solicitudes];
+    }
 
     private IOrderedQueryable<GarantiaProveedor> FiltrarProveedor(FiltroGarantiasProveedorDto filtro)
     {

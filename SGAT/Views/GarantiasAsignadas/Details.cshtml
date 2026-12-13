@@ -1,0 +1,48 @@
+@using SGAT.SGAT.Domain.Enums
+@model SGAT.Application.Services.Garantias.FichaSolicitudDto
+@{
+    var s = Model.Solicitud;
+    var r = s.Resumen;
+    var version = Convert.ToBase64String(s.Version);
+    ViewData["Title"] = "Garantía asignada";
+}
+<a asp-action="Index" class="btn btn-outline-secondary mb-3">Volver a mis garantías</a>
+<h1 class="h3">Garantía @r.Codigo</h1>
+<partial name="_GarantiasMensajes" />
+<partial name="_FichaSolicitudGarantia" model="Model" />
+@if (r.Estado == EstadoSolicitudGarantiaEnum.EN_EVALUACION && r.Decision == CoberturaGarantiaEnum.PENDIENTE)
+{
+    <section class="card card-body mb-3">
+        <h2 class="h5">@(s.FechaDiagnostico is null ? "Registrar diagnóstico" : "Actualizar diagnóstico")</h2>
+        <form asp-action="Diagnostico" asp-route-id="@r.IdSolicitudGarantia" method="post">
+            <input name="Version" type="hidden" value="@version" />
+            <label for="causa" class="form-label">Causa</label>
+            <textarea id="causa" name="Causa" class="form-control mb-3" maxlength="1000" required>@s.Causa</textarea>
+            <label for="hallazgos" class="form-label">Hallazgos</label>
+            <textarea id="hallazgos" name="Hallazgos" class="form-control mb-3" rows="4" maxlength="2000" required>@s.Hallazgos</textarea>
+            <label for="recomendacion" class="form-label">Recomendación</label>
+            <textarea id="recomendacion" name="Recomendacion" class="form-control mb-3" maxlength="1000" required>@s.Recomendacion</textarea>
+            <p class="small text-body-secondary">La cobertura la decide el Administrador o el Gerente. Cada cambio queda en el historial.</p>
+            <button class="btn btn-primary">Guardar diagnóstico</button>
+        </form>
+    </section>
+}
+@if (r.Estado == EstadoSolicitudGarantiaEnum.EN_GESTION)
+{
+    <section class="card card-body mb-3">
+        <h2 class="h5">Registrar resultado</h2>
+        <form asp-action="Resultado" asp-route-id="@r.IdSolicitudGarantia" method="post">
+            <input name="Version" type="hidden" value="@version" />
+            <label for="reparado" class="form-label">Resultado</label>
+            <select id="reparado" name="Reparado" class="form-select mb-3" required>
+                <option value="">Selecciona el resultado</option>
+                <option value="true">Reparado</option>
+                <option value="false">Sin reparación</option>
+            </select>
+            <label for="detalle" class="form-label">Qué se hizo</label>
+            <textarea id="detalle" name="Detalle" class="form-control mb-3" maxlength="1000" required></textarea>
+            <button class="btn btn-primary">Guardar resultado</button>
+        </form>
+    </section>
+}
+<partial name="_HistoriaSolicitudGarantia" model="Model.Eventos" />

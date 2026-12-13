@@ -204,6 +204,18 @@ namespace SGAT.Application.Services
                 }
             }
 
+            // La orden de una garantía la atiende el técnico asignado en la garantía.
+            var tecnicoGarantia = await _tecnicoRepo
+                .GetTecnicoGarantiaAsync(
+                    orden.IdOrdenServicio,
+                    cancellationToken);
+
+            if (tecnicoGarantia is not null &&
+                tecnicoGarantia != dto.TecnicoId)
+            {
+                return false;
+            }
+
             var estadoActual = orden.IdEstadoServicio;
 
             if (estadoActual is not
@@ -630,6 +642,7 @@ namespace SGAT.Application.Services
                 {
                     IdOrdenServicio = orden.IdOrdenServicio,
                     IdEstadoServicio = orden.IdEstadoServicio,
+                    EstadoOrden = orden.EstadoOrden,
                     IdUsuario = actorId,
                     Comentario = notaBitacora,
                     CreatedAt = fecha
