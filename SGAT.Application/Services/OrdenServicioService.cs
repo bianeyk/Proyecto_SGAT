@@ -61,18 +61,20 @@ public sealed class OrdenServicioService(
         int id, string idTecnico, CancellationToken cancellationToken = default)
     {
         var orden = await DetalleAsync(id, cancellationToken);
-        if (orden is null || orden.IdTecnico == idTecnico) return orden;
+        if (orden is null) return orden;
+        // Ni el responsable ve facturas o saldos: al bajar el saldo se deduciría cada pago.
+        orden.Facturas = [];
+        orden.AdmiteFactura = false;
+        if (orden.PendientesCierre.Count > 0)
+            orden.PendientesCierre = ["Quedan obligaciones por resolver. Las revisa el Administrador o el Gerente."];
+        if (orden.IdTecnico == idTecnico) return orden;
         orden.CostosVisibles = false;
         orden.AdmiteEdicion = false;
         orden.CostoTotal = 0;
         orden.CostoPorConfirmar = false;
-        orden.Facturas = [];
-        orden.AdmiteFactura = false;
         orden.Abono = 0;
         orden.Historial = orden.Historial
             .Select(h => h with { Comentario = CostoEnHistorial.Quitar(h.Comentario) }).ToList();
-        if (orden.PendientesCierre.Count > 0)
-            orden.PendientesCierre = ["Quedan obligaciones por resolver. Las revisa el Administrador o el Gerente."];
         return orden;
     }
 
