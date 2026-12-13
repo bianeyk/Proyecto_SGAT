@@ -39,6 +39,9 @@ public sealed record UnidadInventarioDetalleDto
     public string? Origen { get; init; }
     public byte[] Version { get; init; } = [];
     public bool ReclamoAbierto { get; init; }
+    // El proveedor ya respondió y todavía la tiene. No es una baja hasta que se registre su destino.
+    public bool RetenidaPorProveedor { get; init; }
+    public bool FueAlProveedor => Movimientos.Any(m => m.Tipo == TipoMovimientoEnum.SALIDA_GARANTIA_PROVEEDOR);
     // Su compra se anuló: la unidad nunca entró de verdad y no puede volver.
     public bool CompraAnulada { get; init; }
     public RevisionUnidadDto? Revision { get; init; }

@@ -88,12 +88,21 @@ public sealed class ConsultaGarantiasService(
 
     public async Task<IReadOnlyList<DestinoFisicoGarantiaProveedorEnum>> DestinosAsync(GarantiaProveedorDetalleDto reclamo, CancellationToken ct)
     {
-        var unidad = reclamo.Reclamo.IdLoteProducto;
-        var propiedad = (await LoteAsync(unidad, ct))?.Propiedad;
-        var autorizaBaja = contexto.EsAdministrador || (propiedad == PropiedadLoteProductoEnum.DEL_LOCAL
-            && await ConsultarAsync(() => garantias.SustitucionDeUnidadAsync(unidad, ct)) is null);
-        return DestinosProveedor.Permitidos(reclamo.FechaRecepcion.HasValue, propiedad, reclamo.TipoResolucion, autorizaBaja);
+        var propiedad = (await LoteAsync(reclamo.Reclamo.IdLoteProducto, ct))?.Propiedad;
+        var compensada = DestinosProveedor.Compensada(reclamo.TipoResolucion, reclamo.IdLoteProductoReemplazo, reclamo.Costos.ValorRecuperado);
+        return DestinosProveedor.Permitidos(reclamo.FechaRecepcion.HasValue, propiedad, compensada, contexto.EsAdministrador);
     }
+
+    public async Task<IReadOnlyList<LoteGarantiasDto>> UnidadesNuevasAsync(int idReclamo, CancellationToken ct)
+    {
+        var unidades = new List<LoteGarantiasDto>();
+        foreach (var id in await ConsultarAsync(() => garantias.UnidadesNuevasDelReclamoAsync(idReclamo, ct)))
+            if (await LoteAsync(id, ct) is { } unidad) unidades.Add(unidad);
+        return unidades;
+    }
+
+    public Task<IReadOnlyList<EventoGarantiaDto>> EventosProveedorAsync(int id, CancellationToken ct)
+        => ConsultarAsync(() => garantias.ConsultarEventosProveedorAsync(id, ct));
 
     public Task<SustitucionGarantiaDto?> SustitucionAsync(int idSolicitud, CancellationToken ct)
         => ConsultarAsync(() => garantias.SustitucionDeSolicitudAsync(idSolicitud, ct));

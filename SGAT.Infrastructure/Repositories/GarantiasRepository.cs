@@ -110,7 +110,28 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
 
     public Task<IReadOnlyList<EventoGarantiaDto>> ConsultarEventosAsync(
         int idSolicitud, CancellationToken cancellationToken = default)
-        => SolicitudesGarantiaConsultas.EventosAsync(context, idSolicitud, cancellationToken);
+        => SolicitudesGarantiaConsultas.EventosAsync(context, "SolicitudesGarantia", idSolicitud, cancellationToken);
+
+    // Se compara el número del movimiento porque su fecha no guarda la fracción de segundo.
+    public async Task<IReadOnlyList<int>> UnidadesNuevasDelReclamoAsync(int idReclamo, CancellationToken cancellationToken = default)
+        => await (from reclamo in context.GarantiasProveedor.AsNoTracking()
+                  where reclamo.IdGarantiaProveedor == idReclamo
+                  from unidad in context.LotesProducto.AsNoTracking()
+                  where unidad.IdProducto == reclamo.LoteProducto.IdProducto && unidad.EsIndividualizado
+                      && unidad.IdLoteProducto != reclamo.IdLoteProducto && unidad.Estado != EstadoLoteProductoEnum.BAJA
+                      && !context.GarantiasProveedor.Any(otro => otro.IdLoteProductoReemplazo == unidad.IdLoteProducto
+                          && otro.IdGarantiaProveedor != idReclamo)
+                  let ingreso = context.MovimientosInventario.Where(m => m.IdLoteProducto == unidad.IdLoteProducto)
+                      .OrderBy(m => m.IdMovimientoInventario).FirstOrDefault()
+                  where ingreso != null && ingreso.Tipo == TipoMovimientoEnum.INGRESO_PROPIO
+                      && context.MovimientosInventario.Any(m => m.IdGarantiaProveedor == idReclamo
+                          && m.Tipo == TipoMovimientoEnum.SALIDA_GARANTIA_PROVEEDOR
+                          && m.IdMovimientoInventario < ingreso.IdMovimientoInventario)
+                  orderby unidad.IdLoteProducto
+                  select unidad.IdLoteProducto).ToListAsync(cancellationToken);
+
+    public Task<IReadOnlyList<EventoGarantiaDto>> ConsultarEventosProveedorAsync(int idReclamo, CancellationToken cancellationToken = default)
+        => SolicitudesGarantiaConsultas.EventosAsync(context, nameof(GarantiaProveedor), idReclamo, cancellationToken);
 
     public Task<IReadOnlyList<TecnicoGarantiaDto>> ConsultarTecnicosAsync(CancellationToken cancellationToken = default)
         => SolicitudesGarantiaConsultas.TecnicosAsync(context, cancellationToken);

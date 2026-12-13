@@ -24,6 +24,8 @@ public interface IGestionGarantiasService
     Task CerrarSolicitudAsync(int id, CerrarSolicitudGarantiaDto cierre, CancellationToken cancellationToken = default);
     Task<int> RegistrarReemplazoAsync(int id, RegistrarReemplazoGarantiaDto reemplazo, CancellationToken cancellationToken = default);
 
+    Task RegistrarRecuperacionAsync(int id, RegistrarRecuperacionProveedorDto recuperacion, CancellationToken cancellationToken = default);
+
     // La unidad que el cliente entregó a cambio del reemplazo pasa a ser del negocio.
     Task RecibirUnidadReemplazadaAsync(int id, RecibirUnidadReemplazadaDto recibo, CancellationToken cancellationToken = default);
 

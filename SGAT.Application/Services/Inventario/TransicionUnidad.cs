@@ -9,7 +9,7 @@ internal sealed record TransicionUnidad(
     IReadOnlyList<EstadoLoteProductoEnum> Desde, EstadoLoteProductoEnum Hasta, TipoMovimientoEnum? Movimiento,
     int Actual, int Reservado)
 {
-    // La unidad de un cliente va y vuelve del proveedor sin entrar al inventario propio (RF-GPR-09).
+    // La unidad de un cliente va y vuelve del proveedor sin entrar al inventario propio (RF-GPR-09). Nunca se da de baja.
     public bool AdmiteDelCliente { get; init; }
     public CustodiaLoteProductoEnum? Queda { get; init; }
 
@@ -47,9 +47,9 @@ internal sealed record TransicionUnidad(
                 EstadoLoteProductoEnum.EN_REVISION, TipoMovimientoEnum.ENTRADA_GARANTIA_PROVEEDOR, 0, 0) { AdmiteDelCliente = true },
             [OperacionInventario.DejarAlProveedor] = new([EstadoLoteProductoEnum.EN_GARANTIA_PROVEEDOR],
                 EstadoLoteProductoEnum.BAJA, TipoMovimientoEnum.BAJA_PRODUCTO, 0, 0)
-                { AdmiteDelCliente = true, Queda = CustodiaLoteProductoEnum.PROVEEDOR },
+                { Queda = CustodiaLoteProductoEnum.PROVEEDOR },
             [OperacionInventario.DescartarDeGarantia] = new([EstadoLoteProductoEnum.EN_REVISION],
-                EstadoLoteProductoEnum.BAJA, TipoMovimientoEnum.BAJA_PRODUCTO, 0, 0) { AdmiteDelCliente = true },
+                EstadoLoteProductoEnum.BAJA, TipoMovimientoEnum.BAJA_PRODUCTO, 0, 0),
             [OperacionInventario.DevolverVendida] = new([EstadoLoteProductoEnum.EN_REVISION],
                 EstadoLoteProductoEnum.VENDIDO, null, 0, 0) { AdmiteDelCliente = true },
             [OperacionInventario.DevolverUsada] = new([EstadoLoteProductoEnum.EN_REVISION],

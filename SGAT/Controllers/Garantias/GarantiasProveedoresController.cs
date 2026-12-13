@@ -31,9 +31,11 @@ public sealed class GarantiasProveedoresController(ConsultaGarantiasService cons
             : ConsultaGarantiasService.VigenciaProveedor(lote);
         var agrupado = ficha.Reclamo.ReferenciaEnvio is Guid referencia
             && (await consulta.ProveedoresAsync(new(ReferenciaEnvio: referencia, Pagina: new(1, 1)), ct)).TotalCount > 1;
-        return View(new DetalleProveedorViewModel(ficha, vigencia, agrupado, await consulta.DestinosAsync(ficha, ct),
-            ficha.Reclamo.Estado is EstadoGarantiaProveedorEnum.ENVIADO or EstadoGarantiaProveedorEnum.EN_PROCESO
-                ? await consulta.UnidadesParaReponerAsync(ficha.Reclamo.IdLoteProducto, ct, EstadoLoteProductoEnum.DISPONIBLE, EstadoLoteProductoEnum.EN_REVISION)
+        var porRecibir = ficha.TipoResolucion == TipoResolucionGarantiaProveedorEnum.CAMBIO_FISICO && ficha.IdLoteProductoReemplazo is null;
+        return View(new DetalleProveedorViewModel(ficha, vigencia, agrupado, await consulta.DestinosAsync(ficha, ct), lote?.Propiedad,
+            await consulta.EventosProveedorAsync(id, ct),
+            porRecibir || ficha.Reclamo.Estado is EstadoGarantiaProveedorEnum.ENVIADO or EstadoGarantiaProveedorEnum.EN_PROCESO
+                ? await consulta.UnidadesNuevasAsync(id, ct)
                 : []));
     }
 
@@ -112,6 +114,10 @@ public sealed class GarantiasProveedoresController(ConsultaGarantiasService cons
     [HttpPost]
     public Task<IActionResult> Recepcion([FromRoute] int id, [FromForm] RegistrarRecepcionProveedorDto dto, CancellationToken ct)
         => CambiarAsync(id, () => gestion.RegistrarRecepcionAsync(id, dto, ct));
+
+    [HttpPost]
+    public Task<IActionResult> Recuperacion([FromRoute] int id, [FromForm] RegistrarRecuperacionProveedorDto dto, CancellationToken ct)
+        => CambiarAsync(id, () => gestion.RegistrarRecuperacionAsync(id, dto, ct));
 
     [HttpPost]
     public Task<IActionResult> Destino([FromRoute] int id, [FromForm] RegistrarDestinoProveedorDto dto, CancellationToken ct)

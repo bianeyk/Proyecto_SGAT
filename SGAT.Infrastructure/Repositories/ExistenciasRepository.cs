@@ -161,6 +161,7 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
                 FinGarantiaProveedor = l.FechaFinGarantiaProveedor, Costo = l.CostoUnitario, Origen = l.Observaciones, Version = l.Version,
                 IdCompra = l.CompraDetalle == null ? null : (int?)l.CompraDetalle.IdCompra,
                 ReclamoAbierto = l.GarantiasProveedor.AsQueryable().Any(ReclamosProveedor.Abierto),
+                RetenidaPorProveedor = l.GarantiasProveedor.Any(g => g.FechaRespuesta != null && g.FechaRecepcion == null && g.DestinoFisico == null),
                 CompraAnulada = movimientos.Any(m => m.Tipo == TipoMovimientoEnum.AJUSTE_SALIDA && m.IdProveedor != null)
             }).SingleOrDefaultAsync(cancellationToken);
         if (unidad is null) return null;

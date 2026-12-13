@@ -26,6 +26,9 @@ public interface IGarantiasRepository
         FiltroSolicitudesGarantiaDto filtro, CancellationToken cancellationToken = default);
     Task<SolicitudGarantiaDetalleDto?> ObtenerSolicitudAsync(int id, CancellationToken cancellationToken = default);
     Task<AvanceOrdenGarantiaDto?> ConsultarAvanceOrdenAsync(int idOrden, CancellationToken cancellationToken = default);
+    // Las que el Administrador ingresó después de enviar la unidad reclamada. Otra de bodega no es una reposición del proveedor.
+    Task<IReadOnlyList<int>> UnidadesNuevasDelReclamoAsync(int idReclamo, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<EventoGarantiaDto>> ConsultarEventosProveedorAsync(int idReclamo, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<EventoGarantiaDto>> ConsultarEventosAsync(int idSolicitud, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TecnicoGarantiaDto>> ConsultarTecnicosAsync(CancellationToken cancellationToken = default);
     Task<EconomiaOrdenGarantiaDto> ConsultarEconomiaOrdenAsync(int idOrdenServicio, CancellationToken cancellationToken = default);

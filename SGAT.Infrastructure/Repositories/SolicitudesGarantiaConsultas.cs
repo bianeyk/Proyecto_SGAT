@@ -117,19 +117,22 @@ internal static class SolicitudesGarantiaConsultas
     // El administrador inicial no tiene nombre: se muestra su usuario, para no perder la autoría.
     // La historia de cada reclamación vive en Auditorias, con un texto legible en "Evento" y "Detalle".
     internal static async Task<IReadOnlyList<EventoGarantiaDto>> EventosAsync(
-        ApplicationDbContext context, int id, CancellationToken cancellationToken)
+        ApplicationDbContext context, string tabla, int id, CancellationToken cancellationToken)
     {
         var registros = await context.Auditorias.AsNoTracking()
-            .Where(a => a.Tabla == "SolicitudesGarantia" && a.RegistroId == id)
+            .Where(a => a.Tabla == tabla && a.Modulo == "Garantias" && a.RegistroId == id)
             .OrderByDescending(a => a.IdAuditoria)
-            .Select(a => new { a.CreatedAt, a.ValoresNuevos, Usuario = a.Usuario.NombreCompleto == "" ? a.Usuario.UserName! : a.Usuario.NombreCompleto })
+            .Select(a => new { a.CreatedAt, a.ValoresNuevos, a.Observacion, Usuario = a.Usuario.NombreCompleto == "" ? a.Usuario.UserName! : a.Usuario.NombreCompleto })
             .ToListAsync(cancellationToken);
         return registros.Select(r =>
         {
             using var datos = JsonDocument.Parse(r.ValoresNuevos ?? "{}");
-            return new EventoGarantiaDto(r.CreatedAt, Texto(datos, "Evento") ?? "Cambio", r.Usuario, Texto(datos, "Detalle"));
+            return new EventoGarantiaDto(r.CreatedAt, Texto(datos, "Evento") ?? Legible(r.Observacion), r.Usuario, Texto(datos, "Detalle"));
         }).ToList();
     }
+
+    // Los registros antiguos no guardaban el evento. Los que llevan dos puntos son claves de reintento.
+    private static string Legible(string? operacion) => operacion is null || operacion.Contains(':') ? "Cambio" : operacion;
 
     private static string? Texto(JsonDocument datos, string propiedad)
         => datos.RootElement.TryGetProperty(propiedad, out var valor) ? valor.GetString() : null;

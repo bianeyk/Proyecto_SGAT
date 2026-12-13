@@ -66,12 +66,24 @@ public sealed record RegistrarRespuestaProveedorDto : CambioVersionadoGarantiaDt
     [Required, EnumDataType(typeof(TipoResolucionGarantiaProveedorEnum))]
     public TipoResolucionGarantiaProveedorEnum? TipoResolucion { get; init; }
     [Required] public DateTime? FechaRespuesta { get; init; }
+    // Carta, correo o acta con la que respondió el proveedor.
+    [Required(ErrorMessage = "Indica el soporte de la respuesta del proveedor."), StringLength(100)]
+    public string Soporte { get; init; } = string.Empty;
+    // Solo si la unidad nueva ya llegó. Si no, se registra después como recuperación.
     [Range(1, int.MaxValue)] public int? IdLoteProductoReemplazo { get; init; }
-    [StringLength(100)] public string? ReferenciaDocumentoCompensacion { get; init; }
     [StringLength(255)] public string? Observacion { get; init; }
     public decimal? CostoEnvioAsignado { get; init; }
     public decimal? CostoRetornoAsignado { get; init; }
-    public decimal? ValorRecuperadoDocumentado { get; init; }
+}
+
+// Lo que el proveedor ya entregó a cambio: la unidad nueva o el dinero. Una promesa no es una recuperación.
+public sealed record RegistrarRecuperacionProveedorDto : CambioVersionadoGarantiaDto
+{
+    public Guid Operacion { get; init; }
+    [Required(ErrorMessage = "Indica la fecha en que se recibió.")] public DateTime? FechaRecuperacion { get; init; }
+    [Required(ErrorMessage = "Indica el documento que lo soporta."), StringLength(100)] public string Documento { get; init; } = string.Empty;
+    public decimal? Valor { get; init; }
+    [Range(1, int.MaxValue)] public int? IdLoteProductoReemplazo { get; init; }
 }
 
 public sealed record RegistrarRecepcionProveedorDto : CambioVersionadoGarantiaDto
@@ -86,6 +98,8 @@ public sealed record RegistrarDestinoProveedorDto : CambioVersionadoGarantiaDto
     [Required, EnumDataType(typeof(DestinoFisicoGarantiaProveedorEnum))]
     public DestinoFisicoGarantiaProveedorEnum? DestinoFisico { get; init; }
     [Required] public DateTime? FechaDestinoEfectivo { get; init; }
+    // Obligatorio cuando el destino es una baja.
+    [StringLength(180)] public string? Motivo { get; init; }
 }
 
 public sealed record DecidirCoberturaGarantiaDto : CambioVersionadoGarantiaDto

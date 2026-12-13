@@ -1,4 +1,5 @@
 @using SGAT.SGAT.Domain.Enums
+@using SGAT.Application.Services.Garantias
 @using SGAT.Web.ViewModels.Garantias
 @model SGAT.Web.ViewModels.Garantias.DetalleProveedorViewModel
 @{
@@ -21,7 +22,7 @@
     }
     <dt class="col-sm-4">Motivo</dt><dd class="col-sm-8">@g.MotivoReclamo</dd>
     <dt class="col-sm-4">Grupo y fecha de envío</dt><dd class="col-sm-8">@(r.ReferenciaEnvio?.ToString() ?? "—") · @(r.FechaEnvio?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
-    <dt class="col-sm-4">Respuesta final</dt><dd class="col-sm-8">@(g.TipoResolucion?.ToString() ?? "—") · @(g.FechaRespuesta?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+    <dt class="col-sm-4">Respuesta final</dt><dd class="col-sm-8">@(g.TipoResolucion?.Texto() ?? "—") · @(g.FechaRespuesta?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
     <dt class="col-sm-4">Recepción física</dt><dd class="col-sm-8">@(g.FechaRecepcion?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
     <dt class="col-sm-4">Destino físico</dt><dd class="col-sm-8">@(g.DestinoFisico?.Texto() ?? "—") · @(g.FechaDestinoEfectivo?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
     <dt class="col-sm-4">Reemplazo</dt><dd class="col-sm-8">@(g.SerialReemplazo ?? "—")</dd>
@@ -63,7 +64,13 @@
         <summary class="fw-semibold">Registrar respuesta final</summary>
         <form asp-action="Respuesta" asp-route-id="@r.IdGarantiaProveedor" method="post" class="row g-3 mt-2">
             <input name="Version" type="hidden" value="@version" />
-            <div class="col-md-6"><label for="resolucion" class="form-label">Resolución</label><select name="TipoResolucion" id="resolucion" asp-items="Html.GetEnumSelectList<TipoResolucionGarantiaProveedorEnum>()" class="form-select" required><option value="">Seleccione</option></select></div>
+            <div class="col-md-6"><label for="resolucion" class="form-label">Resolución</label><select name="TipoResolucion" id="resolucion" class="form-select" required>
+                <option value="">Selecciona</option>
+                @foreach (var tipo in Enum.GetValues<TipoResolucionGarantiaProveedorEnum>())
+                {
+                    <option value="@tipo">@tipo.Texto()</option>
+                }
+            </select></div>
             <div class="col-md-6"><label for="respuesta" class="form-label">Fecha y hora de respuesta</label><input id="respuesta" name="FechaRespuesta" type="datetime-local" class="form-control" required /></div>
             <div class="col-md-6"><label for="unidadReemplazo" class="form-label">Unidad nueva que entregó el proveedor</label>
                 <select id="unidadReemplazo" name="IdLoteProductoReemplazo" class="form-select">
@@ -73,14 +80,13 @@
                         <option value="@unidad.IdLoteProducto">@unidad.Texto()</option>
                     }
                 </select>
-                <div class="form-text">Solo si fue cambio físico. Antes, el Administrador la ingresa en <a asp-controller="Existencias" asp-action="Details" asp-route-id="@r.IdProducto">Existencias</a>.</div></div>
-            <div class="col-md-6"><label for="documento" class="form-label">Documento de compensación</label><input id="documento" name="ReferenciaDocumentoCompensacion" maxlength="100" class="form-control" /></div>
+                <div class="form-text">Solo si fue cambio físico y ya llegó. Si no, regístrala después como recuperación. Antes, el Administrador la ingresa en <a asp-controller="Existencias" asp-action="Details" asp-route-id="@r.IdProducto">Existencias</a>.</div></div>
+            <div class="col-md-6"><label for="soporte" class="form-label">Soporte de la respuesta</label><input id="soporte" name="Soporte" maxlength="100" class="form-control" required /><div class="form-text">Número de la carta, correo o acta del proveedor. El dinero se registra cuando llegue.</div></div>
             @if (!Model.EsEnvioAgrupado)
             {
                 <div class="col-md-4"><label for="costoEnvio" class="form-label">Envío asignado a esta unidad</label><input id="costoEnvio" name="CostoEnvioAsignado" inputmode="decimal" class="form-control" /></div>
                 <div class="col-md-4"><label for="costoRetorno" class="form-label">Retorno asignado a esta unidad</label><input id="costoRetorno" name="CostoRetornoAsignado" inputmode="decimal" class="form-control" /></div>
             }
-            <div class="col-md-4"><label for="recuperado" class="form-label">Valor recuperado documentado</label><input id="recuperado" name="ValorRecuperadoDocumentado" inputmode="decimal" class="form-control" /></div>
             <div class="col-12"><label for="obs" class="form-label">Observaciones</label><textarea id="obs" name="Observacion" maxlength="255" class="form-control"></textarea></div>
             <div class="col-12"><button class="btn btn-primary">Confirmar respuesta final</button></div>
         </form>
@@ -99,7 +105,55 @@
         </form>
     </details>
 }
-@if (r.FechaEnvio.HasValue && g.FechaRespuesta.HasValue && g.DestinoFisico is null)
+@if (Model.PorRecuperar)
+{
+    <details class="card card-body mb-3">
+        <summary class="fw-semibold">Registrar lo que entregó el proveedor</summary>
+        <form asp-action="Recuperacion" asp-route-id="@r.IdGarantiaProveedor" method="post" class="mt-3">
+            <input type="hidden" name="Operacion" value="@Guid.NewGuid()" />
+            <input name="Version" type="hidden" value="@version" />
+            <p class="form-text">Regístralo solo cuando ya lo tengas. Una promesa no cuenta como recuperación.</p>
+            @if (g.TipoResolucion == TipoResolucionGarantiaProveedorEnum.CAMBIO_FISICO)
+            {
+                <label for="unidadRecibida" class="form-label">Unidad nueva recibida</label>
+                <select id="unidadRecibida" name="IdLoteProductoReemplazo" class="form-select mb-1" required>
+                    <option value="">Selecciona</option>
+                    @foreach (var unidad in Model.Reemplazos)
+                    {
+                        <option value="@unidad.IdLoteProducto">@unidad.Texto()</option>
+                    }
+                </select>
+                <p class="form-text">Antes, el Administrador la ingresa en <a asp-controller="Existencias" asp-action="Details" asp-route-id="@r.IdProducto">Existencias</a>.</p>
+            }
+            else
+            {
+                <label for="valorRecibido" class="form-label">Valor recibido</label>
+                <input id="valorRecibido" name="Valor" inputmode="decimal" class="form-control" aria-describedby="ayudaValor" required />
+                <p id="ayudaValor" class="form-text">Sin puntos de miles. Por ejemplo: 150000</p>
+            }
+            <label for="documentoRecibido" class="form-label">Documento que lo soporta</label>
+            <input id="documentoRecibido" name="Documento" maxlength="100" class="form-control mb-2" required />
+            <label for="fechaRecuperacion" class="form-label">Fecha y hora en que se recibió</label>
+            <input id="fechaRecuperacion" name="FechaRecuperacion" class="form-control mb-3" type="datetime-local" required />
+            <button class="btn btn-primary">Confirmar recuperación</button>
+        </form>
+    </details>
+}
+@if (g.FechaRespuesta.HasValue && g.FechaRecepcion is null && g.DestinoFisico is null)
+{
+    <div class="alert alert-info">
+        El proveedor todavía tiene la unidad. Es una retención temporal, no una baja. Si volvió, registra la recepción.
+        @if (Model.Propiedad != PropiedadLoteProductoEnum.DEL_LOCAL)
+        {
+            <span>La unidad es del cliente, así que no se puede dar de baja. Si el proveedor se la queda, entrégale su reemplazo al cliente y registra en la garantía que pasa a ser del negocio.</span>
+        }
+        else if (Model.Destinos.Count == 0)
+        {
+            <span>Si se la queda sin dar nada a cambio, es una baja y la confirma el Administrador. <a asp-controller="Unidades" asp-action="Details" asp-route-id="@r.IdLoteProducto">Solicítala desde la unidad</a>.</span>
+        }
+    </div>
+}
+@if (r.FechaEnvio.HasValue && g.FechaRespuesta.HasValue && g.DestinoFisico is null && Model.Destinos.Count > 0)
 {
     <details class="card card-body mb-3">
         <summary class="fw-semibold">Registrar destino físico</summary>
@@ -114,9 +168,14 @@
                     <option value="@destino">@destino.Texto()</option>
                 }
             </select>
-            @if (g.FechaRecepcion is null)
+            @if (Model.OfreceBaja)
             {
-                <p class="form-text">Si la unidad volvió, registra primero la recepción.@(Model.Destinos.Count == 0 ? " Si el proveedor se la queda sin dar nada a cambio, lo registra el Administrador." : "")</p>
+                <label for="motivoDestino" class="form-label">Motivo, obligatorio si es una baja</label>
+                <input id="motivoDestino" name="Motivo" maxlength="180" class="form-control mb-2" />
+                @if (g.FechaRecepcion is null)
+                {
+                    <p class="form-text">El proveedor no ha entregado nada a cambio: confirmarlo es una baja definitiva.</p>
+                }
             }
             <label for="fechaDestino" class="form-label">Fecha y hora efectiva</label>
             <input id="fechaDestino" name="FechaDestinoEfectivo" class="form-control mb-3" type="datetime-local" required />
@@ -124,3 +183,4 @@
         </form>
     </details>
 }
+<partial name="_HistoriaSolicitudGarantia" model="Model.Eventos" />
