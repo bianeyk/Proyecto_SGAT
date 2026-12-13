@@ -27,18 +27,30 @@ public sealed class VinculoOrdenFactura(
                 "La orden de esta factura ya tiene su cierre administrativo. La factura no se puede cambiar.");
     }
 
-    public Task GuardarAsync(int idOrden, int idCliente, int idFactura, string nota, string usuario,
+    public Task GuardarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,
         Func<Task> guardar, CancellationToken cancellationToken) =>
         EnTransaccionAsync(idOrden, nota, usuario, guardar, async () =>
         {
-            await ComprobarAsync(idOrden, idCliente, idFactura, cancellationToken);
-            await ComprobarFacturaAsync(idFactura, idOrden, cancellationToken);
+            await ComprobarAsync(idOrden, leida.IdCliente, leida.IdFactura, cancellationToken);
+            await ComprobarFacturaAsync(leida, idOrden, cancellationToken);
         }, cancellationToken);
 
-    public Task RetirarAsync(int idOrden, string nota, string usuario,
+    public async Task GuardarSinOrdenAsync(
+        FacturaLeidaDto leida, Func<Task> guardar, CancellationToken cancellationToken)
+    {
+        await using var transaccion = await transacciones.BeginTransactionAsync();
+        await ComprobarFacturaAsync(leida, null, cancellationToken);
+        await guardar();
+        await transaccion.CommitAsync();
+    }
+
+    public Task RetirarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,
         Func<Task> guardar, CancellationToken cancellationToken) =>
-        EnTransaccionAsync(idOrden, nota, usuario, guardar,
-            () => ExigirAbiertaAsync(idOrden, cancellationToken), cancellationToken);
+        EnTransaccionAsync(idOrden, nota, usuario, guardar, async () =>
+        {
+            await ExigirAbiertaAsync(idOrden, cancellationToken);
+            await ComprobarFacturaAsync(leida, idOrden, cancellationToken);
+        }, cancellationToken);
 
     private async Task EnTransaccionAsync(int idOrden, string nota, string usuario,
         Func<Task> guardar, Func<Task> comprobar, CancellationToken cancellationToken)
@@ -52,13 +64,14 @@ public sealed class VinculoOrdenFactura(
         await transaccion.CommitAsync();
     }
 
-    // La factura se leyó antes del bloqueo: otra persona pudo anularla o vincularla a otra orden.
-    private async Task ComprobarFacturaAsync(int idFactura, int idOrden, CancellationToken cancellationToken)
+    // La factura se leyó antes del bloqueo: otra persona pudo anularla, pagarla o vincularla a otra orden.
+    private async Task ComprobarFacturaAsync(FacturaLeidaDto leida, int? idOrden, CancellationToken cancellationToken)
     {
-        if (idFactura == 0) return;
-        await bloqueos.TomarAsync($"factura:{idFactura}");
-        var guardada = await ordenes.ConsultarFacturaAsync(idFactura, cancellationToken);
-        if (guardada is null || guardada.Anulada || (guardada.IdOrdenServicio ?? idOrden) != idOrden)
+        if (leida.IdFactura == 0) return;
+        await bloqueos.TomarAsync(BloqueoOrden.Factura(leida.IdFactura));
+        var guardada = await ordenes.ConsultarFacturaAsync(leida.IdFactura, cancellationToken);
+        if (guardada is null || guardada.Anulada || guardada.Pagos != leida.Pagos
+            || (guardada.IdOrdenServicio ?? idOrden) != idOrden)
             throw new InvalidOperationException("La factura cambió. Recarga la página antes de continuar.");
     }
 

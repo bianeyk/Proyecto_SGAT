@@ -10,9 +10,13 @@ public interface IVinculoOrdenFactura
     Task ExigirAbiertaAsync(int idOrden, CancellationToken cancellationToken);
 
     // Comprueba y guarda en la misma transacción, con el bloqueo que comparten Órdenes, Taller y Garantías.
-    Task GuardarAsync(int idOrden, int idCliente, int idFactura, string nota, string usuario,
+    Task GuardarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,
         Func<Task> guardar, CancellationToken cancellationToken);
 
+    // Factura sin orden que ya existe: comprueba que siga como se leyó.
+    Task GuardarSinOrdenAsync(FacturaLeidaDto leida, Func<Task> guardar, CancellationToken cancellationToken);
+
     // Para anular o eliminar: solo exige que la orden no esté cerrada.
-    Task RetirarAsync(int idOrden, string nota, string usuario, Func<Task> guardar, CancellationToken cancellationToken);
+    Task RetirarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,
+        Func<Task> guardar, CancellationToken cancellationToken);
 }

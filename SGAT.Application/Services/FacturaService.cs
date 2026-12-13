@@ -114,6 +114,9 @@ public sealed class FacturaService(
         var factura = await ObtenerEditableAsync(id);
         if (EsValidada(factura))
             throw new InvalidOperationException("Una factura validada debe corregirse con una nota crédito o débito.");
+        // Devolver o corregir un pago todavía no está definido (RF-CAR-07).
+        if (factura.PagosCartera.Count > 0)
+            throw new InvalidOperationException("La factura tiene pagos registrados y no se puede anular.");
         if (factura.IdOrdenServicio is int idOrden) await Vinculos.ExigirAbiertaAsync(idOrden, default);
         if (factura.ReferenciaFactus is not null)
         {
@@ -174,36 +177,22 @@ public sealed class FacturaService(
 
     private Task GuardarConOrdenAsync(Factura factura, string usuario, string nota) =>
         factura.IdOrdenServicio is int idOrden
-            ? Vinculos.GuardarAsync(idOrden, factura.IdCliente, factura.IdFactura, nota, usuario,
+            ? Vinculos.GuardarAsync(idOrden, Leida(factura), nota, usuario,
                 () => facturas.PersistirAsync(factura, default), default)
-            : facturas.PersistirAsync(factura, default);
+            : GuardarSinOrdenAsync(factura, () => facturas.PersistirAsync(factura, default));
+
+    private Task GuardarSinOrdenAsync(Factura factura, Func<Task> guardar) =>
+        vinculos is null || factura.IdFactura == 0
+            ? guardar()
+            : vinculos.GuardarSinOrdenAsync(Leida(factura), guardar, default);
+
+    private static FacturaLeidaDto Leida(Factura factura) =>
+        new(factura.IdFactura, factura.IdCliente, factura.PagosCartera.Count);
 
     private Task RetirarDeOrdenAsync(Factura factura, string usuario, string nota, Func<Task> guardar) =>
         factura.IdOrdenServicio is int idOrden
-            ? Vinculos.RetirarAsync(idOrden, nota, usuario, guardar, default)
-            : guardar();
-
-    public async Task<bool> RegistrarPagoAsync(int idFactura, decimal abono, string metodoPago, string idUsuario)
-    {
-        if (abono <= 0 || string.IsNullOrWhiteSpace(idUsuario))
-            throw new ArgumentException("El abono y el usuario son obligatorios.");
-        var factura = await facturas.GetConDetallesAsync(idFactura)
-            ?? throw new KeyNotFoundException("Factura no encontrada.");
-        if (factura.Estado == EstadoFacturaEnum.ANULADA || abono > factura.SaldoPendiente)
-            throw new InvalidOperationException("El abono supera el saldo o la factura está anulada.");
-        if (!Enum.TryParse<MetodoPagoEnum>(metodoPago, true, out var metodo) || !Enum.IsDefined(metodo))
-            throw new ArgumentException("Selecciona un método de pago válido.");
-
-        factura.PagosCartera.Add(new PagoCartera
-        {
-            IdCliente = factura.IdCliente, IdFactura = factura.IdFactura, IdOrdenServicio = factura.IdOrdenServicio,
-            Abono = abono, MetodoPago = metodo
-        });
-        factura.SaldoPendiente -= abono;
-        if (factura.SaldoPendiente == 0) factura.Estado = EstadoFacturaEnum.PAGADA;
-        await facturas.PersistirAsync(factura, default);
-        return true;
-    }
+            ? Vinculos.RetirarAsync(idOrden, Leida(factura), nota, usuario, guardar, default)
+            : GuardarSinOrdenAsync(factura, guardar);
 
     private async Task EnviarAFactusAsync(Factura factura, JsonElement solicitud, CancellationToken cancellationToken)
     {
@@ -378,6 +367,7 @@ public sealed class FacturaService(
     private static FacturaDto Mapear(Factura factura) => new()
     {
         IdFactura = factura.IdFactura, NumeroFactura = factura.NumeroFactura, GarantiaDias = factura.GarantiaDias,
+        TienePagos = factura.PagosCartera.Count > 0,
         AdmiteEdicion = factura.Estado == EstadoFacturaEnum.PENDIENTE && factura.PagosCartera.Count == 0 && !EsValidada(factura),
         Cliente = factura.Cliente?.Nombre ?? "", IdCliente = factura.IdCliente,
         OrdenServicio = factura.IdOrdenServicio?.ToString(), IdOrdenServicio = factura.IdOrdenServicio,

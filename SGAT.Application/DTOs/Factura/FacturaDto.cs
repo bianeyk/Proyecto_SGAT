@@ -13,6 +13,7 @@ namespace SGAT.Application.DTOs.Factura
         public int? IdOrdenServicio { get; set; }
         public int GarantiaDias { get; set; }
         public bool AdmiteEdicion { get; set; }
+        public bool TienePagos { get; set; }
         public string? CodigoOrden { get; set; }
         public decimal Subtotal { get; set; }
         public decimal Iva { get; set; }

@@ -42,7 +42,7 @@ public sealed class VinculoOrdenFacturaRepository(ApplicationDbContext context) 
 
     public Task<FacturaGuardadaDto?> ConsultarFacturaAsync(int idFactura, CancellationToken cancellationToken) =>
         context.Facturas.AsNoTracking().Where(f => f.IdFactura == idFactura)
-            .Select(f => new FacturaGuardadaDto(f.IdOrdenServicio, f.Estado == EstadoFacturaEnum.ANULADA))
+            .Select(f => new FacturaGuardadaDto(f.IdOrdenServicio, f.Estado == EstadoFacturaEnum.ANULADA, f.PagosCartera.Count()))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task AnotarAsync(
