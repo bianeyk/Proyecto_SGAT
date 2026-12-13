@@ -29,7 +29,7 @@ public sealed class FiltroSolicitudesViewModel
 public sealed record ListadoSolicitudesViewModel(FiltroSolicitudesViewModel Filtro,
     PagedResult<SolicitudGarantiaResumenDto> Resultado, IReadOnlyList<TecnicoGarantiaDto> Tecnicos);
 public sealed record DetalleSolicitudViewModel(FichaSolicitudDto Ficha,
-    IReadOnlyList<TecnicoGarantiaDto> Tecnicos, bool InventarioDisponible);
+    IReadOnlyList<TecnicoGarantiaDto> Tecnicos, IReadOnlyList<LoteGarantiasDto> Reemplazos);
 public sealed record GarantiasAsignadasViewModel(EstadoSolicitudGarantiaEnum? Estado,
     PagedResult<SolicitudGarantiaResumenDto> Resultado, PaginacionGarantiasViewModel Paginacion);
 

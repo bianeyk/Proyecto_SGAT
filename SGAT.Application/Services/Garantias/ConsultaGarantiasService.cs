@@ -74,6 +74,25 @@ public sealed class ConsultaGarantiasService(
     public Task<LoteGarantiasDto?> LoteAsync(int id, CancellationToken ct)
         => ConsultarAsync(() => inventario.ObtenerLoteAsync(id, ct));
 
+    // Unidades propias con las que se puede reponer la que cubre una garantía, de la más antigua a la más nueva.
+    public async Task<IReadOnlyList<LoteGarantiasDto>> UnidadesParaReponerAsync(
+        int idLoteProducto, CancellationToken ct, params EstadoLoteProductoEnum[] estados)
+    {
+        if (await LoteAsync(idLoteProducto, ct) is not { } original) return [];
+        var unidades = new List<LoteGarantiasDto>();
+        foreach (var estado in estados)
+            unidades.AddRange((await LotesAsync(new(original.IdProducto, Estado: estado,
+                Pagina: new(1, PaginaGarantiasDto.TamanoMaximo), SoloPropiasSinReclamo: true), ct)).Items);
+        return unidades.Where(u => u.IdLoteProducto != idLoteProducto).ToList();
+    }
+
+    public async Task<IReadOnlyList<DestinoFisicoGarantiaProveedorEnum>> DestinosAsync(GarantiaProveedorDetalleDto reclamo, CancellationToken ct)
+    {
+        var cobertura = reclamo.IdGarantiaCliente is int id ? await ConsultarAsync(() => garantias.ObtenerClienteAsync(id, ct)) : null;
+        return DestinosProveedor.Permitidos(reclamo.FechaRecepcion.HasValue,
+            reclamo.Reclamo.Origen == OrigenGarantiaProveedorEnum.CLIENTE, cobertura?.Garantia.Estado == EstadoGarantiaEnum.SUSTITUIDA);
+    }
+
     public Task<PagedResult<MovimientoGarantiasDto>> MovimientosAsync(FiltroMovimientosGarantiasDto filtro, CancellationToken ct)
         => ConsultarAsync(() => inventario.BuscarMovimientosAsync(filtro, ct));
 

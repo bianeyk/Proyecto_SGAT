@@ -1,5 +1,5 @@
 using SGAT.Application.DTOs.Garantias;
-using SGAT.Application.Interfaces.Services;
+using SGAT.Application.DTOs.Inventario;
 using SGAT.Domain.Entities;
 using SGAT.SGAT.Domain.Enums;
 
@@ -14,7 +14,10 @@ public sealed partial class GestionGarantiasService
         var clave = ClaveOperacion("reclamo", dto.Operacion);
         var claveAnterior = ClaveOperacion($"reclamo:{dto.IdLoteProducto}", dto.Operacion);
         var huella = HuellaSolicitud(dto with { FechaDeteccion = fecha, MotivoReclamo = dto.MotivoReclamo.Trim() });
-        return EjecutarAsync([$"garantias:lote:{dto.IdLoteProducto}", $"garantias:operacion:{clave}"], async () =>
+        // La solicitud también, para que no se entregue mientras se reclama su unidad.
+        string[] recursos = [$"garantias:lote:{dto.IdLoteProducto}", $"garantias:operacion:{clave}",
+            .. dto.IdSolicitudGarantia is int solicitud ? [$"garantias:solicitud:{solicitud}"] : Array.Empty<string>()];
+        return EjecutarAsync(recursos, async () =>
         {
             if (await BuscarReintentoAsync(clave, huella, ct, claveAnterior) is int anterior)
                 return anterior;
@@ -37,7 +40,7 @@ public sealed partial class GestionGarantiasService
         Exigir(fecha.Date == AhoraColombia().Date || !string.IsNullOrWhiteSpace(dto.JustificacionDeteccionRetrospectiva),
             "Justifique la detección retrospectiva.");
         Exigir(lote.Estado != EstadoLoteProductoEnum.BAJA, "La unidad está dada de baja y no admite un reclamo.");
-        Exigir(!await consultas.TieneReclamoAbiertoAsync(lote.IdLoteProducto, ct), "La unidad ya tiene un reclamo abierto.");
+        Exigir(!await consultas.TieneReclamoAbiertoAsync(lote.IdLoteProducto, ct), "La unidad ya tiene un reclamo abierto o sin destino registrado.");
         await ValidarOrigenAsync(dto, lote, ct);
         return lote.IdProveedor.GetValueOrDefault();
     }
@@ -71,17 +74,15 @@ public sealed partial class GestionGarantiasService
         IdUsuarioRegistro = Actor, FechaRegistro = DateTime.UtcNow, FechaUltimaModificacion = DateTime.UtcNow
     };
 
-    public Task<Guid> EnviarAsync(AgruparEnvioProveedorDto dto, CancellationToken ct = default)
+    public async Task<Guid> EnviarAsync(AgruparEnvioProveedorDto dto, CancellationToken ct = default)
     {
         Validar(dto);
         Exigir(dto.Operacion != Guid.Empty && dto.Reclamos.Length <= 100
             && dto.Reclamos.Select(r => r.IdGarantiaProveedor).Distinct().Count() == dto.Reclamos.Length,
             "Indique hasta 100 reclamos distintos y una referencia de operación válida.");
         var fecha = FechaEfectiva(dto.FechaEnvio);
-        var escritor = Escritor();
-        var recursos = dto.Reclamos.Select(r => $"garantias:reclamo:{r.IdGarantiaProveedor}")
-            .Append($"garantias:envio:{dto.Operacion:N}");
-        return EjecutarAsync(recursos, async () =>
+        var recursos = await RecursosDeReclamosAsync([.. dto.Reclamos.Select(r => r.IdGarantiaProveedor)], ct);
+        return await EjecutarAsync(recursos.Append($"garantias:envio:{dto.Operacion:N}"), async () =>
         {
             var existente = await consultas.BuscarProveedorAsync(new(ReferenciaEnvio: dto.Operacion, Pagina: new(1, 100)), ct);
             if (existente.TotalCount > 0)
@@ -92,10 +93,7 @@ public sealed partial class GestionGarantiasService
                     "La referencia de envío ya se usó para otro despacho.");
                 return dto.Operacion;
             }
-            var reclamos = await CargarEnvioAsync(dto, fecha, ct);
-            var ordenados = reclamos.OrderBy(r => r.IdLoteProducto).ToArray();
-            for (var i = 0; i < ordenados.Length; i++)
-                await DespacharAsync(escritor, ordenados[i], dto.Operacion, fecha, i + 1, ct);
+            await DespacharAsync(await CargarEnvioAsync(dto, fecha, ct), dto.Operacion, fecha, ct);
             return dto.Operacion;
         }, ct);
     }
@@ -114,16 +112,35 @@ public sealed partial class GestionGarantiasService
                 "El reclamo no está pendiente de envío o la fecha no es válida.");
             var lote = Existente(await inventario.ObtenerLoteAsync(reclamo.IdLoteProducto, ct));
             Exigir(lote.IdProveedor == reclamo.IdProveedor && lote.EsIndividualizado, "La procedencia del lote cambió.");
+            Exigir(reclamo.Origen == OrigenGarantiaProveedorEnum.CLIENTE
+                || lote.Estado is EstadoLoteProductoEnum.DEFECTUOSO or EstadoLoteProductoEnum.EN_REVISION,
+                $"Reporta primero el defecto de la unidad {lote.Serial}, en Existencias. Así sale de lo disponible.");
         }
         Exigir(reclamos.Select(r => r.IdProveedor).Distinct().Count() == 1, "Agrupe únicamente reclamos del mismo proveedor.");
         return reclamos;
     }
 
-    private async Task DespacharAsync(IEscritorInventarioGarantias escritor, GarantiaProveedor reclamo,
-        Guid operacion, DateTime fecha, int linea, CancellationToken ct)
+    private async Task DespacharAsync(List<GarantiaProveedor> reclamos, Guid operacion, DateTime fecha, CancellationToken ct)
     {
-        await escritor.AplicarAsync(new(reclamo.IdLoteProducto, AccionInventarioGarantia.DespacharProveedor,
-            operacion, linea, Actor, "Despacho por garantía", reclamo.IdGarantiaProveedor), ct);
+        await MoverAsync(OperacionInventario.EnviarAlProveedor, reclamos.Select(Unidad).ToList(),
+            new(operacion, Actor, "Envío al proveedor por garantía", IdProveedor: reclamos[0].IdProveedor), ct);
+        foreach (var reclamo in reclamos)
+            MarcarEnviado(reclamo, operacion, fecha);
+    }
+
+    private static UnidadInventarioDto Unidad(GarantiaProveedor reclamo)
+        => new(reclamo.IdLoteProducto, IdGarantiaProveedor: reclamo.IdGarantiaProveedor);
+
+    // La unidad va en el bloqueo: Existencias y la anulación de compras toman el mismo antes de moverla.
+    private async Task<IEnumerable<string>> RecursosDeReclamosAsync(int[] reclamos, CancellationToken ct)
+    {
+        _ = Actor;
+        var unidades = await EjecutarConManejoPersistenciaAsync(() => cambios.UnidadesDeReclamosAsync(reclamos, ct));
+        return reclamos.Select(r => $"garantias:reclamo:{r}").Concat(unidades.Select(u => $"garantias:lote:{u}"));
+    }
+
+    private void MarcarEnviado(GarantiaProveedor reclamo, Guid operacion, DateTime fecha)
+    {
         reclamo.ReferenciaEnvio = operacion;
         reclamo.FechaEnvio = fecha;
         reclamo.IdUsuarioEnvio = Actor;
@@ -190,7 +207,10 @@ public sealed partial class GestionGarantiasService
             var original = Existente(await inventario.ObtenerLoteAsync(reclamo.IdLoteProducto, ct));
             Exigir(dto.TipoResolucion == TipoResolucionGarantiaProveedorEnum.CAMBIO_FISICO
                 && idLote != reclamo.IdLoteProducto && reemplazo.EsIndividualizado
-                && reemplazo.IdProducto == original.IdProducto, "El reemplazo debe identificar otra unidad verificada del producto.");
+                && reemplazo.IdProducto == original.IdProducto && reemplazo.Estado != EstadoLoteProductoEnum.BAJA,
+                "El reemplazo debe identificar otra unidad verificada del producto.");
+            Exigir(!await cambios.EsReemplazoDeOtroReclamoAsync(idLote, reclamo.IdGarantiaProveedor, ct),
+                "Esa unidad ya figura como reemplazo en otro reclamo.");
         }
     }
 
@@ -253,8 +273,8 @@ public sealed partial class GestionGarantiasService
             var fecha = FechaEfectiva(dto.FechaRecepcion);
             Exigir(reclamo.FechaEnvio <= fecha && reclamo.FechaRecepcion is null && reclamo.FechaDestinoEfectivo is null,
                 "La recepción debe ser posterior al envío y registrarse una sola vez.");
-            await Escritor().AplicarAsync(new(reclamo.IdLoteProducto, AccionInventarioGarantia.RecibirProveedor,
-                dto.Operacion, 1, Actor, "Recepción en revisión", id), ct);
+            await MoverAsync(OperacionInventario.RecibirDelProveedor, [Unidad(reclamo)],
+                new(dto.Operacion, Actor, "Regresa del proveedor, en revisión", IdProveedor: reclamo.IdProveedor), ct);
             reclamo.FechaRecepcion = fecha;
             return new { fecha };
         }, ct, HuellaSolicitud(new { dto.FechaRecepcion }));
@@ -268,20 +288,45 @@ public sealed partial class GestionGarantiasService
             Exigir(dto.DestinoFisico == DestinoFisicoGarantiaProveedorEnum.RETENCION_PROVEEDOR
                 ? reclamo.FechaRecepcion is null : reclamo.FechaRecepcion <= fecha,
                 "El destino no coincide con la recepción de la unidad.");
-            Exigir(dto.DestinoFisico != DestinoFisicoGarantiaProveedorEnum.DEVOLUCION_CLIENTE
-                || reclamo.Origen == OrigenGarantiaProveedorEnum.CLIENTE, "La devolución requiere una unidad del cliente.");
-            await Escritor().AplicarAsync(new(reclamo.IdLoteProducto, AccionInventarioGarantia.RegistrarDestino,
-                dto.Operacion, 1, Actor, "Destino físico", id, Destino: dto.DestinoFisico), ct);
+            await AplicarDestinoAsync(reclamo, dto.DestinoFisico.GetValueOrDefault(), dto.Operacion, ct);
             reclamo.DestinoFisico = dto.DestinoFisico;
             reclamo.FechaDestinoEfectivo = fecha;
             return new { fecha, reclamo.DestinoFisico };
         }, ct, HuellaSolicitud(new { dto.DestinoFisico, dto.FechaDestinoEfectivo }));
 
-    private Task CambiarReclamoAsync(int id, CambioVersionadoGarantiaDto dto, string operacion,
+    private async Task AplicarDestinoAsync(
+        GarantiaProveedor reclamo, DestinoFisicoGarantiaProveedorEnum destino, Guid operacion, CancellationToken ct)
+    {
+        var cobertura = reclamo.IdGarantiaCliente is int id ? await cambios.CargarClienteAsync(id, ct) : null;
+        Exigir(DestinosProveedor.Permitidos(reclamo.FechaRecepcion.HasValue, reclamo.Origen == OrigenGarantiaProveedorEnum.CLIENTE,
+            cobertura?.Estado == EstadoGarantiaEnum.SUSTITUIDA).Contains(destino),
+            "Ese destino no corresponde. La unidad de un cliente vuelve a él, salvo que ya tenga su reemplazo. Una propia queda en el local o se da de baja.");
+        if (destino == DestinoFisicoGarantiaProveedorEnum.RETORNO_LOCAL)
+        {
+            // Retornar al local no mueve la unidad: ya está en revisión desde que se recibió.
+            Exigir((await inventario.ObtenerLoteAsync(reclamo.IdLoteProducto, ct))?.Estado == EstadoLoteProductoEnum.EN_REVISION,
+                "La unidad no está en revisión. Comprueba su recepción.");
+            return;
+        }
+        // Si el proveedor se la queda, al cliente hay que darle un reemplazo, y eso exige la garantía aprobada.
+        if (destino == DestinoFisicoGarantiaProveedorEnum.RETENCION_PROVEEDOR && reclamo.IdSolicitudGarantia is int solicitud)
+            Exigir((await cambios.CargarSolicitudAsync(solicitud, ct))?.Decision == CoberturaGarantiaEnum.APROBADA,
+                "El proveedor solo se puede quedar con la unidad de un cliente si la garantía está aprobada.");
+        var (movimiento, motivo) = destino switch
+        {
+            DestinoFisicoGarantiaProveedorEnum.RETENCION_PROVEEDOR => (OperacionInventario.DejarAlProveedor, "El proveedor se queda con la unidad"),
+            DestinoFisicoGarantiaProveedorEnum.BAJA_DEFINITIVA => (OperacionInventario.DescartarDeGarantia, "Baja al volver del proveedor"),
+            _ => (await cambios.SalioEnOrdenAsync(reclamo.IdLoteProducto, ct)
+                ? OperacionInventario.DevolverUsada : OperacionInventario.DevolverVendida, "Vuelve al cliente")
+        };
+        await MoverAsync(movimiento, [Unidad(reclamo)], new(operacion, Actor, motivo, IdProveedor: reclamo.IdProveedor), ct);
+    }
+
+    private async Task CambiarReclamoAsync(int id, CambioVersionadoGarantiaDto dto, string operacion,
         Func<GarantiaProveedor, Task<object>> aplicar, CancellationToken ct, string? huella = null)
     {
         Validar(dto);
-        return EjecutarAsync([$"garantias:reclamo:{id}"], async () =>
+        await EjecutarAsync(await RecursosDeReclamosAsync([id], ct), async () =>
         {
             if (huella is not null && await BuscarReintentoAsync(operacion, huella, ct) is not null)
                 return true;

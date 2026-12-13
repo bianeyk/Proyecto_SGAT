@@ -1,6 +1,7 @@
 using SGAT.Application.DTOs;
 using System.Text.Json;
 using SGAT.Application.DTOs.Garantias;
+using SGAT.Application.DTOs.Inventario;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Domain.Constants;
 using SGAT.Domain.Entities;
@@ -226,7 +227,9 @@ public sealed partial class GestionGarantiasService
             var vinculos = await cambios.ConsultarVinculosAsync(id, ct);
             Exigir(solicitud.Estado == EstadoSolicitudGarantiaEnum.LISTA_ENTREGA, "La garantía todavía no está lista para entregar.");
             Exigir(vinculos.OrdenEntregada, "Registra primero la entrega de la orden vinculada.");
-            Exigir(!vinculos.ReclamoProveedorAbierto, "La unidad tiene un reclamo abierto con el proveedor. Resuélvelo o anúlalo antes de entregar.");
+            Exigir(!vinculos.ReclamoProveedorAbierto, "La unidad tiene un reclamo con el proveedor sin terminar. Registra su destino, o anúlalo si no se envió.");
+            Exigir(vinculos.UltimoDestino != DestinoFisicoGarantiaProveedorEnum.RETENCION_PROVEEDOR,
+                "El proveedor se quedó con la unidad. Entrega el reemplazo.");
             await EntregarAsync(solicitud, fecha, dto.Constancia, vinculos, ct);
         }, ct);
 
@@ -264,25 +267,32 @@ public sealed partial class GestionGarantiasService
 
     // ----- Reemplazo de la unidad -----
 
-    public Task<int> RegistrarReemplazoAsync(int id, RegistrarReemplazoGarantiaDto dto, CancellationToken ct = default)
+    public async Task<int> RegistrarReemplazoAsync(int id, RegistrarReemplazoGarantiaDto dto, CancellationToken ct = default)
     {
         _ = Actor;
         Validar(dto);
         var clave = ClaveOperacion($"reemplazo:{id}", dto.Operacion);
         var fecha = FechaEfectiva(dto.FechaEntrega);
         var huella = HuellaSolicitud(new { dto.IdLoteProductoReemplazo, fecha });
-        return EjecutarAsync([$"garantias:solicitud:{id}", $"garantias:lote:{dto.IdLoteProductoReemplazo}"], async () =>
+        // También la unidad original: su destino depende de si ya hubo reemplazo.
+        var original = (await EjecutarConManejoPersistenciaAsync(() => consultas.ObtenerSolicitudAsync(id, ct)))?.IdLoteProducto
+            ?? dto.IdLoteProductoReemplazo;
+        return await EjecutarAsync([$"garantias:solicitud:{id}", $"garantias:lote:{original}",
+            $"garantias:lote:{dto.IdLoteProductoReemplazo}"], async () =>
         {
             if (await BuscarReintentoAsync(clave, huella, ct) is int existente)
                 return existente;
-            var escritor = Escritor();
             var solicitud = await CargarSolicitudVersionadaAsync(id, dto.Version, ct);
             var anterior = Existente(await cambios.CargarClienteAsync(solicitud.IdGarantiaCliente, ct));
             Exigir(solicitud.Decision == CoberturaGarantiaEnum.APROBADA && solicitud.FechaEntrega is null, "La solicitud no autoriza el reemplazo.");
+            var vinculos = await cambios.ConsultarVinculosAsync(id, ct);
+            Exigir(vinculos.OrdenEntregada, "Registra primero la entrega de la orden vinculada.");
+            Exigir(vinculos.UltimoDestino != DestinoFisicoGarantiaProveedorEnum.DEVOLUCION_CLIENTE,
+                "La unidad ya volvió al cliente desde el proveedor. No se puede entregar además un reemplazo.");
             await ValidarReemplazoAsync(anterior, dto.IdLoteProductoReemplazo, ct);
-            await escritor.AplicarAsync(new(dto.IdLoteProductoReemplazo, AccionInventarioGarantia.EntregarReemplazo, dto.Operacion, 1,
-                Actor, "Reemplazo total", IdOrden: solicitud.IdOrdenServicio), ct);
-            return await RenovarAsync(solicitud, anterior, dto, clave, huella, fecha, ct);
+            await MoverAsync(OperacionInventario.EntregarReemplazo, [new(dto.IdLoteProductoReemplazo)],
+                new(dto.Operacion, Actor, $"Reemplazo de la garantía {solicitud.Codigo}", solicitud.IdOrdenServicio), ct);
+            return await RenovarAsync(solicitud, anterior, dto, clave, huella, fecha, vinculos, ct);
         }, ct);
     }
 
@@ -300,13 +310,12 @@ public sealed partial class GestionGarantiasService
             && reemplazo.IdProducto == original.IdProducto && reemplazo.Estado == EstadoLoteProductoEnum.DISPONIBLE
             && reemplazo.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL && reemplazo.CantidadDisponible == 1,
             "El reemplazo debe ser otra unidad propia y disponible del mismo producto.");
+        Exigir(!await consultas.TieneReclamoAbiertoAsync(idReemplazo, ct), "Esa unidad tiene un reclamo pendiente con el proveedor. Elige otra.");
     }
 
     private async Task<int> RenovarAsync(SolicitudGarantia solicitud, GarantiaCliente anterior, RegistrarReemplazoGarantiaDto dto,
-        string clave, string huella, DateTime fecha, CancellationToken ct)
+        string clave, string huella, DateTime fecha, VinculosSolicitudDto vinculos, CancellationToken ct)
     {
-        var vinculos = await cambios.ConsultarVinculosAsync(solicitud.IdSolicitudGarantia, ct);
-        Exigir(vinculos.OrdenEntregada, "Registra primero la entrega de la orden vinculada.");
         var nueva = new GarantiaCliente
         {
             IdFacturaDetalle = anterior.IdFacturaDetalle, IdGarantiaClienteAnterior = anterior.IdGarantiaCliente,

@@ -9,8 +9,7 @@ using SGAT.Web.ViewModels.Garantias;
 
 namespace SGAT.Web.Controllers.Garantias;
 
-public sealed class ProductosDefectuososController(ConsultaGarantiasService consulta, IGestionGarantiasService gestion,
-    IGarantiasContexto contexto, IEnumerable<IEscritorInventarioGarantias> escritores) : GarantiasControllerBase(contexto)
+public sealed class ProductosDefectuososController(ConsultaGarantiasService consulta, IGarantiasContexto contexto) : GarantiasControllerBase(contexto)
 {
     [HttpGet, EnableRateLimiting(RateLimitPolicies.Search)]
     public async Task<IActionResult> Index([FromQuery] FiltroGarantiasViewModel filtro, CancellationToken ct)
@@ -31,29 +30,6 @@ public sealed class ProductosDefectuososController(ConsultaGarantiasService cons
         pagina = Math.Clamp(pagina, PaginaGarantiasDto.Minima, PaginaGarantiasDto.Maxima);
         var movimientos = await consulta.MovimientosAsync(new(IdLoteProducto: id, Pagina: new(pagina)), ct);
         return View(new DetalleUnidadGarantiaViewModel(lote, movimientos,
-            new(pagina, movimientos.TotalCount, new() { ["id"] = id.ToString() }), escritores.Any()));
+            new(pagina, movimientos.TotalCount, new() { ["id"] = id.ToString() })));
     }
-
-    [HttpPost]
-    public Task<IActionResult> Bloquear([FromForm] RegistrarProductoDefectuosoDto dto, CancellationToken ct)
-        => CambiarAsync(dto.IdLoteProducto, () => gestion.RegistrarDefectoAsync(dto, ct));
-
-    [HttpPost]
-    public Task<IActionResult> Revision([FromForm] RegistrarProductoDefectuosoDto dto, CancellationToken ct)
-        => CambiarAsync(dto.IdLoteProducto, () => gestion.IniciarRevisionAsync(dto, ct));
-
-    [HttpPost]
-    public Task<IActionResult> Recuperar([FromForm] RegistrarProductoDefectuosoDto dto, CancellationToken ct)
-        => CambiarAsync(dto.IdLoteProducto, () => gestion.RecuperarUnidadAsync(dto, ct));
-
-    [HttpPost]
-    public Task<IActionResult> Baja([FromForm] RegistrarProductoDefectuosoDto dto, CancellationToken ct)
-        => CambiarAsync(dto.IdLoteProducto, () => gestion.DarDeBajaAsync(dto, ct));
-
-    private Task<IActionResult> CambiarAsync(int id, Func<Task> cambiar)
-        => GuardarAsync(async () =>
-        {
-            await cambiar();
-            return RedirectToAction(nameof(Details), new { id });
-        }, () => RedirectToAction(nameof(Details), new { id }));
 }

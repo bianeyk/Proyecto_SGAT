@@ -3,13 +3,14 @@ using Microsoft.AspNetCore.RateLimiting;
 using SGAT.Application.DTOs.Garantias;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Application.Services.Garantias;
+using SGAT.SGAT.Domain.Enums;
 using SGAT.Web.Security;
 using SGAT.Web.ViewModels.Garantias;
 
 namespace SGAT.Web.Controllers.Garantias;
 
 public sealed class SolicitudesGarantiaController(ConsultaGarantiasService consulta, IGestionGarantiasService gestion,
-    IGarantiasContexto contexto, IEnumerable<IEscritorInventarioGarantias> escritores) : GarantiasControllerBase(contexto)
+    IGarantiasContexto contexto) : GarantiasControllerBase(contexto)
 {
     [HttpGet, EnableRateLimiting(RateLimitPolicies.Search)]
     public async Task<IActionResult> Index([FromQuery] FiltroSolicitudesViewModel filtro, CancellationToken ct)
@@ -24,8 +25,10 @@ public sealed class SolicitudesGarantiaController(ConsultaGarantiasService consu
     public async Task<IActionResult> Details(int id, CancellationToken ct)
     {
         var ficha = await consulta.SolicitudAsync(id, ct);
-        return ficha is null ? NotFound()
-            : View(new DetalleSolicitudViewModel(ficha, await consulta.TecnicosAsync(ct), escritores.Any()));
+        if (ficha is null) return NotFound();
+        var reemplazos = ficha.Solicitud is { IdLoteProducto: int lote, Resumen: { Decision: CoberturaGarantiaEnum.APROBADA, FechaEntrega: null } }
+            ? await consulta.UnidadesParaReponerAsync(lote, ct, EstadoLoteProductoEnum.DISPONIBLE) : [];
+        return View(new DetalleSolicitudViewModel(ficha, await consulta.TecnicosAsync(ct), reemplazos));
     }
 
     [HttpGet]

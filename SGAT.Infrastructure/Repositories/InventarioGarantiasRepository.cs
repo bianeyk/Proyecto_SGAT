@@ -4,6 +4,7 @@ using SGAT.Application.DTOs.Paginacion;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Domain.Entities;
 using SGAT.Infrastructure.Data;
+using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Infrastructure.Repositories;
 
@@ -24,6 +25,9 @@ public sealed class InventarioGarantiasRepository(ApplicationDbContext context) 
             consulta = consulta.Where(l => l.SerialFabricante == filtro.SerialFabricante);
         if (filtro.Estado is { } estado)
             consulta = consulta.Where(l => l.Estado == estado);
+        if (filtro.SoloPropiasSinReclamo)
+            consulta = consulta.Where(l => l.EsIndividualizado && l.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL
+                && !l.GarantiasProveedor.AsQueryable().Any(ReclamosProveedor.Abierto));
 
         return PaginacionGarantias.ObtenerAsync(ProyectarLotes(consulta.OrderBy(l => l.IdLoteProducto)),
             filtro.Pagina, cancellationToken);

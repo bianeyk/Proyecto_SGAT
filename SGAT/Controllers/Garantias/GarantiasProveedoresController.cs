@@ -10,7 +10,7 @@ using SGAT.Web.ViewModels.Garantias;
 namespace SGAT.Web.Controllers.Garantias;
 
 public sealed class GarantiasProveedoresController(ConsultaGarantiasService consulta, IGestionGarantiasService gestion,
-    IGarantiasContexto contexto, IEnumerable<IEscritorInventarioGarantias> escritores) : GarantiasControllerBase(contexto)
+    IGarantiasContexto contexto) : GarantiasControllerBase(contexto)
 {
     [HttpGet, EnableRateLimiting(RateLimitPolicies.Search)]
     public async Task<IActionResult> Index([FromQuery] FiltroGarantiasViewModel filtro, CancellationToken ct)
@@ -31,7 +31,10 @@ public sealed class GarantiasProveedoresController(ConsultaGarantiasService cons
             : ConsultaGarantiasService.VigenciaProveedor(lote);
         var agrupado = ficha.Reclamo.ReferenciaEnvio is Guid referencia
             && (await consulta.ProveedoresAsync(new(ReferenciaEnvio: referencia, Pagina: new(1, 1)), ct)).TotalCount > 1;
-        return View(new DetalleProveedorViewModel(ficha, vigencia, escritores.Any(), agrupado));
+        return View(new DetalleProveedorViewModel(ficha, vigencia, agrupado, await consulta.DestinosAsync(ficha, ct),
+            ficha.Reclamo.Estado is EstadoGarantiaProveedorEnum.ENVIADO or EstadoGarantiaProveedorEnum.EN_PROCESO
+                ? await consulta.UnidadesParaReponerAsync(ficha.Reclamo.IdLoteProducto, ct, EstadoLoteProductoEnum.DISPONIBLE, EstadoLoteProductoEnum.EN_REVISION)
+                : []));
     }
 
     [HttpGet]
@@ -65,11 +68,6 @@ public sealed class GarantiasProveedoresController(ConsultaGarantiasService cons
     [HttpGet]
     public async Task<IActionResult> Grupo(int id, CancellationToken ct)
     {
-        if (!escritores.Any())
-        {
-            TempData["Error"] = "El despacho requiere la integración con Inventario.";
-            return RedirectToAction(nameof(Index));
-        }
         if (id <= 0) return BadRequest("Proveedor inválido.");
         var pendientes = await consulta.ProveedoresAsync(new(IdProveedor: id,
             Estado: EstadoGarantiaProveedorEnum.PENDIENTE_ENVIO, Pagina: new(1, 100)), ct);

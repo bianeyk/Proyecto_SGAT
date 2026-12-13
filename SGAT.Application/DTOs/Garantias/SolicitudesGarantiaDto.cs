@@ -98,7 +98,8 @@ public sealed record EventoGarantiaDto(DateTime Fecha, string Evento, string Usu
 
 // Obligaciones que siguen abiertas en lo que está vinculado a la solicitud.
 public sealed record VinculosSolicitudDto(
-    bool OrdenConResultado, bool OrdenEntregada, bool OrdenCerrada, bool ReclamoProveedorAbierto)
+    bool OrdenConResultado, bool OrdenEntregada, bool OrdenCerrada, bool ReclamoProveedorAbierto,
+    DestinoFisicoGarantiaProveedorEnum? UltimoDestino)
 {
     public bool SinPendientesDeOrden => OrdenConResultado && OrdenEntregada && OrdenCerrada;
 }

@@ -28,9 +28,5 @@ public interface IGestionGarantiasService
     Task RegistrarDiagnosticoAsync(int id, RegistrarDiagnosticoGarantiaDto diagnostico, CancellationToken cancellationToken = default);
     Task RegistrarResultadoAsync(int id, RegistrarResultadoGarantiaDto resultado, CancellationToken cancellationToken = default);
 
-    Task RegistrarDefectoAsync(RegistrarProductoDefectuosoDto defecto, CancellationToken cancellationToken = default);
-    Task IniciarRevisionAsync(RegistrarProductoDefectuosoDto unidad, CancellationToken cancellationToken = default);
-    Task RecuperarUnidadAsync(RegistrarProductoDefectuosoDto unidad, CancellationToken cancellationToken = default);
-    Task DarDeBajaAsync(RegistrarProductoDefectuosoDto unidad, CancellationToken cancellationToken = default);
     Task RegistrarCostosAtencionAsync(int idOrden, RegistrarCostosAtencionDto costos, CancellationToken cancellationToken = default);
 }

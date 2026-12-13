@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SGAT.Application.DTOs.Inventario;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Application.Interfaces.Transactions;
@@ -17,7 +18,7 @@ public sealed partial class GestionGarantiasService(
     IGarantiasRepository consultas, ICambiosGarantiasRepository cambios,
     IInventarioGarantiasRepository inventario, ITransactionManager transacciones,
     IAppLockManager bloqueos, IGarantiasContexto contexto,
-    IEnumerable<IEscritorInventarioGarantias> escritores,
+    IEscritorInventario escritor,
     ILogger<GestionGarantiasService> logger) : IGestionGarantiasService
 {
     private static readonly TimeZoneInfo ZonaColombia = TimeZoneInfo.FindSystemTimeZoneById("SA Pacific Standard Time");
@@ -25,9 +26,21 @@ public sealed partial class GestionGarantiasService(
     private string Actor => contexto.IdGestor ?? throw new UnauthorizedAccessException();
     internal static DateTime AhoraColombia() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ZonaColombia);
 
-    private IEscritorInventarioGarantias Escritor()
-        => escritores.SingleOrDefault() ?? throw new GarantiaOperacionException(
-            "La operación requiere el escritor compartido de Inventario. Aún no está disponible.");
+    // Toda unidad se mueve con el escritor de Inventario, en esta misma transacción (RF-INV-16).
+    private async Task MoverAsync(OperacionInventario operacion, IReadOnlyList<UnidadInventarioDto> unidades,
+        ContextoInventarioDto movimiento, CancellationToken ct)
+    {
+        try
+        {
+            await escritor.AplicarAsync(operacion, unidades, movimiento, ct);
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        {
+            logger.LogWarning(error, "Inventario rechazó una operación de Garantías.");
+            throw new GarantiaOperacionException(error.InnerException is DbException or DbUpdateException
+                ? "No se pudo confirmar la operación. Consulte el registro antes de reintentar." : error.Message);
+        }
+    }
 
     private Task<T> EjecutarAsync<T>(IEnumerable<string> recursos, Func<Task<T>> operacion, CancellationToken ct)
     {

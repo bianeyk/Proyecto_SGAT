@@ -34,15 +34,31 @@ public sealed record PaginacionGarantiasViewModel(int Pagina, int Total, Diction
 
 public sealed record ListadoGarantiasViewModel<T>(FiltroGarantiasViewModel Filtro, PagedResult<T> Resultado);
 public sealed record DetalleProveedorViewModel(GarantiaProveedorDetalleDto Detalle, VigenciaGarantiaDto Vigencia,
-    bool InventarioDisponible, bool EsEnvioAgrupado);
+    bool EsEnvioAgrupado, IReadOnlyList<DestinoFisicoGarantiaProveedorEnum> Destinos, IReadOnlyList<LoteGarantiasDto> Reemplazos);
 public sealed record DetalleUnidadGarantiaViewModel(LoteGarantiasDto Lote, PagedResult<MovimientoGarantiasDto> Movimientos,
-    PaginacionGarantiasViewModel Paginacion, bool InventarioDisponible);
+    PaginacionGarantiasViewModel Paginacion);
 public sealed record DetalleAtencionGarantiaViewModel(AtencionGarantiaDetalleDto Orden, decimal? NetoDocumentado);
 public sealed record DetalleClienteGarantiaViewModel(DetalleCoberturaDto Detalle, PaginacionGarantiasViewModel Paginacion);
 
 public sealed record GrupoEnvioGarantiasViewModel(int IdProveedor, Guid Operacion,
     IReadOnlyList<GarantiaProveedorResumenDto> Reclamos);
 public sealed record TransporteGrupoGarantiasViewModel(Guid Referencia, IReadOnlyList<GarantiaProveedorResumenDto> Reclamos);
+
+public static class GarantiaProveedorTexto
+{
+    public static string Texto(this DestinoFisicoGarantiaProveedorEnum destino) => destino switch
+    {
+        DestinoFisicoGarantiaProveedorEnum.RETORNO_LOCAL => "Se queda en el local, en revisión",
+        DestinoFisicoGarantiaProveedorEnum.DEVOLUCION_CLIENTE => "Vuelve al cliente",
+        DestinoFisicoGarantiaProveedorEnum.RETENCION_PROVEEDOR => "Se la quedó el proveedor",
+        DestinoFisicoGarantiaProveedorEnum.BAJA_DEFINITIVA => "Se da de baja",
+        _ => destino.ToString()
+    };
+
+    public static string Texto(this LoteGarantiasDto unidad)
+        => unidad.Serial + (unidad.SerialFabricante is { } fabrica ? $" · fábrica {fabrica}" : "")
+            + (unidad.Estado == EstadoLoteProductoEnum.EN_REVISION ? " · en revisión" : "");
+}
 
 public sealed class SeleccionEnvioGarantiasViewModel
 {

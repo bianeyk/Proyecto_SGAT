@@ -61,14 +61,27 @@ public sealed class CambiosGarantiasRepository(ApplicationDbContext context) : I
                     || s.OrdenServicio.IdEstadoServicio == EstadosServicioSistema.Cancelado,
                 s.OrdenServicio == null || s.OrdenServicio.FechaEntrega != null,
                 s.OrdenServicio == null || s.OrdenServicio.FechaCierreAdministrativo != null,
-                context.GarantiasProveedor.Any(g => g.IdSolicitudGarantia == idSolicitud
-                    && (g.Estado == EstadoGarantiaProveedorEnum.PENDIENTE_ENVIO
-                        || g.Estado == EstadoGarantiaProveedorEnum.ENVIADO
-                        || g.Estado == EstadoGarantiaProveedorEnum.EN_PROCESO))))
+                context.GarantiasProveedor.Where(g => g.IdSolicitudGarantia == idSolicitud).Any(ReclamosProveedor.Abierto),
+                context.GarantiasProveedor.Where(g => g.IdSolicitudGarantia == idSolicitud
+                    && g.Estado != EstadoGarantiaProveedorEnum.ANULADA)
+                    .OrderByDescending(g => g.IdGarantiaProveedor).Select(g => g.DestinoFisico).FirstOrDefault()))
             .SingleAsync(cancellationToken);
 
-    public Task<LoteProducto?> CargarLoteAsync(int id, CancellationToken cancellationToken = default)
-        => context.LotesProducto.FindAsync([id], cancellationToken).AsTask();
+    public async Task<IReadOnlyList<int>> UnidadesDeReclamosAsync(
+        IReadOnlyCollection<int> reclamos, CancellationToken cancellationToken = default)
+        => await context.GarantiasProveedor.AsNoTracking().Where(g => reclamos.Contains(g.IdGarantiaProveedor))
+            .Select(g => g.IdLoteProducto).ToListAsync(cancellationToken);
+
+    public Task<bool> EsReemplazoDeOtroReclamoAsync(int idLoteProducto, int idReclamo, CancellationToken cancellationToken = default)
+        => context.GarantiasProveedor.AsNoTracking().AnyAsync(g => g.IdLoteProductoReemplazo == idLoteProducto
+            && g.IdGarantiaProveedor != idReclamo, cancellationToken);
+
+    public async Task<bool> SalioEnOrdenAsync(int idLoteProducto, CancellationToken cancellationToken = default)
+        => await context.MovimientosInventario.AsNoTracking()
+            .Where(m => m.IdLoteProducto == idLoteProducto && (m.Tipo == TipoMovimientoEnum.VENTA
+                || m.Tipo == TipoMovimientoEnum.CONSUMO_SERVICIO || m.Tipo == TipoMovimientoEnum.SALIDA_REEMPLAZO_CLIENTE))
+            .OrderByDescending(m => m.IdMovimientoInventario).Select(m => (TipoMovimientoEnum?)m.Tipo)
+            .FirstOrDefaultAsync(cancellationToken) == TipoMovimientoEnum.CONSUMO_SERVICIO;
 
     public Task<OperacionGarantiaRegistrada?> BuscarOperacionAsync(string clave, CancellationToken cancellationToken = default)
         => context.Auditorias.AsNoTracking().Where(a => a.Modulo == "Garantias" && a.Observacion == clave)

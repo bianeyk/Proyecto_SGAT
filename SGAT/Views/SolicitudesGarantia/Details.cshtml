@@ -1,4 +1,5 @@
 @using SGAT.SGAT.Domain.Enums
+@using SGAT.Web.ViewModels.Garantias
 @model SGAT.Web.ViewModels.Garantias.DetalleSolicitudViewModel
 @{
     var s = Model.Ficha.Solicitud;
@@ -94,14 +95,21 @@
     }
     @if (s.TipoFacturado == "PRODUCTO")
     {
-        @if (Model.InventarioDisponible)
+        @if (Model.Reemplazos.Count > 0)
         {
             <details class="card card-body mb-3">
                 <summary class="fw-semibold">Entregar reemplazo y renovar garantía</summary>
                 <form asp-action="Reemplazo" asp-route-id="@r.IdSolicitudGarantia" method="post" class="mt-3">
                     <input type="hidden" name="Operacion" value="@Guid.NewGuid()" />
                     <input name="Version" type="hidden" value="@version" />
-                    <label for="reemplazo" class="form-label">Unidad de reemplazo</label><input class="form-control mb-2" id="reemplazo" name="IdLoteProductoReemplazo" type="number" min="1" required />
+                    <label for="reemplazo" class="form-label">Unidad de reemplazo</label>
+                    <select class="form-select mb-2" id="reemplazo" name="IdLoteProductoReemplazo" required>
+                        <option value="">Selecciona una unidad disponible</option>
+                        @foreach (var unidad in Model.Reemplazos)
+                        {
+                            <option value="@unidad.IdLoteProducto">@unidad.Texto()</option>
+                        }
+                    </select>
                     <label for="fechaReemplazo" class="form-label">Fecha y hora de entrega</label><input class="form-control mb-2" id="fechaReemplazo" name="FechaEntrega" type="datetime-local" required />
                     <label for="constanciaReemplazo" class="form-label">Quién recibe y constancia</label><input class="form-control mb-3" id="constanciaReemplazo" name="Constancia" maxlength="255" required />
                     <button class="btn btn-primary">Confirmar reemplazo</button>
@@ -110,7 +118,9 @@
         }
         else
         {
-            <p class="alert alert-info">El reemplazo de la unidad requiere la integración con Inventario.</p>
+            <p class="alert alert-info">@(s.IdLoteProducto is null
+                ? "La cobertura no tiene una unidad verificada, así que no se puede reemplazar."
+                : "No hay otra unidad disponible de este producto para entregar como reemplazo.")</p>
         }
     }
 }

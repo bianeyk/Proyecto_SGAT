@@ -21,7 +21,11 @@ public interface ICambiosGarantiasRepository
     Task<OrdenServicio?> BuscarOrdenAsync(string codigo, CancellationToken cancellationToken = default);
     Task<bool> OrdenVinculadaAsync(int idOrden, CancellationToken cancellationToken = default);
     Task<VinculosSolicitudDto> ConsultarVinculosAsync(int idSolicitud, CancellationToken cancellationToken = default);
-    Task<LoteProducto?> CargarLoteAsync(int id, CancellationToken cancellationToken = default);
+    // Las unidades de esos reclamos. Sirve para bloquearlas antes de leerlos.
+    Task<IReadOnlyList<int>> UnidadesDeReclamosAsync(IReadOnlyCollection<int> reclamos, CancellationToken cancellationToken = default);
+    Task<bool> EsReemplazoDeOtroReclamoAsync(int idLoteProducto, int idReclamo, CancellationToken cancellationToken = default);
+    // Si la unidad le llegó al cliente instalada en una orden, y no vendida.
+    Task<bool> SalioEnOrdenAsync(int idLoteProducto, CancellationToken cancellationToken = default);
     Task<OperacionGarantiaRegistrada?> BuscarOperacionAsync(string clave, CancellationToken cancellationToken = default);
     Task<int?> ObtenerEquipoOriginalAsync(int idOrden, CancellationToken cancellationToken = default);
     Task<bool> EquipoCorrespondeAsync(int idEquipo, int idCliente, CancellationToken cancellationToken = default);

@@ -1,4 +1,5 @@
 @using SGAT.SGAT.Domain.Enums
+@using SGAT.Web.ViewModels.Garantias
 @model SGAT.Web.ViewModels.Garantias.DetalleProveedorViewModel
 @{
     var g = Model.Detalle;
@@ -22,7 +23,7 @@
     <dt class="col-sm-4">Grupo y fecha de envío</dt><dd class="col-sm-8">@(r.ReferenciaEnvio?.ToString() ?? "—") · @(r.FechaEnvio?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
     <dt class="col-sm-4">Respuesta final</dt><dd class="col-sm-8">@(g.TipoResolucion?.ToString() ?? "—") · @(g.FechaRespuesta?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
     <dt class="col-sm-4">Recepción física</dt><dd class="col-sm-8">@(g.FechaRecepcion?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
-    <dt class="col-sm-4">Destino físico</dt><dd class="col-sm-8">@(g.DestinoFisico?.ToString() ?? "—") · @(g.FechaDestinoEfectivo?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+    <dt class="col-sm-4">Destino físico</dt><dd class="col-sm-8">@(g.DestinoFisico?.Texto() ?? "—") · @(g.FechaDestinoEfectivo?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
     <dt class="col-sm-4">Reemplazo</dt><dd class="col-sm-8">@(g.SerialReemplazo ?? "—")</dd>
     <dt class="col-sm-4">Transporte asignado</dt><dd class="col-sm-8">Envío @(g.Costos.CostoEnvio?.Cifra() ?? "sin dato") · Retorno @(g.Costos.CostoRetorno?.Cifra() ?? "sin dato")</dd>
     <dt class="col-sm-4">Recuperación documentada</dt><dd class="col-sm-8">@(g.Costos.ValorRecuperado?.Cifra() ?? "Sin dato") · @(g.Costos.ReferenciaDocumento ?? "—")</dd>
@@ -31,16 +32,9 @@
 {
     <a asp-action="Transporte" asp-route-referencia="@referencia" class="btn btn-outline-secondary mb-3">Distribuir transporte agrupado</a>
 }
-@if (!Model.InventarioDisponible)
-{
-    <div class="alert alert-info">El despacho, la recepción y el destino físico requieren la integración con Inventario.</div>
-}
 @if (r.Estado == EstadoGarantiaProveedorEnum.PENDIENTE_ENVIO)
 {
-    @if (Model.InventarioDisponible)
-    {
-        <a asp-action="Grupo" asp-route-id="@r.IdProveedor" class="btn btn-outline-primary mb-3">Agrupar envíos del proveedor</a>
-    }
+    <a asp-action="Grupo" asp-route-id="@r.IdProveedor" class="btn btn-outline-primary mb-3">Enviar al proveedor</a>
     <details class="card card-body mb-3">
         <summary class="fw-semibold">Anular reclamo</summary>
         <form asp-action="Anular" asp-route-id="@r.IdGarantiaProveedor" method="post" class="mt-3">
@@ -71,7 +65,15 @@
             <input name="Version" type="hidden" value="@version" />
             <div class="col-md-6"><label for="resolucion" class="form-label">Resolución</label><select name="TipoResolucion" id="resolucion" asp-items="Html.GetEnumSelectList<TipoResolucionGarantiaProveedorEnum>()" class="form-select" required><option value="">Seleccione</option></select></div>
             <div class="col-md-6"><label for="respuesta" class="form-label">Fecha y hora de respuesta</label><input id="respuesta" name="FechaRespuesta" type="datetime-local" class="form-control" required /></div>
-            <div class="col-md-6"><label for="unidadReemplazo" class="form-label">Unidad de reemplazo existente</label><input id="unidadReemplazo" name="IdLoteProductoReemplazo" type="number" min="1" class="form-control" /></div>
+            <div class="col-md-6"><label for="unidadReemplazo" class="form-label">Unidad nueva que entregó el proveedor</label>
+                <select id="unidadReemplazo" name="IdLoteProductoReemplazo" class="form-select">
+                    <option value="">Ninguna</option>
+                    @foreach (var unidad in Model.Reemplazos)
+                    {
+                        <option value="@unidad.IdLoteProducto">@unidad.Texto()</option>
+                    }
+                </select>
+                <div class="form-text">Solo si fue cambio físico. Antes, el Administrador la ingresa en <a asp-controller="Existencias" asp-action="Details" asp-route-id="@r.IdProducto">Existencias</a>.</div></div>
             <div class="col-md-6"><label for="documento" class="form-label">Documento de compensación</label><input id="documento" name="ReferenciaDocumentoCompensacion" maxlength="100" class="form-control" /></div>
             @if (!Model.EsEnvioAgrupado)
             {
@@ -84,7 +86,7 @@
         </form>
     </details>
 }
-@if (Model.InventarioDisponible && r.FechaEnvio.HasValue && g.FechaRecepcion is null && g.DestinoFisico is null)
+@if (r.FechaEnvio.HasValue && g.FechaRecepcion is null && g.DestinoFisico is null)
 {
     <details class="card card-body mb-3">
         <summary class="fw-semibold">Registrar recepción</summary>
@@ -97,7 +99,7 @@
         </form>
     </details>
 }
-@if (Model.InventarioDisponible && g.FechaRespuesta.HasValue && g.DestinoFisico is null)
+@if (r.FechaEnvio.HasValue && g.FechaRespuesta.HasValue && g.DestinoFisico is null)
 {
     <details class="card card-body mb-3">
         <summary class="fw-semibold">Registrar destino físico</summary>
@@ -105,7 +107,17 @@
             <input type="hidden" name="Operacion" value="@Guid.NewGuid()" />
             <input name="Version" type="hidden" value="@version" />
             <label for="destino" class="form-label">Destino</label>
-            <select id="destino" name="DestinoFisico" asp-items="Html.GetEnumSelectList<DestinoFisicoGarantiaProveedorEnum>()" class="form-select mb-2" required><option value="">Seleccione</option></select>
+            <select id="destino" name="DestinoFisico" class="form-select mb-2" required>
+                <option value="">Selecciona</option>
+                @foreach (var destino in Model.Destinos)
+                {
+                    <option value="@destino">@destino.Texto()</option>
+                }
+            </select>
+            @if (g.FechaRecepcion is null)
+            {
+                <p class="form-text">Si la unidad volvió, registra primero la recepción.</p>
+            }
             <label for="fechaDestino" class="form-label">Fecha y hora efectiva</label>
             <input id="fechaDestino" name="FechaDestinoEfectivo" class="form-control mb-3" type="datetime-local" required />
             <button class="btn btn-primary">Confirmar destino</button>

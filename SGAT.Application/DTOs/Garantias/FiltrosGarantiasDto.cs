@@ -24,7 +24,7 @@ public sealed record FiltroGarantiasClienteDto(
 public sealed record FiltroLotesGarantiasDto(
     int? IdProducto = null, int? IdProveedor = null, string? Serial = null,
     string? SerialFabricante = null, EstadoLoteProductoEnum? Estado = null,
-    PaginaGarantiasDto? Pagina = null);
+    PaginaGarantiasDto? Pagina = null, bool SoloPropiasSinReclamo = false);
 
 public sealed record FiltroMovimientosGarantiasDto(
     int? IdLoteProducto = null, int? IdProducto = null, int? IdProveedor = null,

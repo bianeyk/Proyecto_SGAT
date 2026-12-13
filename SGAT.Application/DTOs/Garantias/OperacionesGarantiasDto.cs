@@ -114,13 +114,6 @@ public sealed record RegistrarReemplazoGarantiaDto : CambioVersionadoGarantiaDto
     [Required, StringLength(255)] public string Constancia { get; init; } = string.Empty;
 }
 
-public sealed record RegistrarProductoDefectuosoDto : CambioVersionadoGarantiaDto
-{
-    public Guid Operacion { get; init; }
-    [Range(1, int.MaxValue)] public int IdLoteProducto { get; init; }
-    [Required, StringLength(255)] public string Motivo { get; init; } = string.Empty;
-}
-
 public sealed record RegistrarCostosAtencionDto : CambioVersionadoGarantiaDto
 {
     public decimal? CostoManoObraInterna { get; init; }
