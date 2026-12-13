@@ -133,7 +133,7 @@ namespace SGAT.Application.Services
             producto.StockMinimo = dto.StockMinimo;
             producto.Activo = dto.Activo;
 
-            _productoRepo.Update(producto);
+            // Ya está rastreado: solo se guarda lo que cambió. Update escribiría también las existencias.
             try
             {
                 await _productoRepo.SaveChangesAsync();
@@ -153,7 +153,7 @@ namespace SGAT.Application.Services
                 ?? throw new KeyNotFoundException($"Producto {id} no encontrado.");
 
             producto.Activo = !producto.Activo;
-            _productoRepo.Update(producto);
+            // Ya está rastreado: solo se guarda lo que cambió. Update escribiría también las existencias.
             return await _productoRepo.SaveChangesAsync();
         }
 
