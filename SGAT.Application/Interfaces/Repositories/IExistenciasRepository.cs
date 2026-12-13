@@ -11,5 +11,7 @@ public interface IExistenciasRepository
     Task<ResumenExistenciasDto> ResumenAsync(DateTime hoy, DateTime limite, CancellationToken cancellationToken);
     Task<ExistenciaProductoDto?> ProductoAsync(int idProducto, DateTime hoy, DateTime limite, CancellationToken cancellationToken);
     Task<PagedResult<UnidadExistenciaDto>> UnidadesAsync(FiltroProductoExistenciasDto filtro, CancellationToken cancellationToken);
+    // Con sus movimientos, del más nuevo al más viejo.
+    Task<UnidadInventarioDetalleDto?> UnidadAsync(int idLoteProducto, CancellationToken cancellationToken);
     Task<PagedResult<MovimientoExistenciaDto>> MovimientosAsync(FiltroProductoExistenciasDto filtro, CancellationToken cancellationToken);
 }

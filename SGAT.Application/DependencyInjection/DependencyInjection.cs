@@ -28,6 +28,7 @@ namespace SGAT.Application.DependencyInjection
             services.AddScoped<IVentaUnidades, Services.Inventario.VentaUnidades>();
             services.AddScoped<IRepuestosOrden, Services.Inventario.RepuestosOrden>();
             services.AddScoped<IExistenciasService, Services.Inventario.ExistenciasService>();
+            services.AddScoped<IUnidadesInventarioService, Services.Inventario.UnidadesInventarioService>();
             services.AddScoped<IProveedorService, ProveedorService>();
             services.AddScoped<IGestionGarantiasService, GestionGarantiasService>();
             services.AddScoped<ConsultaGarantiasService>();

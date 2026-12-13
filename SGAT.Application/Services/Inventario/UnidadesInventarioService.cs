@@ -1,0 +1,130 @@
+using System.Data.Common;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using SGAT.Application.DTOs.Inventario;
+using SGAT.Application.Interfaces.Repositories;
+using SGAT.Application.Interfaces.Services;
+using SGAT.Application.Interfaces.Transactions;
+using SGAT.Domain.Entities;
+using SGAT.SGAT.Domain.Enums;
+
+namespace SGAT.Application.Services.Inventario;
+
+public sealed class UnidadesInventarioService(
+    IExistenciasRepository existencias, IInventarioRepository inventario, IEscritorInventario escritor,
+    ITransactionManager transacciones, IAppLockManager bloqueos, IFechaServidorService fechaServidor) : IUnidadesInventarioService
+{
+    private const int MaximoMotivo = 180;
+
+    public Task<UnidadInventarioDetalleDto?> ObtenerAsync(int id, CancellationToken cancellationToken) =>
+        existencias.UnidadAsync(id, cancellationToken);
+
+    public async Task CambiarAsync(CambiarUnidadDto dto, string idUsuario, CancellationToken cancellationToken)
+    {
+        var operacion = AccionesUnidad.Operacion(dto.Accion);
+        var motivo = Validar(dto.Operacion, idUsuario, dto.Motivo);
+        await using var transaccion = await transacciones.BeginTransactionAsync();
+        // El mismo bloqueo que usa Garantías para esta unidad. Va antes que el del producto, que toma el escritor.
+        await bloqueos.TomarAsync($"garantias:lote:{dto.IdLoteProducto}");
+        var unidad = await existencias.UnidadAsync(dto.IdLoteProducto, cancellationToken)
+            ?? throw new KeyNotFoundException("Unidad no encontrada.");
+        if (await YaAplicadoAsync(dto, unidad, cancellationToken)) return;
+        if (Convert.ToBase64String(unidad.Version) != dto.Version)
+            throw new InvalidOperationException("La unidad cambió mientras la revisabas. Mira cómo quedó y decide de nuevo.");
+        if (!AccionesUnidad.Permitidas(unidad).Contains(dto.Accion))
+            throw new InvalidOperationException(unidad.ReclamoAbierto
+                ? "La unidad tiene un reclamo abierto con el proveedor. Resuélvelo antes."
+                : "La unidad no admite ese cambio en su estado actual.");
+
+        if (dto.Accion == AccionUnidad.Reincorporar) await ExigirPiezaUnicaAsync(unidad, cancellationToken);
+        if (dto.Accion == AccionUnidad.IniciarRevision) await RegistrarRevisionAsync(dto, motivo, idUsuario, cancellationToken);
+        await GuardarAsync(() => escritor.AplicarAsync(operacion, [new(dto.IdLoteProducto)],
+            new(dto.Operacion, idUsuario, Compensa(dto.Accion, unidad) + motivo), cancellationToken));
+        await transaccion.CommitAsync();
+    }
+
+    private async Task<bool> YaAplicadoAsync(
+        CambiarUnidadDto dto, UnidadInventarioDetalleDto unidad, CancellationToken cancellationToken)
+    {
+        if (dto.Accion == AccionUnidad.IniciarRevision) return unidad.Revision?.Operacion == dto.Operacion;
+        var previos = await inventario.MovimientosDeAsync(dto.Operacion, cancellationToken);
+        if (previos.Count == 0) return false;
+        var esperado = TransicionUnidad.De(AccionesUnidad.Operacion(dto.Accion)).Movimiento;
+        return previos.All(m => m.IdLoteProducto == dto.IdLoteProducto && m.Tipo == esperado)
+            ? true
+            : throw new InvalidOperationException("Este cambio ya se registró con otros datos. Recarga la página.");
+    }
+
+    // Mientras estuvo de baja, la misma pieza pudo registrarse como otra unidad.
+    private async Task ExigirPiezaUnicaAsync(UnidadInventarioDetalleDto unidad, CancellationToken cancellationToken)
+    {
+        if (unidad.SerialFabricante is not { } serial) return;
+        await bloqueos.TomarAsync(BloqueoOrden.Producto(unidad.IdProducto));
+        if (await inventario.SerialPropioAsync(unidad.IdProducto, [serial], cancellationToken) is not null)
+            throw new InvalidOperationException($"El serial de fábrica {serial} ya está en el inventario, en otra unidad.");
+    }
+
+    // Deja escrito qué movimiento corrige. El original no se toca (RF-INV-15).
+    private static string Compensa(AccionUnidad accion, UnidadInventarioDetalleDto unidad) =>
+        accion == AccionUnidad.Reincorporar && unidad.Movimientos.FirstOrDefault() is { } original
+            ? $"Corrige el movimiento {original.Id} del {original.Fecha:dd/MM/yyyy}. "
+            : "";
+
+    private async Task RegistrarRevisionAsync(
+        CambiarUnidadDto dto, string motivo, string idUsuario, CancellationToken cancellationToken) =>
+        inventario.Agregar(new Auditoria
+        {
+            Tabla = "LotesProducto", RegistroId = dto.IdLoteProducto, IdUsuario = idUsuario, Modulo = "Inventario",
+            Accion = AccionAuditoriaEnum.UPDATE, Observacion = "Revisión de unidad",
+            CreatedAt = await fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken),
+            ValoresAnteriores = JsonSerializer.Serialize(new { Estado = nameof(EstadoLoteProductoEnum.DEFECTUOSO) }),
+            ValoresNuevos = JsonSerializer.Serialize(new
+            { Evento = "Revisión", Detalle = motivo, Estado = nameof(EstadoLoteProductoEnum.EN_REVISION), dto.Operacion })
+        });
+
+    public async Task<IReadOnlyList<int>> IngresarAsync(
+        IngresoPropioDto dto, string idUsuario, CancellationToken cancellationToken)
+    {
+        var motivo = Validar(dto.Operacion, idUsuario, dto.Motivo);
+        if (dto.CostoUnitario == 0 && !dto.ConfirmaCostoCero)
+            throw new ArgumentException("Escribe el costo, o confirma que de verdad es cero.");
+        IReadOnlyList<int> creadas = [];
+        await using var transaccion = await transacciones.BeginTransactionAsync();
+        await GuardarAsync(async () => creadas = await escritor.IngresarPropiasAsync(
+            new(dto.IdProducto, dto.Cantidad, dto.CostoUnitario, dto.SerialesFabricante),
+            new(dto.Operacion, idUsuario, $"{Texto(dto.Origen)}. {motivo}"), cancellationToken));
+        await transaccion.CommitAsync();
+        return creadas;
+    }
+
+    private static string Texto(OrigenIngreso origen) => origen switch
+    {
+        OrigenIngreso.Recuperacion => "Recuperación",
+        OrigenIngreso.Retoma => "Retoma",
+        OrigenIngreso.Desarme => "Desarme",
+        _ => throw new ArgumentException("Selecciona de dónde viene la unidad.")
+    };
+
+    private static string Validar(Guid operacion, string idUsuario, string? motivo)
+    {
+        if (operacion == Guid.Empty || string.IsNullOrWhiteSpace(idUsuario))
+            throw new ArgumentException("No se pudo identificar la operación. Vuelve a abrir el formulario.");
+        var texto = TextNormalization.CollapseOptional(motivo) ?? throw new ArgumentException("Escribe el motivo.");
+        return texto.Length <= MaximoMotivo
+            ? texto
+            : throw new ArgumentException($"El motivo no puede superar {MaximoMotivo} caracteres.");
+    }
+
+    private static async Task GuardarAsync(Func<Task> guardar)
+    {
+        try
+        {
+            await guardar();
+        }
+        // El texto original es técnico y viene en inglés: no es para el usuario.
+        catch (Exception ex) when (ex is DbUpdateException or DbException or InvalidOperationException { InnerException: DbException or DbUpdateException })
+        {
+            throw new InvalidOperationException("Otra persona cambió estos datos. Recarga la página e inténtalo de nuevo.", ex);
+        }
+    }
+}

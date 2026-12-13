@@ -1,18 +1,26 @@
 namespace SGAT.Application.DTOs.Inventario;
 
-// Operaciones sobre unidades que ya existen. El ingreso por compra tiene su propio método.
+// Operaciones sobre unidades que ya existen. Los ingresos tienen su propio método.
 public enum OperacionInventario
 {
     Reservar,
     LiberarReserva,
     ConsumirEnOrden,
     BloquearDefecto,
-    EntregarVenta
+    EntregarVenta,
+    BloquearDisponible,
+    IniciarRevision,
+    Recuperar,
+    DarDeBaja,
+    AjustarSalida,
+    Reincorporar
 }
 
 // Operacion identifica una sola llamada: repetirla con los mismos datos no vuelve a mover nada.
 // Usuario es el id del usuario, no su nombre.
-public sealed record ContextoInventarioDto(Guid Operacion, string Usuario, string Motivo, int? IdOrdenServicio = null);
+// Un AJUSTE_SALIDA con proveedor es la anulación de la compra de esa unidad. Sin proveedor, es una corrección suelta.
+public sealed record ContextoInventarioDto(
+    Guid Operacion, string Usuario, string Motivo, int? IdOrdenServicio = null, int? IdProveedor = null);
 
 // En una venta cada unidad tiene su propia línea de factura.
 public sealed record UnidadInventarioDto(int IdLoteProducto, int? IdFacturaDetalle = null);
@@ -20,6 +28,10 @@ public sealed record UnidadInventarioDto(int IdLoteProducto, int? IdFacturaDetal
 // Una línea de una compra ya guardada. Los seriales de fábrica son opcionales y van en el orden de las unidades.
 public sealed record UnidadesCompradasDto(
     int IdCompraDetalle, int GarantiaProveedorDias, DateTime FechaIngreso, IReadOnlyList<string?>? SerialesFabricante = null);
+
+// Unidades propias que no vienen de un proveedor. Entran en revisión, sin sumar existencias.
+public sealed record UnidadesPropiasDto(
+    int IdProducto, int Cantidad, decimal CostoUnitario, IReadOnlyList<string?> SerialesFabricante);
 
 // La línea como está en la base. De aquí salen producto, cantidad y costo.
 public sealed record DetalleCompraDto(

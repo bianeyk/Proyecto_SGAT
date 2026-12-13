@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SGAT.Application.DTOs.Inventario;
 using SGAT.Application.DTOs.Paginacion;
@@ -28,6 +29,10 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
         l.EsIndividualizado && l.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL
         && l.Custodia == CustodiaLoteProductoEnum.LOCAL && l.Estado == EstadoLoteProductoEnum.RESERVADO;
 
+    private static readonly Expression<Func<LoteProducto, bool>> EstaPorDecidir = l =>
+        l.EsIndividualizado && l.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL && l.Custodia == CustodiaLoteProductoEnum.LOCAL
+        && (l.Estado == EstadoLoteProductoEnum.DEFECTUOSO || l.Estado == EstadoLoteProductoEnum.EN_REVISION);
+
     public async Task<PagedResult<ExistenciaProductoDto>> ConsultarAsync(
         FiltroExistenciasDto filtro, DateTime hoy, DateTime limite, CancellationToken cancellationToken)
     {
@@ -52,7 +57,8 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
         Task<int> Contar(SituacionExistencias situacion) =>
             EnSituacion(Visibles(hoy, limite), situacion).CountAsync(cancellationToken);
         return new(disponible, total - disponible, await Contar(SituacionExistencias.StockBajo),
-            await Contar(SituacionExistencias.ConDiferencias), await Contar(SituacionExistencias.GarantiaPorVencer));
+            await Contar(SituacionExistencias.ConDiferencias), await Contar(SituacionExistencias.GarantiaPorVencer),
+            await Contar(SituacionExistencias.PorDecidir));
     }
 
     public Task<ExistenciaProductoDto?> ProductoAsync(
@@ -74,6 +80,7 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
             UnidadesReservadas = p.Lotes.AsQueryable().Count(EsReservada),
             PorVencer = p.Lotes.AsQueryable().Where(EsPropia)
                 .Count(l => l.FechaFinGarantiaProveedor >= hoy && l.FechaFinGarantiaProveedor < limite),
+            PorDecidir = p.Lotes.AsQueryable().Count(EstaPorDecidir),
             ValorDisponible = p.Lotes.AsQueryable().Where(EsDisponible).Sum(l => l.CostoUnitario),
             ValorNoDisponible = p.Lotes.AsQueryable().Where(EsPropia).Sum(l => l.CostoUnitario)
                 - p.Lotes.AsQueryable().Where(EsDisponible).Sum(l => l.CostoUnitario)
@@ -87,6 +94,7 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
         SituacionExistencias.ConDiferencias => consulta.Where(p =>
             p.Actual != p.UnidadesActuales || p.Reservado != p.UnidadesReservadas),
         SituacionExistencias.GarantiaPorVencer => consulta.Where(p => p.PorVencer > 0),
+        SituacionExistencias.PorDecidir => consulta.Where(p => p.PorDecidir > 0),
         _ => consulta
     };
 
@@ -104,7 +112,7 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
             TotalCount = total,
             Items = await consulta.OrderBy(l => l.FechaIngreso).ThenBy(l => l.IdLoteProducto)
                 .Skip((PaginacionHelper.PaginaExistente(filtro.PaginaUnidades, total) - 1) * Tamano).Take(Tamano)
-                .Select(l => new UnidadExistenciaDto(l.Serial, l.SerialFabricante, l.Estado, l.Custodia, l.FechaIngreso,
+                .Select(l => new UnidadExistenciaDto(l.IdLoteProducto, l.Serial, l.SerialFabricante, l.Estado, l.Custodia, l.FechaIngreso,
                     l.FechaFinGarantiaProveedor, l.CostoUnitario, l.CompraDetalle == null ? null : (int?)l.CompraDetalle.IdCompra))
                 .ToListAsync(cancellationToken)
         };
@@ -125,14 +133,53 @@ public sealed class ExistenciasRepository(ApplicationDbContext context) : IExist
             TotalCount = total,
             Items = await consulta.OrderByDescending(m => m.IdMovimientoInventario)
                 .Skip((PaginacionHelper.PaginaExistente(filtro.PaginaMovimientos, total) - 1) * Tamano).Take(Tamano)
-                .Select(m => new MovimientoExistenciaDto(m.CreatedAt, m.Tipo, m.LoteProducto!.Serial, m.Cantidad,
-                    m.StockAnterior, m.StockNuevo, m.CostoUnitarioAplicado,
-                    m.Usuario == null ? null : m.Usuario.NombreCompleto == "" ? m.Usuario.UserName : m.Usuario.NombreCompleto,
-                    m.Observacion,
-                    m.Tipo == TipoMovimientoEnum.COMPRA ? (int?)m.LoteProducto.CompraDetalle!.IdCompra : null,
-                    (int?)m.FacturaDetalle!.IdFactura, m.FacturaDetalle.Factura.NumeroFactura,
-                    m.IdOrdenServicio, m.OrdenServicio!.Codigo))
-                .ToListAsync(cancellationToken)
+                .Select(AMovimiento).ToListAsync(cancellationToken)
         };
+    }
+
+    // Con proveedor: entró por una compra o salió al anularla.
+    private static readonly Expression<Func<MovimientoInventario, MovimientoExistenciaDto>> AMovimiento = m =>
+        new MovimientoExistenciaDto(m.IdMovimientoInventario, m.CreatedAt, m.Tipo, m.LoteProducto!.Serial, m.Cantidad,
+            m.StockAnterior, m.StockNuevo, m.CostoUnitarioAplicado,
+            m.Usuario == null ? null : m.Usuario.NombreCompleto == "" ? m.Usuario.UserName : m.Usuario.NombreCompleto,
+            m.Observacion,
+            m.Tipo == TipoMovimientoEnum.COMPRA || (m.Tipo == TipoMovimientoEnum.AJUSTE_SALIDA && m.IdProveedor != null)
+                ? (int?)m.LoteProducto.CompraDetalle!.IdCompra : null,
+            (int?)m.FacturaDetalle!.IdFactura, m.FacturaDetalle.Factura.NumeroFactura,
+            m.IdOrdenServicio, m.OrdenServicio!.Codigo);
+
+    public async Task<UnidadInventarioDetalleDto?> UnidadAsync(int idLoteProducto, CancellationToken cancellationToken)
+    {
+        var movimientos = context.MovimientosInventario.AsNoTracking().Where(m => m.IdLoteProducto == idLoteProducto);
+        var unidad = await context.LotesProducto.AsNoTracking().Where(l => l.IdLoteProducto == idLoteProducto)
+            .Select(l => new UnidadInventarioDetalleDto
+            {
+                IdLoteProducto = l.IdLoteProducto, IdProducto = l.IdProducto, Producto = l.Producto.Nombre, Serial = l.Serial,
+                SerialFabricante = l.SerialFabricante, EsIndividualizado = l.EsIndividualizado, Estado = l.Estado,
+                Propiedad = l.Propiedad, Custodia = l.Custodia, FechaIngreso = l.FechaIngreso,
+                FinGarantiaProveedor = l.FechaFinGarantiaProveedor, Costo = l.CostoUnitario, Origen = l.Observaciones, Version = l.Version,
+                IdCompra = l.CompraDetalle == null ? null : (int?)l.CompraDetalle.IdCompra,
+                ReclamoAbierto = l.GarantiasProveedor.AsQueryable().Any(ReclamosProveedor.Abierto),
+                CompraAnulada = movimientos.Any(m => m.Tipo == TipoMovimientoEnum.AJUSTE_SALIDA && m.IdProveedor != null)
+            }).SingleOrDefaultAsync(cancellationToken);
+        return unidad is null ? null : unidad with
+        {
+            Movimientos = await movimientos.OrderByDescending(m => m.IdMovimientoInventario).Select(AMovimiento).ToListAsync(cancellationToken),
+            Revision = await RevisionAsync(idLoteProducto, cancellationToken)
+        };
+    }
+
+    private async Task<RevisionUnidadDto?> RevisionAsync(int idLoteProducto, CancellationToken cancellationToken)
+    {
+        var registro = await context.Auditorias.AsNoTracking()
+            .Where(a => a.Tabla == "LotesProducto" && a.RegistroId == idLoteProducto && a.Modulo == "Inventario")
+            .OrderByDescending(a => a.IdAuditoria)
+            .Select(a => new { a.CreatedAt, Usuario = a.Usuario.NombreCompleto == "" ? a.Usuario.UserName! : a.Usuario.NombreCompleto, a.ValoresNuevos })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (registro is null) return null;
+        using var datos = JsonDocument.Parse(registro.ValoresNuevos ?? "{}");
+        return new(registro.CreatedAt, registro.Usuario,
+            datos.RootElement.TryGetProperty("Detalle", out var detalle) ? detalle.GetString() : null,
+            datos.RootElement.TryGetProperty("Operacion", out var operacion) && operacion.TryGetGuid(out var clave) ? clave : null);
     }
 }

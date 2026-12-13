@@ -21,19 +21,20 @@ public sealed partial class EscritorInventario(
         var ids = unidades.Select(u => u.IdLoteProducto).ToList();
         var productos = await BloquearYCargarAsync(
             await inventario.ProductosDeAsync(ids, cancellationToken), cancellationToken);
-        if (await YaAplicadaAsync(transicion.Movimiento, unidades, contexto, cancellationToken)) return;
+        if (transicion.Movimiento is { } previo && await YaAplicadaAsync(previo, unidades, contexto, cancellationToken)) return;
 
         var cargadas = (await inventario.CargarUnidadesAsync(ids, cancellationToken)).ToDictionary(u => u.IdLoteProducto);
         if (cargadas.Count != ids.Count) throw new InvalidOperationException("Alguna de las unidades no existe.");
         await ExigirSaldosAsync(productos.Values, cancellationToken);
-        if (operacion != OperacionInventario.Reservar) await ExigirReservaPropiaAsync(unidades, contexto, cancellationToken);
+        if (transicion.ParteDeReserva) await ExigirReservaPropiaAsync(unidades, contexto, cancellationToken);
 
         for (var i = 0; i < unidades.Count; i++)
         {
             var unidad = cargadas[unidades[i].IdLoteProducto];
             var producto = productos[unidad.IdProducto];
             CambiarEstado(unidad, producto, transicion);
-            var movimiento = NuevoMovimiento(transicion.Movimiento, contexto, i + 1);
+            if (transicion.Movimiento is not { } tipo) continue;
+            var movimiento = NuevoMovimiento(tipo, contexto, i + 1);
             movimiento.IdFacturaDetalle = unidades[i].IdFacturaDetalle;
             Registrar(movimiento, unidad, producto, (transicion.Actual, transicion.Reservado));
         }
@@ -42,22 +43,22 @@ public sealed partial class EscritorInventario(
 
     private static void CambiarEstado(LoteProducto unidad, Producto producto, TransicionUnidad transicion)
     {
-        if (!unidad.EsIndividualizado || unidad.Estado != transicion.Desde
-            || unidad.Propiedad != PropiedadLoteProductoEnum.DEL_LOCAL || unidad.Custodia != CustodiaLoteProductoEnum.LOCAL)
+        if (!unidad.EsIndividualizado || unidad.Estado is not { } actual || !transicion.Desde.Contains(actual)
+            || unidad.Propiedad != PropiedadLoteProductoEnum.DEL_LOCAL || unidad.Custodia != TransicionUnidad.CustodiaDe(actual))
             throw new InvalidOperationException(
-                $"La unidad {unidad.Serial ?? unidad.NumeroLote} de {producto.Nombre} no está {transicion.Desde}. Recarga la página.");
+                $"La unidad {unidad.Serial ?? unidad.NumeroLote} de {producto.Nombre} no está {string.Join(" o ", transicion.Desde)}. Recarga la página.");
 
         unidad.Estado = transicion.Hasta;
         unidad.CantidadDisponible = transicion.Hasta == EstadoLoteProductoEnum.DISPONIBLE ? 1 : 0;
-        if (!transicion.SaleAlCliente) return;
-        unidad.Custodia = CustodiaLoteProductoEnum.CLIENTE;
-        unidad.Propiedad = PropiedadLoteProductoEnum.DEL_CLIENTE;
+        unidad.Custodia = TransicionUnidad.CustodiaDe(transicion.Hasta);
+        if (unidad.Custodia == CustodiaLoteProductoEnum.CLIENTE) unidad.Propiedad = PropiedadLoteProductoEnum.DEL_CLIENTE;
     }
 
     private static MovimientoInventario NuevoMovimiento(TipoMovimientoEnum tipo, ContextoInventarioDto contexto, int linea) => new()
     {
         Tipo = tipo, Cantidad = 1, IdUsuario = contexto.Usuario, IdOrdenServicio = contexto.IdOrdenServicio,
-        IdOperacion = contexto.Operacion, NumeroLinea = linea, Observacion = contexto.Motivo.Trim()
+        IdProveedor = contexto.IdProveedor, IdOperacion = contexto.Operacion, NumeroLinea = linea,
+        Observacion = contexto.Motivo.Trim()
     };
 
     // Saldo y movimiento se anotan juntos, para que el kardex siempre explique el saldo.
@@ -131,9 +132,11 @@ public sealed partial class EscritorInventario(
         {
             OperacionInventario.ConsumirEnOrden => conOrden,
             OperacionInventario.EntregarVenta => conFactura && !conOrden,
-            _ => conOrden || conFactura
+            OperacionInventario.Reservar or OperacionInventario.LiberarReserva or OperacionInventario.BloquearDefecto =>
+                conOrden || conFactura,
+            _ => !conOrden && unidades.All(u => u.IdFacturaDetalle is null)
         };
-        if (!valida) throw new ArgumentException("Indica la orden o la línea de factura de cada unidad.");
+        if (!valida) throw new ArgumentException("La orden o la factura indicada no corresponde a la operación.");
     }
 
     private static void ValidarContexto(ContextoInventarioDto contexto)

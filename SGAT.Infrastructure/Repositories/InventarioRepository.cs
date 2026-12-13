@@ -80,7 +80,16 @@ public sealed class InventarioRepository(ApplicationDbContext context) : IInvent
         await context.MovimientosInventario.AsNoTracking().Include(m => m.LoteProducto)
             .Where(m => m.IdOperacion == operacion).OrderBy(m => m.NumeroLinea).ToListAsync(cancellationToken);
 
+    public Task<string?> SerialPropioAsync(
+        int idProducto, IReadOnlyCollection<string> seriales, CancellationToken cancellationToken) =>
+        context.LotesProducto.AsNoTracking()
+            .Where(l => l.IdProducto == idProducto && l.SerialFabricante != null && seriales.Contains(l.SerialFabricante)
+                && l.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL && l.Estado != EstadoLoteProductoEnum.BAJA)
+            .Select(l => l.SerialFabricante).FirstOrDefaultAsync(cancellationToken);
+
     public void Agregar(MovimientoInventario movimiento) => context.MovimientosInventario.Add(movimiento);
+
+    public void Agregar(Auditoria registro) => context.Auditorias.Add(registro);
 
     public Task GuardarAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
 }

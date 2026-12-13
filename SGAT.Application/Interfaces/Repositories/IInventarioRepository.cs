@@ -17,6 +17,9 @@ public interface IInventarioRepository
     Task<IReadOnlyList<ReservaUnidadDto>> ReservasDeAsync(IReadOnlyCollection<int> unidades, CancellationToken cancellationToken);
     // Los movimientos de una operación, en orden y con su unidad.
     Task<IReadOnlyList<MovimientoInventario>> MovimientosDeAsync(Guid operacion, CancellationToken cancellationToken);
+    // El primer serial de fábrica que ya tenga una unidad propia que no esté dada de baja.
+    Task<string?> SerialPropioAsync(int idProducto, IReadOnlyCollection<string> seriales, CancellationToken cancellationToken);
     void Agregar(MovimientoInventario movimiento);
+    void Agregar(Auditoria registro);
     Task GuardarAsync(CancellationToken cancellationToken);
 }

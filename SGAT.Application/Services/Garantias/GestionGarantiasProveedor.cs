@@ -36,6 +36,7 @@ public sealed partial class GestionGarantiasService
         Exigir(fecha.Date >= lote.FechaIngreso.Date, "La detección no puede preceder al ingreso del lote.");
         Exigir(fecha.Date == AhoraColombia().Date || !string.IsNullOrWhiteSpace(dto.JustificacionDeteccionRetrospectiva),
             "Justifique la detección retrospectiva.");
+        Exigir(lote.Estado != EstadoLoteProductoEnum.BAJA, "La unidad está dada de baja y no admite un reclamo.");
         Exigir(!await consultas.TieneReclamoAbiertoAsync(lote.IdLoteProducto, ct), "La unidad ya tiene un reclamo abierto.");
         await ValidarOrigenAsync(dto, lote, ct);
         return lote.IdProveedor.GetValueOrDefault();

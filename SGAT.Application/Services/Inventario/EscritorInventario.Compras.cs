@@ -53,15 +53,15 @@ public sealed partial class EscritorInventario
         {
             IdProducto = detalle.IdProducto, IdCompraDetalle = detalle.IdCompraDetalle,
             NumeroLote = $"C{detalle.IdCompraDetalle}-{i + 1}", Serial = internos.Dequeue(),
-            SerialFabricante = DeFabrica(linea, i), EsIndividualizado = true, CantidadInicial = 1, CantidadDisponible = 1,
+            SerialFabricante = DeFabrica(linea.SerialesFabricante, i), EsIndividualizado = true, CantidadInicial = 1, CantidadDisponible = 1,
             Estado = EstadoLoteProductoEnum.DISPONIBLE, Propiedad = PropiedadLoteProductoEnum.DEL_LOCAL,
             Custodia = CustodiaLoteProductoEnum.LOCAL, CostoUnitario = detalle.CostoUnitario,
             GarantiaProveedorDias = linea.GarantiaProveedorDias, FechaIngreso = linea.FechaIngreso
         });
 
-    private static string? DeFabrica(UnidadesCompradasDto linea, int indice)
+    private static string? DeFabrica(IReadOnlyList<string?>? lista, int indice)
     {
-        var serial = linea.SerialesFabricante is { } lista && indice < lista.Count ? lista[indice]?.Trim() : null;
+        var serial = lista is not null && indice < lista.Count ? lista[indice]?.Trim() : null;
         return string.IsNullOrEmpty(serial) ? null : serial;
     }
 
@@ -72,7 +72,7 @@ public sealed partial class EscritorInventario
         var previos = await inventario.MovimientosDeAsync(contexto.Operacion, cancellationToken);
         if (previos.Count == 0) return null;
         var esperadas = lineas.SelectMany(l => Enumerable.Range(0, detalles[l.IdCompraDetalle].Cantidad)
-            .Select(i => ((int?)l.IdCompraDetalle, l.GarantiaProveedorDias, l.FechaIngreso.Date, DeFabrica(l, i))));
+            .Select(i => ((int?)l.IdCompraDetalle, l.GarantiaProveedorDias, l.FechaIngreso.Date, DeFabrica(l.SerialesFabricante, i))));
         var registradas = previos.Select(m => (m.LoteProducto?.IdCompraDetalle, m.LoteProducto?.GarantiaProveedorDias ?? -1,
             m.LoteProducto?.FechaIngreso.Date ?? default, m.LoteProducto?.SerialFabricante));
         return previos.All(m => m.Tipo == TipoMovimientoEnum.COMPRA) && registradas.SequenceEqual(esperadas)

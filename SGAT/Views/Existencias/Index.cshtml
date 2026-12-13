@@ -7,7 +7,8 @@
         (SituacionExistencias.Todas, "Todas"),
         (SituacionExistencias.StockBajo, $"Stock bajo ({Model.Resumen.StockBajo})"),
         (SituacionExistencias.ConDiferencias, $"Con diferencias ({Model.Resumen.ConDiferencias})"),
-        (SituacionExistencias.GarantiaPorVencer, $"Garantía por vencer ({Model.Resumen.PorVencer})")
+        (SituacionExistencias.GarantiaPorVencer, $"Garantía por vencer ({Model.Resumen.PorVencer})"),
+        (SituacionExistencias.PorDecidir, $"Defectos por decidir ({Model.Resumen.PorDecidir})")
     };
 }
 
@@ -98,6 +99,10 @@
                             @if (p.PorVencer > 0)
                             {
                                 <div class="small">@p.PorVencer con garantía del proveedor por vencer</div>
+                            }
+                            @if (p.PorDecidir > 0)
+                            {
+                                <div class="small">@p.PorDecidir @(p.PorDecidir == 1 ? "defectuosa o en revisión" : "defectuosas o en revisión")</div>
                             }
                             @if (!p.Activo)
                             {

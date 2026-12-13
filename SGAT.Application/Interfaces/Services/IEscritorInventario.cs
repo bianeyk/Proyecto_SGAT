@@ -12,6 +12,10 @@ public interface IEscritorInventario
     Task<IReadOnlyList<int>> RecibirCompraAsync(
         IReadOnlyList<UnidadesCompradasDto> lineas, ContextoInventarioDto contexto, CancellationToken cancellationToken);
 
+    // Devuelve las unidades creadas, en revisión. Al repetir la operación devuelve las mismas.
+    Task<IReadOnlyList<int>> IngresarPropiasAsync(
+        UnidadesPropiasDto ingreso, ContextoInventarioDto contexto, CancellationToken cancellationToken);
+
     Task AplicarAsync(OperacionInventario operacion, IReadOnlyList<UnidadInventarioDto> unidades,
         ContextoInventarioDto contexto, CancellationToken cancellationToken);
 }

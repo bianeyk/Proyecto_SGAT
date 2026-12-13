@@ -17,7 +17,15 @@
 <div class="sg-modulo mx-auto mt-3 mb-5">
     <h1 class="sg-titulo text-break">@p.Nombre</h1>
     <p class="sg-sub"><a asp-controller="Productos" asp-action="Details" asp-route-id="@p.IdProducto">Ver la ficha del producto</a></p>
+    @if (p.Activo && User.IsInRole(SGAT.Domain.Constants.RolesSistema.Administrador))
+    {
+        <a asp-controller="Unidades" asp-action="Ingresar" asp-route-id="@p.IdProducto" class="btn btn-outline-primary btn-sm">Ingreso sin compra</a>
+    }
 
+    @if (TempData["Success"] is string exito)
+    {
+        <div class="alert alert-success sg-alerta" role="status">@exito</div>
+    }
     @if (TempData["Error"] is string error)
     {
         <div class="alert alert-danger sg-alerta" role="alert">@error</div>
@@ -80,7 +88,7 @@
                 @foreach (var u in unidades.Items)
                 {
                     <tr>
-                        <td><code>@(u.Serial ?? "Sin dato")</code></td>
+                        <td><a asp-controller="Unidades" asp-action="Details" asp-route-id="@u.IdLoteProducto"><code>@(u.Serial ?? "Sin dato")</code></a></td>
                         <td class="text-break">@(u.SerialFabricante ?? "Sin dato")</td>
                         <td>@(u.Estado?.Nombre() ?? "Sin dato")</td>
                         <td>@(u.Custodia?.Nombre() ?? "Sin dato")</td>

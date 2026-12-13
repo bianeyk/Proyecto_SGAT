@@ -4,6 +4,7 @@ using SGAT.Application.DTOs;
 using SGAT.Application.DTOs.Compras;
 using SGAT.Application.DTOs.Paginacion;
 using SGAT.Web.ModelBinding;
+using SGAT.Web.ViewModels.Inventario;
 
 namespace SGAT.Web.ViewModels.Compra;
 
@@ -58,12 +59,5 @@ public sealed class LineaCompraViewModel
     [PreserveString, StringLength(31000, ErrorMessage = "La lista de seriales es demasiado larga.")]
     public string? Seriales { get; set; }
 
-    public LineaCompraDto ADto() => new(IdProducto, Cantidad, CostoUnitario, GarantiaDias, SerialesPorUnidad());
-
-    private List<string?> SerialesPorUnidad()
-    {
-        var renglones = (Seriales ?? "").Split('\n').Select(s => s.Trim() is { Length: > 0 } serial ? serial : null).ToList();
-        while (renglones.Count > 0 && renglones[^1] is null) renglones.RemoveAt(renglones.Count - 1);
-        return renglones;
-    }
+    public LineaCompraDto ADto() => new(IdProducto, Cantidad, CostoUnitario, GarantiaDias, TextoInventario.PorRenglon(Seriales));
 }

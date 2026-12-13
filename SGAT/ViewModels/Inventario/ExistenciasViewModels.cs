@@ -13,7 +13,7 @@ public sealed class ExistenciasIndexViewModel
     public int Pagina { get; set; } = 1;
 
     [BindNever] public PagedResult<ExistenciaProductoDto> Resultado { get; set; } = new();
-    [BindNever] public ResumenExistenciasDto Resumen { get; set; } = new(0, 0, 0, 0, 0);
+    [BindNever] public ResumenExistenciasDto Resumen { get; set; } = new(0, 0, 0, 0, 0, 0);
     public int TotalPaginas => TextoInventario.Paginas(Resultado.TotalCount);
 
     public FiltroExistenciasDto ADto() => new(Termino, Situacion, Pagina);
@@ -49,6 +49,13 @@ public sealed class ProductoExistenciasViewModel
 
 public static class TextoInventario
 {
+    public static List<string?> PorRenglon(string? texto)
+    {
+        var renglones = (texto ?? "").Split('\n').Select(s => s.Trim() is { Length: > 0 } serial ? serial : null).ToList();
+        while (renglones.Count > 0 && renglones[^1] is null) renglones.RemoveAt(renglones.Count - 1);
+        return renglones;
+    }
+
     public static int Paginas(int total) => (int)Math.Ceiling(total / (double)PaginacionHelper.TamanoPredeterminado);
 
     public static string Nombre(this EstadoLoteProductoEnum estado) => estado switch
