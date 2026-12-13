@@ -1766,7 +1766,7 @@ namespace SGAT.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_Cantidad", "[Cantidad] > 0");
 
-                            t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_Estado", "[Estado] IN ('RESERVADO','ENTREGADO','CANCELADO','DEVUELTO')");
+                            t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_Estado", "[Estado] IN ('RESERVADO','ENTREGADO','CANCELADO','DEVUELTO','INSTALADO')");
                         });
                 });
 

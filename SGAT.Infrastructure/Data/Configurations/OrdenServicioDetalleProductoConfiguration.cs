@@ -43,7 +43,7 @@ namespace SGAT.Infrastructure.Data.Configurations
                 t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_Cantidad", "[Cantidad] > 0");
                 t.HasCheckConstraint(
                     "CK_OrdenServicioDetalleProducto_Estado",
-                    "[Estado] IN ('RESERVADO','ENTREGADO','CANCELADO','DEVUELTO')");
+                    "[Estado] IN ('RESERVADO','ENTREGADO','CANCELADO','DEVUELTO','INSTALADO')");
             });
         }
     }
