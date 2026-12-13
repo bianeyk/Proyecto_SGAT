@@ -36,10 +36,15 @@ public sealed class RepuestosOrden(
     {
         var previos = await inventario.MovimientosDeAsync(dto.Operacion, cancellationToken);
         if (previos.Count == 0) return false;
-        return previos.All(m => m.Tipo == TipoMovimientoEnum.RESERVA && m.IdOrdenServicio == dto.OrdenId
-                && m.IdProducto == dto.IdProducto && (dto.IdUnidad ?? m.IdLoteProducto) == m.IdLoteProducto)
+        if (!previos.All(m => m.Tipo == TipoMovimientoEnum.RESERVA && m.IdOrdenServicio == dto.OrdenId
+                && m.IdProducto == dto.IdProducto && (dto.IdUnidad ?? m.IdLoteProducto) == m.IdLoteProducto))
+            throw new InvalidOperationException("Esta reserva ya se registró con otros datos. Recarga la página.");
+        // Un reenvío que llega después de liberarla no debe decir que sigue reservada.
+        var activos = (await repuestos.EnEstadoAsync(dto.OrdenId, EstadoOrdenServicioProductoEnum.RESERVADO, cancellationToken))
+            .Concat(await repuestos.EnEstadoAsync(dto.OrdenId, EstadoOrdenServicioProductoEnum.INSTALADO, cancellationToken));
+        return activos.Any(r => r.IdLoteProducto == previos[0].IdLoteProducto)
             ? true
-            : throw new InvalidOperationException("Esta reserva ya se registró con otros datos. Recarga la página.");
+            : throw new InvalidOperationException("Ese repuesto se reservó y después cambió. Recarga la página y búscalo de nuevo.");
     }
 
     public async Task<string> ReservarAsync(
