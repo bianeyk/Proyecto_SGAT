@@ -1,0 +1,17 @@
+using SGAT.Application.DTOs.Inventario;
+
+namespace SGAT.Application.Interfaces.Services;
+
+// Único punto que cambia unidades, saldos y movimientos (RF-INV-16).
+// Trabaja dentro de la transacción activa de quien lo llama, que es quien la confirma.
+// Orden de bloqueos: orden, factura y, al final, productos, que los toma este servicio.
+// Quien lo llama no debe tener cambios sin guardar en productos ni unidades.
+public interface IEscritorInventario
+{
+    // Devuelve las unidades creadas. Al repetir la operación devuelve las mismas.
+    Task<IReadOnlyList<int>> RecibirCompraAsync(
+        IReadOnlyList<UnidadesCompradasDto> lineas, ContextoInventarioDto contexto, CancellationToken cancellationToken);
+
+    Task AplicarAsync(OperacionInventario operacion, IReadOnlyList<UnidadInventarioDto> unidades,
+        ContextoInventarioDto contexto, CancellationToken cancellationToken);
+}
