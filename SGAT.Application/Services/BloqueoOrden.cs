@@ -4,7 +4,7 @@ namespace SGAT.Application.Services;
 
 internal static class BloqueoOrden
 {
-    // Quien necesite varios los toma en este orden: orden, factura y productos.
+    // Quien necesite varios los toma en este orden: orden, factura (o compra) y productos.
     public static string Factura(int idFactura) => $"factura:{idFactura}";
     public static string Producto(int idProducto) => $"inventario:producto:{idProducto}";
 
