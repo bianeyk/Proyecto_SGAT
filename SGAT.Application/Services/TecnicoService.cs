@@ -32,6 +32,7 @@ namespace SGAT.Application.Services
         private readonly IFechaServidorService _fechaServidor;
         private readonly ITransactionManager _transacciones;
         private readonly IAppLockManager _bloqueos;
+        private readonly IRepuestosOrden _repuestos;
         private readonly ILogger<TecnicoService> _logger;
 
         public TecnicoService(
@@ -39,12 +40,14 @@ namespace SGAT.Application.Services
             IFechaServidorService fechaServidor,
             ITransactionManager transacciones,
             IAppLockManager bloqueos,
+            IRepuestosOrden repuestos,
             ILogger<TecnicoService> logger)
         {
             _tecnicoRepo = tecnicoRepo;
             _fechaServidor = fechaServidor;
             _transacciones = transacciones;
             _bloqueos = bloqueos;
+            _repuestos = repuestos;
             _logger = logger;
         }
 
@@ -191,6 +194,9 @@ namespace SGAT.Application.Services
                     orden, cancellationToken),
 
                 ResultadosAnteriores = await ObtenerResultadosAsync(
+                    id, cancellationToken),
+
+                Repuestos = await _repuestos.ConsultarAsync(
                     id, cancellationToken),
 
                 DiagnosticoActual =
@@ -528,6 +534,10 @@ namespace SGAT.Application.Services
 
             ExigirTransicion(orden.EstadoOrden, dto.Resultado,
                 EstadoAtencion.ResultadosPermitidos(orden.EstadoOrden));
+
+            await _repuestos.ExigirSinReservasAsync(
+                orden.IdOrdenServicio,
+                cancellationToken);
 
             var ahora = await _fechaServidor
                 .ObtenerFechaHoraActualAsync(cancellationToken);

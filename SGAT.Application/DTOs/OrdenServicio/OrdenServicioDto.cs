@@ -22,6 +22,8 @@ namespace SGAT.Application.DTOs.OrdenServicio
         // Lo que falta para el cierre administrativo de una orden ya entregada.
         public IReadOnlyList<string> PendientesCierre { get; set; } = [];
         public IReadOnlyList<FacturaOrdenDto> Facturas { get; set; } = [];
+        // Reservados, instalados o ya entregados. Solo los ve quien entrega; el técnico los tiene en su ficha.
+        public IReadOnlyList<Tecnico.RepuestoOrdenDto> Repuestos { get; set; } = [];
         public bool AdmiteFactura { get; set; }
         public IReadOnlyList<HistorialOrdenDto> Historial { get; set; } = [];
         public string Codigo { get; set; } = string.Empty;

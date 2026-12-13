@@ -31,11 +31,14 @@ public partial class TecnicoService
     });
 
     // El bloqueo lo comparte Garantías, para que no resuelva la reclamación vinculada en el mismo momento.
-    private async Task EnTransaccionAsync(int ordenId, Func<Task> accion)
+    // Los repuestos usan ReadCommitted: los protegen los bloqueos de la orden y del producto,
+    // y así dos órdenes distintas no se estorban al reservar.
+    private async Task EnTransaccionAsync(
+        int ordenId, Func<Task> accion, IsolationLevel aislamiento = IsolationLevel.Serializable)
     {
         try
         {
-            await using var transaccion = await _transacciones.BeginTransactionAsync(IsolationLevel.Serializable);
+            await using var transaccion = await _transacciones.BeginTransactionAsync(aislamiento);
             await BloquearOrdenAsync(ordenId);
             await accion();
             await transaccion.CommitAsync();
@@ -69,12 +72,24 @@ public partial class TecnicoService
     private async Task<OrdenServicio> ObtenerPropiaAsync(
         CambioResponsableDto dto, string actorId, CancellationToken cancellationToken)
     {
-        var orden = await _tecnicoRepo.GetOrdenParaActualizacionAsync(dto.OrdenId, cancellationToken);
-        if (orden is null || string.IsNullOrWhiteSpace(actorId) || !EsResponsable(orden, actorId))
-            throw new KeyNotFoundException("La orden no está disponible.");
-        if (dto.Version != Convert.ToBase64String(orden.Version))
-            throw new InvalidOperationException(OrdenCambio);
+        var orden = await ObtenerResponsableAsync(dto.OrdenId, actorId, cancellationToken);
+        ExigirVersion(orden, dto.Version);
         return orden;
+    }
+
+    private async Task<OrdenServicio> ObtenerResponsableAsync(
+        int ordenId, string actorId, CancellationToken cancellationToken)
+    {
+        var orden = await _tecnicoRepo.GetOrdenParaActualizacionAsync(ordenId, cancellationToken);
+        return orden is not null && !string.IsNullOrWhiteSpace(actorId) && EsResponsable(orden, actorId)
+            ? orden
+            : throw new KeyNotFoundException("La orden no está disponible.");
+    }
+
+    private static void ExigirVersion(OrdenServicio orden, string version)
+    {
+        if (version != Convert.ToBase64String(orden.Version))
+            throw new InvalidOperationException(OrdenCambio);
     }
 
     private static string? ImpedimentoLiberar(OrdenServicio orden, IntervencionOrdenDto intervencion)

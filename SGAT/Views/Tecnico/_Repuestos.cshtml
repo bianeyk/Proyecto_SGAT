@@ -1,0 +1,114 @@
+@model SGAT.Application.DTOs.Tecnico.DetalleOrdenTecnicoDto
+@using SGAT.Application.DTOs
+@using SGAT.Application.DTOs.OrdenServicio
+@using SGAT.Application.DTOs.Tecnico
+@using SGAT.Domain.Enums
+@using SGAT.SGAT.Domain.Enums
+@{
+    var editable = ViewData["RepuestosEditables"] is true;
+    var instalados = Model.Repuestos
+        .Where(r => r.Estado is EstadoOrdenServicioProductoEnum.INSTALADO or EstadoOrdenServicioProductoEnum.ENTREGADO).ToList();
+}
+@if (editable || Model.Repuestos.Count > 0)
+{
+    <section class="card border-0 shadow-sm rounded-4 mb-4" id="repuestos" aria-labelledby="tituloRepuestos">
+        <div class="card-header bg-white border-bottom py-3">
+            <h2 class="h6 fw-bold text-secondary m-0" id="tituloRepuestos">
+                <i class="bi bi-cpu me-2 text-primary" aria-hidden="true"></i>Repuestos de la orden
+            </h2>
+        </div>
+        <div class="card-body p-4">
+            @if (Model.Repuestos.Count == 0)
+            {
+                <p class="small text-muted">Esta orden no tiene repuestos.</p>
+            }
+            @foreach (var r in Model.Repuestos)
+            {
+                var instalado = r.Estado == EstadoOrdenServicioProductoEnum.INSTALADO;
+                var activo = instalado || r.Estado == EstadoOrdenServicioProductoEnum.RESERVADO;
+                <div class="border-bottom pb-3 mb-3 text-break" data-repuesto="@r.Id">
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <strong>@r.Producto</strong>
+                        <span>$ @r.Precio.Cifra()</span>
+                    </div>
+                    <div class="small text-secondary">
+                        <code>@r.Serial</code>@(r.SerialFabricante is null ? "" : $" · fábrica {r.SerialFabricante}")
+                        · @r.Estado.Texto()
+                    </div>
+                    @if (editable && activo)
+                    {
+                        @if (!instalado)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                @if (Model.Progreso == EstadoOrden.EnReparacion)
+                                {
+                                    <form asp-action="CambiarRepuesto" asp-route-id="@Model.Id" method="post">
+                                        <input type="hidden" name="version" value="@Model.Version" />
+                                        <input type="hidden" name="idRepuesto" value="@r.Id" />
+                                        <input type="hidden" name="accion" value="@AccionRepuesto.Instalar" />
+                                        <button type="submit" class="btn btn-sm btn-primary"
+                                                aria-label="Instalar @r.Producto @r.Serial">Instalar</button>
+                                    </form>
+                                }
+                                <form asp-action="CambiarRepuesto" asp-route-id="@Model.Id" method="post"
+                                      data-confirmacion="¿Confirmas liberar @r.Producto (@r.Serial)? Vuelve a estar disponible para otros.">
+                                    <input type="hidden" name="version" value="@Model.Version" />
+                                    <input type="hidden" name="idRepuesto" value="@r.Id" />
+                                    <input type="hidden" name="accion" value="@AccionRepuesto.Liberar" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                            aria-label="Liberar @r.Producto @r.Serial">Liberar</button>
+                                </form>
+                            </div>
+                        }
+                        <details class="mt-2">
+                            <summary class="small cursor-pointer">@(instalado ? "Retirar o reportar un defecto" : "Reportar un defecto")</summary>
+                            <form asp-action="CambiarRepuesto" asp-route-id="@Model.Id" method="post" class="mt-2">
+                                <input type="hidden" name="version" value="@Model.Version" />
+                                <input type="hidden" name="idRepuesto" value="@r.Id" />
+                                <label class="form-label small fw-semibold" for="accionRepuesto@(r.Id)">Qué pasó</label>
+                                <select class="form-select form-select-sm mb-2" id="accionRepuesto@(r.Id)" name="accion">
+                                    @if (instalado)
+                                    {
+                                        <option value="@AccionRepuesto.Retirar">Lo retiré y sirve</option>
+                                    }
+                                    <option value="@AccionRepuesto.ReportarDefecto">Está defectuoso</option>
+                                </select>
+                                <label class="form-label small fw-semibold" for="motivoRepuesto@(r.Id)">Motivo <span class="text-danger">*</span></label>
+                                <input class="form-control form-control-sm mb-2" id="motivoRepuesto@(r.Id)" name="motivo" maxlength="200" required />
+                                <p class="small text-muted mb-2">Una unidad defectuosa queda apartada y no vuelve a estar disponible.</p>
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Guardar</button>
+                            </form>
+                        </details>
+                    }
+                </div>
+            }
+            @if (instalados.Count > 0)
+            {
+                <p class="small text-muted">
+                    Los repuestos instalados suman <strong>$ @instalados.Sum(r => r.Precio).Cifra()</strong> a precio de venta.
+                    SGAT no los agrega al costo de la orden: inclúyelos al registrar el resultado.
+                </p>
+            }
+            @if (editable)
+            {
+                <form asp-action="ReservarRepuesto" asp-route-id="@Model.Id" method="post" id="formRepuesto">
+                    <input type="hidden" name="version" value="@Model.Version" />
+                    <input type="hidden" name="operacion" value="@Guid.NewGuid()" />
+                    <label class="form-label fw-semibold" for="buscarRepuesto">Reservar un repuesto</label>
+                    <div class="input-group mb-2">
+                        <input class="form-control" id="buscarRepuesto" type="search" maxlength="100" placeholder="Nombre o código" autocomplete="off" />
+                        <button class="btn btn-outline-primary" type="button" id="btnBuscarRepuesto">Buscar</button>
+                    </div>
+                    <p class="small text-muted mb-2" id="avisoRepuesto" role="status"></p>
+                    <div class="d-none" id="opcionesRepuesto">
+                        <label class="form-label small fw-semibold" for="idProductoRepuesto">Repuesto</label>
+                        <select class="form-select mb-2" id="idProductoRepuesto" name="idProducto" required></select>
+                        <label class="form-label small fw-semibold" for="idUnidadRepuesto">Unidad</label>
+                        <select class="form-select mb-3" id="idUnidadRepuesto" name="idUnidad"></select>
+                        <button type="submit" class="btn btn-primary">Reservar</button>
+                    </div>
+                </form>
+            }
+        </div>
+    </section>
+}

@@ -17,6 +17,8 @@ internal sealed record TransicionUnidad(
                 EstadoLoteProductoEnum.DISPONIBLE, TipoMovimientoEnum.LIBERACION_RESERVA, 0, -1, false),
             [OperacionInventario.ConsumirEnOrden] = new(EstadoLoteProductoEnum.RESERVADO,
                 EstadoLoteProductoEnum.CONSUMIDO, TipoMovimientoEnum.CONSUMO_SERVICIO, -1, -1, true),
+            [OperacionInventario.BloquearDefecto] = new(EstadoLoteProductoEnum.RESERVADO,
+                EstadoLoteProductoEnum.DEFECTUOSO, TipoMovimientoEnum.BLOQUEO_DEFECTO, -1, -1, false),
             [OperacionInventario.EntregarVenta] = new(EstadoLoteProductoEnum.RESERVADO,
                 EstadoLoteProductoEnum.VENDIDO, TipoMovimientoEnum.VENTA, -1, -1, true)
         };

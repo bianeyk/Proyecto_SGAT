@@ -6,6 +6,7 @@ public enum OperacionInventario
     Reservar,
     LiberarReserva,
     ConsumirEnOrden,
+    BloquearDefecto,
     EntregarVenta
 }
 

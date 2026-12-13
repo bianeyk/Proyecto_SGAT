@@ -1,3 +1,4 @@
+using SGAT.Application.DTOs.Inventario;
 using SGAT.Application.DTOs.Tecnico;
 using System.Collections.Generic;
 using System.Threading;
@@ -45,6 +46,25 @@ namespace SGAT.Application.Interfaces.Services
 
         Task<bool> FinalizarReparacionAsync(
             FinalizarReparacionDto dto,
+            string actorId,
+            CancellationToken cancellationToken = default);
+
+        // Productos con unidades disponibles. Nunca incluye el costo de compra.
+        Task<IReadOnlyList<RepuestoDisponibleDto>> BuscarRepuestosAsync(
+            string? termino,
+            CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<UnidadDisponibleDto>> UnidadesDeRepuestoAsync(
+            int idProducto,
+            CancellationToken cancellationToken = default);
+
+        Task ReservarRepuestoAsync(
+            ReservarRepuestoDto dto,
+            string actorId,
+            CancellationToken cancellationToken = default);
+
+        Task CambiarRepuestoAsync(
+            CambiarRepuestoDto dto,
             string actorId,
             CancellationToken cancellationToken = default);
     }

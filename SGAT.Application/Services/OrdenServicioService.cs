@@ -16,7 +16,8 @@ public sealed class OrdenServicioService(
     IOrdenServicioRepository repository,
     ITransactionManager transactions,
     IAppLockManager bloqueos,
-    IFechaServidorService fechaServidor) : IOrdenServicioService
+    IFechaServidorService fechaServidor,
+    IRepuestosOrden repuestos) : IOrdenServicioService
 {
     private const string OrdenCerrada = "Una orden entregada o cancelada conserva su historial y no se puede modificar.";
 
@@ -39,6 +40,8 @@ public sealed class OrdenServicioService(
         orden.CostoPorConfirmar = orden.AdmiteEdicion && !EstadoAtencion.TieneResultado(orden.EstadoOrden)
             && await repository.TieneRegistroTallerAsync(id, RegistroTaller.Reevaluacion, cancellationToken);
         orden.Facturas = await repository.FacturasAsync(id, cancellationToken);
+        orden.Repuestos = (await repuestos.ConsultarAsync(id, cancellationToken)).Where(r => r.Estado is not
+            (EstadoOrdenServicioProductoEnum.CANCELADO or EstadoOrdenServicioProductoEnum.DEVUELTO)).ToList();
         orden.AdmiteFactura = await AdmiteFacturaAsync(orden, cancellationToken);
         if (orden is { FechaEntrega: not null, FechaCierreAdministrativo: null })
             orden.PendientesCierre = CierreAdministrativo.Pendientes(entregada: true,
@@ -64,6 +67,7 @@ public sealed class OrdenServicioService(
         if (orden is null) return orden;
         // Ni el responsable ve facturas o saldos: al bajar el saldo se deduciría cada pago.
         orden.Facturas = [];
+        orden.Repuestos = [];
         orden.AdmiteFactura = false;
         if (orden.PendientesCierre.Count > 0)
             orden.PendientesCierre = ["Quedan obligaciones por resolver. Las revisa el Administrador o el Gerente."];
@@ -179,14 +183,18 @@ public sealed class OrdenServicioService(
     public async Task<bool> CambiarEstadoAsync(int id, CambiarEstadoDto dto, string idUsuario)
     {
         ValidarUsuario(idUsuario);
-        await using var transaction = await transactions.BeginTransactionAsync(IsolationLevel.Serializable);
+        // Taller, Facturación, Pagos y Garantías toman el mismo bloqueo de la orden, así que basta ReadCommitted.
+        // Con Serializable, dos entregas a la vez se interbloquean en el inventario.
+        await using var transaction = await transactions.BeginTransactionAsync();
         await bloqueos.TomarAsync(RegistroTaller.Bloqueo(id));
         var orden = await ObtenerVersionadaAsync(id, dto.Version, default);
         ValidarCustodia(orden, dto.IdEstadoServicio);
         var comentario = ComentarioCustodia(dto);
         if (dto.IdEstadoServicio == EstadosServicioSistema.Entregado) await ExigirFacturaAsync(orden);
         if (dto.IdEstadoServicio == EstadosServicioSistema.Cancelado && await repository.TieneMovimientosAsync(id, default))
-            throw new InvalidOperationException("No se puede cancelar una orden con facturas, pagos o productos asociados.");
+            throw new InvalidOperationException("No se puede cancelar una orden con facturas, pagos o repuestos. Los repuestos los libera antes el técnico responsable; si la orden ya tiene resultado, primero la reevalúa.");
+        // Antes de cambiar la orden, porque el inventario guarda sus propios cambios.
+        if (dto.IdEstadoServicio == EstadosServicioSistema.Entregado) await repuestos.EntregarAsync(orden, idUsuario, default);
         var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
         var esVigente = await repository.EsAtencionVigenteAsync(orden, default);
         EstadoAtencion.AplicarCustodia(orden, dto.IdEstadoServicio, esVigente);

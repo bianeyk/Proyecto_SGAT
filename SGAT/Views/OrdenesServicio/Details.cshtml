@@ -279,6 +279,35 @@
         </div>
     }
 
+    @if (Model.Repuestos.Count > 0)
+    {
+        var totalRepuestos = Model.Repuestos.Sum(r => r.Precio);
+        <div class="sg-detail-panel mb-4">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-cpu" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Repuestos</h2>
+                        <p class="sg-panel-subtitle">Salen del inventario al entregar el equipo.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 p-sm-4 text-break">
+                @foreach (var repuesto in Model.Repuestos)
+                {
+                    <p class="mb-2">@repuesto.Producto · <code>@repuesto.Serial</code> · @repuesto.Estado.Texto() · @repuesto.Precio.Pesos()</p>
+                }
+                <p class="mb-0"><strong>Suman @totalRepuestos.Pesos()</strong> a precio de venta.</p>
+                @if (Model.FechaCierre.HasValue && Model.CostoTotal < totalRepuestos)
+                {
+                    <p class="alert alert-warning small py-2 mt-2 mb-0">
+                        El costo de la orden (@Model.CostoTotal.Pesos()) es menor que sus repuestos. Si no la cubre una garantía, revísalo antes de facturar o entregar.
+                    </p>
+                }
+            </div>
+        </div>
+    }
+
     @if ((Model.Facturas.Count > 0 || Model.AdmiteFactura)
         && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
     {

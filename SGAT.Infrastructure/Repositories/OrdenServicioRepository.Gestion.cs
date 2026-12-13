@@ -100,7 +100,9 @@ public partial class OrdenServicioRepository
 
     public Task<bool> TieneMovimientosAsync(int id, CancellationToken cancellationToken) =>
         _dbSet.AnyAsync(o => o.IdOrdenServicio == id && (o.Facturas.Any() ||
-            o.PagosCartera.Any() || o.Abono != 0 || o.DetallesProducto.Any()), cancellationToken);
+            o.PagosCartera.Any() || o.Abono != 0 || o.DetallesProducto.Any(d =>
+                d.Estado != EstadoOrdenServicioProductoEnum.CANCELADO
+                && d.Estado != EstadoOrdenServicioProductoEnum.DEVUELTO)), cancellationToken);
 
     // Una orden sigue activa hasta su cierre administrativo, aunque el equipo ya se haya entregado.
     public Task<OrdenActivaDto?> OrdenActivaAsync(int idEquipo, CancellationToken cancellationToken) =>
@@ -116,7 +118,8 @@ public partial class OrdenServicioRepository
     public async Task<DatosCierreOrdenDto> DatosCierreAsync(int id, CancellationToken cancellationToken)
     {
         var reservas = await _context.OrdenServicioDetalleProductos.AnyAsync(p =>
-            p.IdOrdenServicio == id && p.Estado == EstadoOrdenServicioProductoEnum.RESERVADO, cancellationToken)
+            p.IdOrdenServicio == id && (p.Estado == EstadoOrdenServicioProductoEnum.RESERVADO
+                || p.Estado == EstadoOrdenServicioProductoEnum.INSTALADO), cancellationToken)
             || await _context.FacturaDetalles.AnyAsync(d => d.Factura.IdOrdenServicio == id && d.Factura.Estado != EstadoFacturaEnum.ANULADA
                 && d.LoteProducto != null && d.LoteProducto.Estado == EstadoLoteProductoEnum.RESERVADO, cancellationToken);
         var garantia = await _context.SolicitudesGarantia.AnyAsync(s =>

@@ -3,11 +3,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Domain.Constants;
 using SGAT.Domain.Entities;
+using SGAT.Web.Security;
 using System.ComponentModel.DataAnnotations;
 
 namespace SGAT.Web.Controllers
@@ -116,6 +118,80 @@ namespace SGAT.Web.Controllers
                     HttpContext.RequestAborted);
 
                 TempData["Success"] = "La orden volvió a diagnóstico. El resultado anterior se conserva.";
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                TempData["Error"] = ex.Message;
+            }
+
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        // ==========================================
+        // REPUESTOS DE LA ORDEN
+        // ==========================================
+
+        [HttpGet("/api/tecnico/repuestos")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
+        [EnableRateLimiting(RateLimitPolicies.Search)]
+        public async Task<IActionResult> BuscarRepuestos([FromQuery] string? termino)
+        {
+            try
+            {
+                return Ok(await _tecnicoService.BuscarRepuestosAsync(
+                    termino, HttpContext.RequestAborted));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { mensaje = ex.Message });
+            }
+        }
+
+        [HttpGet("/api/tecnico/repuestos/{idProducto:int}/unidades")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
+        public async Task<IActionResult> UnidadesDeRepuesto(int idProducto) =>
+            Ok(await _tecnicoService.UnidadesDeRepuestoAsync(
+                idProducto, HttpContext.RequestAborted));
+
+        [HttpPost("/Tecnico/ReservarRepuesto/{id:int}")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
+        [ApiExplorerSettings(IgnoreApi = true)]
+        public Task<IActionResult> ReservarRepuesto(
+            int id, string version, Guid operacion, int idProducto, int? idUnidad) =>
+            CambiarRepuestosAsync(id, "Repuesto reservado para esta orden.", () =>
+                _tecnicoService.ReservarRepuestoAsync(
+                    new ReservarRepuestoDto(id, version, operacion, idProducto, idUnidad),
+                    ObtenerUsuarioId()!,
+                    HttpContext.RequestAborted));
+
+        [HttpPost("/Tecnico/CambiarRepuesto/{id:int}")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
+        [ApiExplorerSettings(IgnoreApi = true)]
+        public Task<IActionResult> CambiarRepuesto(
+            int id, string version, int idRepuesto, [Required] AccionRepuesto? accion, string? motivo) =>
+            CambiarRepuestosAsync(id, "Repuesto actualizado. El cambio queda en la bitácora.", () =>
+                _tecnicoService.CambiarRepuestoAsync(
+                    new CambiarRepuestoDto(id, version, idRepuesto, accion!.Value, motivo),
+                    ObtenerUsuarioId()!,
+                    HttpContext.RequestAborted));
+
+        private async Task<IActionResult> CambiarRepuestosAsync(
+            int id, string mensaje, Func<Task> accion)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = "Los datos del repuesto no son válidos. Recarga la página.";
+                return RedirectToAction(nameof(Detalle), new { id });
+            }
+
+            try
+            {
+                await accion();
+                TempData["Success"] = mensaje;
             }
             catch (KeyNotFoundException)
             {
