@@ -63,7 +63,7 @@
             <dt class="col-sm-4">Responsable en el Taller</dt><dd class="col-sm-8">@(orden.Responsable ?? "Sin tomar")</dd>
             <dt class="col-sm-4">Avance</dt><dd class="col-sm-8">@orden.Avance.Texto() @(orden.RequiereRepuestos ? "· Requiere repuestos" : "")</dd>
             <dt class="col-sm-4">Diagnóstico</dt><dd class="col-sm-8 text-break">@(orden.Diagnostico ?? "—")</dd>
-            <dt class="col-sm-4">Solución</dt><dd class="col-sm-8 text-break">@(orden.Solucion ?? "—")</dd>
+            <dt class="col-sm-4">Solución, conclusión o motivo</dt><dd class="col-sm-8 text-break">@(orden.Solucion ?? "—")</dd>
             <dt class="col-sm-4">Cierre técnico</dt><dd class="col-sm-8">@Fecha(orden.FechaCierreTecnico)</dd>
             <dt class="col-sm-4">Entrega</dt><dd class="col-sm-8">@Fecha(orden.FechaEntrega)</dd>
         </dl>

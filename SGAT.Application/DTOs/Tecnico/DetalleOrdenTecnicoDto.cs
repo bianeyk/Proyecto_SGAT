@@ -11,6 +11,7 @@ namespace SGAT.Application.DTOs.Tecnico
         public string Estado { get; set; } = string.Empty;
         public int EstadoValor { get; set; }
         public EstadoOrden Progreso { get; set; }
+        public IReadOnlyList<EstadoOrden> AvancesPermitidos { get; set; } = [];
         public string Prioridad { get; set; } = string.Empty;
         public DateTime FechaIngreso { get; set; }
         public DateTime? FechaPrometida { get; set; }
@@ -49,6 +50,8 @@ namespace SGAT.Application.DTOs.Tecnico
         public int Id { get; set; }
         public string? FallaReportada { get; set; }
         public string DiagnosticoDetallado { get; set; } = string.Empty;
+        // Texto automático de cuando se tomó la orden: todavía no hay hallazgos.
+        public bool EsInicial { get; set; }
         public string? SolucionAplicada { get; set; }
         public bool RequiereRepuestos { get; set; }
         public string? RepuestosSugeridos { get; set; }

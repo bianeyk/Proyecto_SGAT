@@ -31,6 +31,26 @@ internal static class EstadoAtencion
     public static bool TieneResultado(EstadoOrden progreso) =>
         progreso is EstadoOrden.Finalizado or EstadoOrden.NoReparable;
 
+    // Avances que puede guardar el técnico. Repetir el actual permite corregir datos sin cambiar de etapa.
+    // A diagnóstico solo se vuelve con una reevaluación.
+    public static IReadOnlyList<EstadoOrden> AvancesPermitidos(EstadoOrden actual) => actual switch
+    {
+        EstadoOrden.PendienteRevision or EstadoOrden.EnDiagnostico =>
+            [EstadoOrden.EnDiagnostico, EstadoOrden.EsperandoRepuestos, EstadoOrden.EnReparacion],
+        EstadoOrden.EsperandoRepuestos or EstadoOrden.EnReparacion =>
+            [EstadoOrden.EsperandoRepuestos, EstadoOrden.EnReparacion],
+        _ => []
+    };
+
+    // Un equipo sin falla, o que solo requería diagnóstico, se finaliza sin pasar por reparación.
+    public static IReadOnlyList<EstadoOrden> ResultadosPermitidos(EstadoOrden actual) => actual switch
+    {
+        EstadoOrden.PendienteRevision or EstadoOrden.EnDiagnostico or EstadoOrden.EnReparacion =>
+            [EstadoOrden.Finalizado, EstadoOrden.NoReparable],
+        EstadoOrden.EsperandoRepuestos => [EstadoOrden.NoReparable],
+        _ => []
+    };
+
     // Cambios de custodia, entrega y cancelación que puede hacer Administrador o Gerente.
     public static IReadOnlyList<int> DestinosCustodia(int idEstado, EstadoOrden progreso, int? idEstadoEquipo, bool entregada)
     {

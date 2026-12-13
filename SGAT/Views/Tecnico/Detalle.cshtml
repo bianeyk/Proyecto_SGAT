@@ -575,7 +575,9 @@
                                 </span>
 
                                 <div class="p-3 bg-light rounded-3 text-secondary text-break">
-                                    @Model.DiagnosticoActual.DiagnosticoDetallado
+                                    @(Model.DiagnosticoActual.EsInicial
+                                        ? "Todavía no hay hallazgos registrados."
+                                        : Model.DiagnosticoActual.DiagnosticoDetallado)
                                 </div>
 
                             </div>
@@ -586,7 +588,9 @@
                                 <div class="col-12">
 
                                     <span class="text-muted small d-block">
-                                        Solución Aplicada:
+                                        @(Model.Progreso == EstadoOrden.NoReparable
+                                            ? "Motivo por el que no es reparable:"
+                                            : "Solución o conclusión técnica:")
                                     </span>
 
                                     <div class="p-3 bg-success bg-opacity-10 border border-success border-opacity-25 rounded-3 text-success fw-semibold text-break">
@@ -872,7 +876,7 @@
                                       minlength="3"
                                       maxlength="2000"
                                       required
-                                      placeholder="Describe los hallazgos técnicos...">@Model.DiagnosticoActual?.DiagnosticoDetallado</textarea>
+                                      placeholder="Describe los hallazgos técnicos...">@(Model.DiagnosticoActual?.EsInicial == true ? "" : Model.DiagnosticoActual?.DiagnosticoDetallado)</textarea>
 
                             <div class="invalid-feedback">
 
@@ -976,26 +980,13 @@
                                     class="form-select"
                                     required>
 
-                                <option value="@((int)EstadoOrden.EnDiagnostico)"
-                                        selected="@(Model.Progreso is EstadoOrden.PendienteRevision or EstadoOrden.EnDiagnostico)">
-
-                                    En Diagnóstico
-
-                                </option>
-
-                                <option value="@((int)EstadoOrden.EsperandoRepuestos)"
-                                        selected="@(Model.Progreso == EstadoOrden.EsperandoRepuestos)">
-
-                                    Esperando Repuestos
-
-                                </option>
-
-                                <option value="@((int)EstadoOrden.EnReparacion)"
-                                        selected="@(Model.Progreso == EstadoOrden.EnReparacion)">
-
-                                    En Reparación
-
-                                </option>
+                                @foreach (var avance in Model.AvancesPermitidos)
+                                {
+                                    <option value="@((int)avance)"
+                                            selected="@(avance == Model.Progreso)">
+                                        @avance.Texto()
+                                    </option>
+                                }
 
                             </select>
 

@@ -192,11 +192,20 @@ namespace SGAT.Web.Controllers
                 return Unauthorized();
             }
 
-            var exito = await _tecnicoService
-                .RegistrarDiagnosticoAsync(
-                    dto,
-                    actorId,
-                    HttpContext.RequestAborted);
+            bool exito;
+
+            try
+            {
+                exito = await _tecnicoService
+                    .RegistrarDiagnosticoAsync(
+                        dto,
+                        actorId,
+                        HttpContext.RequestAborted);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { mensaje = ex.Message });
+            }
 
             if (!exito)
             {
@@ -273,16 +282,25 @@ namespace SGAT.Web.Controllers
                 return Unauthorized();
             }
 
-            var exito = await _tecnicoService
-                .FinalizarReparacionAsync(
-                    dto,
-                    actorId,
-                    HttpContext.RequestAborted);
+            bool exito;
+
+            try
+            {
+                exito = await _tecnicoService
+                    .FinalizarReparacionAsync(
+                        dto,
+                        actorId,
+                        HttpContext.RequestAborted);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { mensaje = ex.Message });
+            }
 
             if (!exito)
             {
                 return NotFound(
-                    "La orden no está disponible para finalizar la reparación.");
+                    "La orden no está disponible para registrar el resultado.");
             }
 
             return Ok(new

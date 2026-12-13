@@ -21,6 +21,7 @@ namespace SGAT.Application.Services
         private const int EstadoRecibidoId = EstadosServicioSistema.Recibido;
         private const int EstadoDiagnosticoId = EstadosServicioSistema.Diagnostico;
         private const int LongitudMaximaFalla = 500;
+        private const string DiagnosticoInicial = "Inicio de diagnóstico técnico.";
 
         private readonly ITecnicoRepository _tecnicoRepo;
         private readonly IFechaServidorService _fechaServidor;
@@ -75,7 +76,8 @@ namespace SGAT.Application.Services
                 Progreso = o.EstadoOrden,
                 FechaIngreso = o.FechaIngreso,
                 DiagnosticoIniciado = o.DiagnosticoTecnico is not null,
-                DisponibleParaTomar = PuedeAutoasignarse(o)
+                DisponibleParaTomar = PuedeAutoasignarse(o),
+                ResultadosPermitidos = EstadoAtencion.ResultadosPermitidos(o.EstadoOrden)
             }).ToList();
         }
 
@@ -110,6 +112,7 @@ namespace SGAT.Application.Services
                 Estado = ObtenerNombreEstado(orden),
                 EstadoValor = orden.IdEstadoServicio,
                 Progreso = orden.EstadoOrden,
+                AvancesPermitidos = EstadoAtencion.AvancesPermitidos(orden.EstadoOrden),
                 Prioridad = orden.Prioridad.ToString(),
                 FechaIngreso = orden.FechaIngreso,
                 FechaPrometida = orden.FechaPrometida,
@@ -223,8 +226,7 @@ namespace SGAT.Application.Services
                             ?? orden.Diagnostico
                             ?? orden.Observaciones),
 
-                        DiagnosticoDetallado =
-                            "Inicio de diagnóstico técnico.",
+                        DiagnosticoDetallado = DiagnosticoInicial,
 
                         FechaInicio = fechaInicio
                     },
@@ -304,6 +306,9 @@ namespace SGAT.Application.Services
             {
                 return false;
             }
+
+            ExigirTransicion(orden.EstadoOrden, dto.Progreso,
+                EstadoAtencion.AvancesPermitidos(orden.EstadoOrden));
 
             var ahora = await _fechaServidor
                 .ObtenerFechaHoraActualAsync(cancellationToken);
@@ -432,8 +437,13 @@ namespace SGAT.Application.Services
                 return false;
             }
 
+            ExigirTransicion(orden.EstadoOrden, dto.Resultado,
+                EstadoAtencion.ResultadosPermitidos(orden.EstadoOrden));
+
             var ahora = await _fechaServidor
                 .ObtenerFechaHoraActualAsync(cancellationToken);
+
+            var nota = NotaResultado(orden.EstadoOrden, dto);
 
             var diagnostico = orden.DiagnosticoTecnico;
 
@@ -464,10 +474,6 @@ namespace SGAT.Application.Services
                 orden.FechaIngreso);
 
             _tecnicoRepo.UpdateOrden(orden);
-
-            var nota = dto.Resultado == EstadoOrden.NoReparable
-                ? $"Resultado: no reparable. Motivo: {dto.SolucionAplicada}."
-                : $"Reparación finalizada. Solución: {dto.SolucionAplicada}.";
 
             if (!EsGarantia(orden))
             {
@@ -543,6 +549,33 @@ namespace SGAT.Application.Services
                 orden.IdEstadoServicio is not
                     (EstadosServicioSistema.Entregado or
                      EstadosServicioSistema.Cancelado);
+        }
+
+        private static void ExigirTransicion(
+            EstadoOrden actual,
+            EstadoOrden destino,
+            IReadOnlyList<EstadoOrden> permitidos)
+        {
+            if (!permitidos.Contains(destino))
+            {
+                throw new InvalidOperationException(
+                    $"La orden está en \"{actual.Texto()}\" y no puede pasar a \"{destino.Texto()}\".");
+            }
+        }
+
+        // Si la orden no estaba en reparación, el historial no debe decir que se reparó.
+        private static string NotaResultado(
+            EstadoOrden actual,
+            FinalizarReparacionDto dto)
+        {
+            if (dto.Resultado == EstadoOrden.NoReparable)
+            {
+                return $"Resultado: no reparable. Motivo: {dto.SolucionAplicada}.";
+            }
+
+            return actual == EstadoOrden.EnReparacion
+                ? $"Reparación finalizada. Solución: {dto.SolucionAplicada}."
+                : $"Atención finalizada desde el diagnóstico, sin reparación. Conclusión: {dto.SolucionAplicada}.";
         }
 
         private static string? RecortarFalla(string? falla)
@@ -702,6 +735,9 @@ namespace SGAT.Application.Services
 
                 DiagnosticoDetallado =
                     diagnostico.DiagnosticoDetallado,
+
+                EsInicial = diagnostico.DiagnosticoDetallado
+                    == DiagnosticoInicial,
 
                 SolucionAplicada =
                     diagnostico.SolucionAplicada,

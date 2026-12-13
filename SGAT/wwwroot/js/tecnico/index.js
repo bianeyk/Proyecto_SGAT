@@ -59,13 +59,13 @@ document.addEventListener("DOMContentLoaded", function () {
                 tomarOrden(id, numeroOrden, boton);
                 break;
             case "diagnostico":
-                abrirModalDiagnostico(id, numeroOrden);
+                abrirModalDiagnostico(id, numeroOrden, boton);
                 break;
             case "bitacora":
                 abrirModalBitacora(id, numeroOrden);
                 break;
             case "finalizar":
-                abrirModalFinalizar(id, numeroOrden);
+                abrirModalFinalizar(id, numeroOrden, boton.dataset.resultados);
                 break;
         }
     });
@@ -131,23 +131,53 @@ function toggleRepuestosSugeridos() {
     div?.classList.toggle("d-none", !check);
 }
 
-function abrirModalDiagnostico(id, numOrden) {
+// Deja elegir solo los valores permitidos de una lista.
+function limitarOpciones(select, permitidos) {
+    for (const opcion of select.options) {
+        const visible = opcion.value === "" || permitidos.includes(Number(opcion.value));
+        opcion.hidden = !visible;
+        opcion.disabled = !visible;
+    }
+}
+
+// Parte de lo que ya está guardado, para que actualizar no borre el diagnóstico anterior.
+async function abrirModalDiagnostico(id, numOrden, boton) {
+    limpiarErrorEn("alertaTecnicoError");
     limpiarErrorEn("diagError");
+    boton.disabled = true;
+
+    try {
+        const resp = await fetch(`/api/tecnico/ordenes/${id}`, { headers: { Accept: "application/json" } });
+        if (!resp.ok) {
+            mostrarErrorEn("alertaTecnicoError", await extraerMensajeError(resp));
+            return;
+        }
+        llenarModalDiagnostico(id, numOrden, await resp.json());
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("modalDiagnostico")).show();
+    } catch {
+        mostrarErrorEn("alertaTecnicoError", "No fue posible conectar con el servidor. Inténtalo nuevamente.");
+    } finally {
+        boton.disabled = false;
+    }
+}
+
+function llenarModalDiagnostico(id, numOrden, orden) {
+    const actual = orden.diagnosticoActual;
     const campoDetallado = document.getElementById("diagDetallado");
     const campoManoObra = document.getElementById("diagManoObra");
 
     document.getElementById("diagOrdenId").value = id;
     document.getElementById("diagNumOrden").value = numOrden;
-    campoDetallado.value = "";
+    campoDetallado.value = actual.esInicial ? "" : actual.diagnosticoDetallado;
     campoDetallado.classList.remove("is-invalid");
-    document.getElementById("diagRepuestosSugeridos").value = "";
-    campoManoObra.value = "0.00";
+    document.getElementById("diagRepuestosSugeridos").value = actual.repuestosSugeridos ?? "";
+    campoManoObra.value = actual.costoManoDeObra.toFixed(2);
     campoManoObra.classList.remove("is-invalid");
-    document.getElementById("diagProgreso").value = "3";
-    document.getElementById("diagRequiereRepuestos").checked = false;
+    const progreso = document.getElementById("diagProgreso");
+    limitarOpciones(progreso, orden.avancesPermitidos);
+    progreso.value = String(orden.avancesPermitidos.includes(orden.progreso) ? orden.progreso : orden.avancesPermitidos[0]);
+    document.getElementById("diagRequiereRepuestos").checked = actual.requiereRepuestos;
     toggleRepuestosSugeridos();
-
-    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalDiagnostico")).show();
 }
 
 async function tomarOrden(id, numOrden, boton) {
@@ -275,7 +305,7 @@ async function guardarBitacora() {
     }
 }
 
-function abrirModalFinalizar(id, numOrden) {
+function abrirModalFinalizar(id, numOrden, resultados) {
     limpiarErrorEn("finError");
     const campoResultado = document.getElementById("finResultado");
     const campoSolucion = document.getElementById("finSolucion");
@@ -283,6 +313,7 @@ function abrirModalFinalizar(id, numOrden) {
 
     document.getElementById("finOrdenId").value = id;
     document.getElementById("finNumOrden").value = numOrden;
+    limitarOpciones(campoResultado, resultados.split(",").map(Number));
     campoResultado.value = "";
     campoResultado.classList.remove("is-invalid");
     campoSolucion.value = "";
