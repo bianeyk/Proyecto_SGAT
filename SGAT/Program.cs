@@ -263,6 +263,12 @@ app.UseHttpsRedirection();
 
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
+// Un error sin contenido muestra una página de SGAT y conserva su código. La API responde igual que antes.
+app.UseWhen(
+    contexto => !contexto.Request.Path.StartsWithSegments("/api")
+        && contexto.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase),
+    paginas => paginas.UseStatusCodePagesWithReExecute("/Home/Estado/{0}"));
+
 app.UseStaticFiles();
 app.UseRouting();
 
