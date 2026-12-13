@@ -38,6 +38,7 @@ public sealed class FacturaService(
     public async Task<FacturaDto> CrearAsync(CrearFacturaDto dto, string idUsuarioCrea)
     {
         Validar(dto, idUsuarioCrea);
+        await ExigirSinUnidadesAsync(dto);
         var cliente = await facturas.GetClienteActivoAsync(dto.IdCliente, default)
             ?? throw new ArgumentException("Selecciona un cliente válido.");
         var numero = await facturas.GenerarNumeroFacturaAsync();
@@ -59,6 +60,7 @@ public sealed class FacturaService(
         if (factura.Estado != EstadoFacturaEnum.PENDIENTE || factura.PagosCartera.Count > 0)
             throw new InvalidOperationException("Solo se edita una factura pendiente y sin pagos. Anúlala y registra otra.");
 
+        await ExigirSinUnidadesAsync(dto);
         // La orden se comprueba antes de tocar la factura electrónica pendiente.
         dto.IdOrdenServicio = ConservarOrden(factura, dto.IdOrdenServicio);
         if (dto.IdOrdenServicio is int idOrden)
@@ -270,6 +272,14 @@ public sealed class FacturaService(
         if (data.TryGetProperty("cufe", out var cufe)) factura.CufeFactus = cufe.GetString();
         factura.EstadoFacturaFactus = data.TryGetProperty("is_validated", out var validada) &&
             validada.ValueKind == JsonValueKind.True ? "VALIDADA" : "PENDIENTE";
+    }
+
+    // Vender una unidad sin descontarla permitiría venderla dos veces. Se habilita con la venta directa.
+    private async Task ExigirSinUnidadesAsync(CrearFacturaDto dto)
+    {
+        var productos = dto.Detalles.Where(d => d.IdProducto.HasValue).Select(d => d.IdProducto!.Value).Distinct().ToList();
+        if (productos.Count > 0 && await facturas.TienenUnidadesAsync(productos, default))
+            throw new InvalidOperationException("Hay un producto con inventario por unidades. Su venta todavía no está disponible.");
     }
 
     private async Task<Factura> ObtenerEditableAsync(int id) =>

@@ -85,8 +85,12 @@ namespace SGAT.Infrastructure.Repositories
                 .OrderBy(c => c.Nombre).ToListAsync(cancellationToken);
 
         public async Task<IReadOnlyList<Producto>> GetProductosActivosAsync(CancellationToken cancellationToken) =>
-            await _context.Productos.AsNoTracking().Where(p => p.Activo && p.StockActual > p.StockReservado)
+            await _context.Productos.AsNoTracking().Where(p => p.Activo && p.StockActual > p.StockReservado
+                    && !p.Lotes.Any(l => l.EsIndividualizado))
                 .OrderBy(p => p.Nombre).ToListAsync(cancellationToken);
+
+        public Task<bool> TienenUnidadesAsync(IReadOnlyCollection<int> productos, CancellationToken cancellationToken) =>
+            _context.LotesProducto.AnyAsync(l => l.EsIndividualizado && productos.Contains(l.IdProducto), cancellationToken);
 
         public Task<Cliente?> GetClienteActivoAsync(int idCliente, CancellationToken cancellationToken) =>
             _context.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.IdCliente == idCliente && c.Activo, cancellationToken);
