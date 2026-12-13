@@ -31,7 +31,10 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
     [HttpGet]
     public async Task<IActionResult> Details(int id)
     {
-        var orden = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
+        var orden = User.IsInRole(RolesSistema.Tecnico)
+            ? await ordenes.DetalleParaTecnicoAsync(
+                id, User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", HttpContext.RequestAborted)
+            : await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
         if (orden is null) return NotFound();
         if (orden.AdmiteReasignacion && User.IsInRole(RolesSistema.Gerente))
             ViewBag.Tecnicos = await ordenes.TecnicosAsync(HttpContext.RequestAborted);

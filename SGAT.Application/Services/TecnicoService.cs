@@ -170,11 +170,9 @@ namespace SGAT.Application.Services
         public async Task<bool> IniciarDiagnosticoAsync(
             IniciarDiagnosticoDto dto,
             string actorId,
-            string? tecnicoId = null,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(actorId) ||
-                string.IsNullOrWhiteSpace(dto.TecnicoId))
+            if (string.IsNullOrWhiteSpace(actorId))
             {
                 return false;
             }
@@ -189,24 +187,10 @@ namespace SGAT.Application.Services
                 return false;
             }
 
-            if (tecnicoId is not null)
-            {
-                if (tecnicoId != actorId ||
-                    tecnicoId != dto.TecnicoId)
-                {
-                    return false;
-                }
-
-                if (!PuedeAcceder(orden, tecnicoId) &&
-                    !PuedeAutoasignarse(orden))
-                {
-                    return false;
-                }
-            }
-
-            // Cambiar de responsable exige la reasignación del Gerente, con motivo e historial.
-            if (orden.DiagnosticoTecnico is not null &&
-                orden.DiagnosticoTecnico.TecnicoId != dto.TecnicoId)
+            // El técnico toma la orden para sí. Cambiar de responsable
+            // exige la reasignación del Gerente, con motivo e historial.
+            if (!EsResponsable(orden, actorId) &&
+                !PuedeAutoasignarse(orden))
             {
                 return false;
             }
@@ -232,7 +216,7 @@ namespace SGAT.Application.Services
                     new DiagnosticoTecnico
                     {
                         OrdenId = orden.IdOrdenServicio,
-                        TecnicoId = dto.TecnicoId,
+                        TecnicoId = actorId,
 
                         FallaReportada = RecortarFalla(
                             dto.FallaReportada
@@ -287,7 +271,6 @@ namespace SGAT.Application.Services
         public async Task<bool> RegistrarDiagnosticoAsync(
             RegistrarDiagnosticoDto dto,
             string actorId,
-            string? tecnicoId = null,
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(actorId))
@@ -302,8 +285,8 @@ namespace SGAT.Application.Services
 
             if (orden is null ||
                 !EsOrdenEditable(orden) ||
-                !PuedeAcceder(orden, tecnicoId) ||
-                orden.DiagnosticoTecnico is null)
+                orden.DiagnosticoTecnico is null ||
+                !EsResponsable(orden, actorId))
             {
                 return false;
             }
@@ -381,7 +364,6 @@ namespace SGAT.Application.Services
         public async Task<bool> AgregarNotaBitacoraAsync(
             AgregarNotaBitacoraDto dto,
             string actorId,
-            string? tecnicoId = null,
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(actorId) ||
@@ -397,7 +379,7 @@ namespace SGAT.Application.Services
 
             if (orden is null ||
                 !EsOrdenEditable(orden) ||
-                !PuedeAcceder(orden, tecnicoId))
+                !EsResponsable(orden, actorId))
             {
                 return false;
             }
@@ -427,7 +409,6 @@ namespace SGAT.Application.Services
         public async Task<bool> FinalizarReparacionAsync(
             FinalizarReparacionDto dto,
             string actorId,
-            string? tecnicoId = null,
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(actorId) ||
@@ -445,7 +426,6 @@ namespace SGAT.Application.Services
 
             if (orden is null ||
                 !EsOrdenEditable(orden) ||
-                !PuedeAcceder(orden, tecnicoId) ||
                 orden.DiagnosticoTecnico is null ||
                 !EsResponsable(orden, actorId))
             {
@@ -491,7 +471,7 @@ namespace SGAT.Application.Services
 
             if (!EsGarantia(orden))
             {
-                nota += $" Costo total: {dto.CostoFinal:N2}.";
+                nota = CostoEnHistorial.Agregar(nota, dto.CostoFinal);
             }
 
             await RegistrarSeguimientoAsync(
@@ -518,7 +498,7 @@ namespace SGAT.Application.Services
                 tecnicoId;
         }
 
-        // Solo el técnico responsable determina el resultado.
+        // Solo el técnico responsable diagnostica, anota avances y determina el resultado.
         private static bool EsResponsable(
             OrdenServicio orden,
             string actorId)

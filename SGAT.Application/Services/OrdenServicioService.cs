@@ -44,6 +44,22 @@ public sealed class OrdenServicioService(
         return orden;
     }
 
+    // Un técnico ve los importes solo de las órdenes que tiene a su cargo.
+    public async Task<OrdenServicioDto?> DetalleParaTecnicoAsync(
+        int id, string idTecnico, CancellationToken cancellationToken = default)
+    {
+        var orden = await DetalleAsync(id, cancellationToken);
+        if (orden is null || orden.IdTecnico == idTecnico) return orden;
+        orden.CostosVisibles = false;
+        orden.CostoTotal = 0;
+        orden.Abono = 0;
+        orden.Historial = orden.Historial
+            .Select(h => h with { Comentario = CostoEnHistorial.Quitar(h.Comentario) }).ToList();
+        if (orden.PendientesCierre.Count > 0)
+            orden.PendientesCierre = ["Quedan obligaciones por resolver. Las revisa el Administrador o el Gerente."];
+        return orden;
+    }
+
     public Task<IReadOnlyList<OpcionOrdenDto>> EstadosAsync(CancellationToken cancellationToken = default) =>
         repository.EstadosAsync(cancellationToken);
 

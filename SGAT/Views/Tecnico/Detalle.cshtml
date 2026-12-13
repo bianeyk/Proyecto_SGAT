@@ -15,8 +15,9 @@
     var esGarantia = Model.EsGarantiaProducto ||
         !string.IsNullOrWhiteSpace(Model.CoberturaGarantia);
 
-    var puedeRegistrarDiagnostico =
-        !ordenCerrada && Model.DiagnosticoActual != null;
+    // Administrador y Gerente solo consultan. Un técnico abre esta ficha si es el responsable.
+    var puedeRegistrarDiagnostico = !ordenCerrada && Model.DiagnosticoActual != null
+        && User.IsInRole(SGAT.Domain.Constants.RolesSistema.Tecnico);
 
     (string Clase, string Etiqueta) EstadoOrdenBadge(string? estado)
         => estado?.ToUpperInvariant() switch
@@ -708,7 +709,7 @@
 
                         </div>
                     }
-                    else
+                    else if (puedeRegistrarDiagnostico)
                     {
                         <div id="notaError"
                              class="alert alert-danger small d-none mb-3"

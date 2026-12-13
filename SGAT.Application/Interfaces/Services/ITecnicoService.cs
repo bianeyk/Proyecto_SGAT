@@ -21,25 +21,21 @@ namespace SGAT.Application.Interfaces.Services
         Task<bool> IniciarDiagnosticoAsync(
             IniciarDiagnosticoDto dto,
             string actorId,
-            string? tecnicoId = null,
             CancellationToken cancellationToken = default);
 
         Task<bool> RegistrarDiagnosticoAsync(
             RegistrarDiagnosticoDto dto,
             string actorId,
-            string? tecnicoId = null,
             CancellationToken cancellationToken = default);
 
         Task<bool> AgregarNotaBitacoraAsync(
             AgregarNotaBitacoraDto dto,
             string actorId,
-            string? tecnicoId = null,
             CancellationToken cancellationToken = default);
 
         Task<bool> FinalizarReparacionAsync(
             FinalizarReparacionDto dto,
             string actorId,
-            string? tecnicoId = null,
             CancellationToken cancellationToken = default);
     }
 }

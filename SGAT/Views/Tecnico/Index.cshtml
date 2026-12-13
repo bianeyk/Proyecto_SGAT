@@ -265,17 +265,14 @@
                                             </button>
                                         }
 
-                                        @if (!ordenCerrada && !tieneResultado && puedeVerDetalle)
+                                        @if (esTecnico && o.DiagnosticoIniciado && !ordenCerrada && !tieneResultado)
                                         {
-                                            @if (o.DiagnosticoIniciado)
-                                            {
-                                                <button type="button" class="btn btn-light border text-warning"
-                                                        title="Registrar diagnóstico"
-                                                        aria-label="Registrar diagnóstico de @o.NumeroOrden"
-                                                        data-accion="diagnostico" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                                    <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
-                                                </button>
-                                            }
+                                            <button type="button" class="btn btn-light border text-warning"
+                                                    title="Registrar diagnóstico"
+                                                    aria-label="Registrar diagnóstico de @o.NumeroOrden"
+                                                    data-accion="diagnostico" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
+                                                <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
+                                            </button>
 
                                             <button type="button" class="btn btn-light border text-primary"
                                                     title="Agregar nota a bitácora"
@@ -284,15 +281,12 @@
                                                 <i class="bi bi-journal-text" aria-hidden="true"></i>
                                             </button>
 
-                                            @if (esTecnico && o.DiagnosticoIniciado)
-                                            {
-                                                <button type="button" class="btn btn-light border text-success"
-                                                        title="Registrar resultado técnico"
-                                                        aria-label="Registrar resultado técnico de @o.NumeroOrden"
-                                                        data-accion="finalizar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
-                                                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                                                </button>
-                                            }
+                                            <button type="button" class="btn btn-light border text-success"
+                                                    title="Registrar resultado técnico"
+                                                    aria-label="Registrar resultado técnico de @o.NumeroOrden"
+                                                    data-accion="finalizar" data-orden-id="@o.Id" data-numero-orden="@o.NumeroOrden">
+                                                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                            </button>
                                         }
                                     </div>
                                 </td>
@@ -323,6 +317,8 @@
     </div>
 </div>
 
+@if (esTecnico)
+{
 <!-- MODAL: REGISTRAR DIAGNÓSTICO -->
 <div class="modal fade" id="modalDiagnostico" tabindex="-1" aria-labelledby="modalDiagnosticoTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -465,6 +461,7 @@
         </div>
     </div>
 </div>
+}
 
 @section Scripts {
     <script src="~/js/tecnico/comun.js" asp-append-version="true"></script>

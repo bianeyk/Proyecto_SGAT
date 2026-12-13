@@ -136,6 +136,7 @@ namespace SGAT.Web.Controllers
         // ==========================================
 
         [HttpPost("/api/tecnico/iniciar-diagnostico")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
         public async Task<IActionResult> IniciarDiagnostico(
             [FromBody] IniciarDiagnosticoDto? dto)
         {
@@ -151,43 +152,10 @@ namespace SGAT.Web.Controllers
                 return Unauthorized();
             }
 
-            if (!TieneAccesoGlobal)
-            {
-                // Un técnico solamente puede
-                // asignarse órdenes a sí mismo.
-                dto.TecnicoId = actorId;
-            }
-            else if (string.IsNullOrWhiteSpace(dto.TecnicoId))
-            {
-                return BadRequest(
-                    "Debe seleccionar un técnico responsable.");
-            }
-
-            var responsable = await _userManager
-                .FindByIdAsync(dto.TecnicoId);
-
-            if (responsable is null || !responsable.Activo)
-            {
-                return BadRequest(
-                    "El técnico especificado no existe o está inactivo.");
-            }
-
-            var esTecnico = await _userManager
-                .IsInRoleAsync(
-                    responsable,
-                    RolesSistema.Tecnico);
-
-            if (!esTecnico)
-            {
-                return BadRequest(
-                    "El responsable debe tener el rol Técnico.");
-            }
-
             var exito = await _tecnicoService
                 .IniciarDiagnosticoAsync(
                     dto,
                     actorId,
-                    TecnicoAsignado,
                     HttpContext.RequestAborted);
 
             if (!exito)
@@ -208,6 +176,7 @@ namespace SGAT.Web.Controllers
         // ==========================================
 
         [HttpPost("/api/tecnico/diagnostico")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
         public async Task<IActionResult> RegistrarDiagnostico(
             [FromBody] RegistrarDiagnosticoDto? dto)
         {
@@ -227,7 +196,6 @@ namespace SGAT.Web.Controllers
                 .RegistrarDiagnosticoAsync(
                     dto,
                     actorId,
-                    TecnicoAsignado,
                     HttpContext.RequestAborted);
 
             if (!exito)
@@ -249,6 +217,7 @@ namespace SGAT.Web.Controllers
         // ==========================================
 
         [HttpPost("/api/tecnico/bitacora")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
         public async Task<IActionResult> AgregarNotaBitacora(
             [FromBody] AgregarNotaBitacoraDto? dto)
         {
@@ -268,7 +237,6 @@ namespace SGAT.Web.Controllers
                 .AgregarNotaBitacoraAsync(
                     dto,
                     actorId,
-                    TecnicoAsignado,
                     HttpContext.RequestAborted);
 
             if (!exito)
@@ -309,7 +277,6 @@ namespace SGAT.Web.Controllers
                 .FinalizarReparacionAsync(
                     dto,
                     actorId,
-                    TecnicoAsignado,
                     HttpContext.RequestAborted);
 
             if (!exito)
