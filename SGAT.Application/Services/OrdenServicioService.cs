@@ -167,6 +167,7 @@ public sealed class OrdenServicioService(
         await using var transaction = await transactions.BeginTransactionAsync(IsolationLevel.Serializable);
         var orden = await ObtenerVersionadaAsync(id, dto.Version, default);
         ValidarCustodia(orden, dto.IdEstadoServicio);
+        var comentario = ComentarioCustodia(dto);
         if (dto.IdEstadoServicio == EstadosServicioSistema.Cancelado && await repository.TieneMovimientosAsync(id, default))
             throw new InvalidOperationException("No se puede cancelar una orden con facturas, pagos o productos asociados.");
         var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
@@ -176,7 +177,7 @@ public sealed class OrdenServicioService(
             orden.FechaEntrega = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
         var destino = (await EstadosAsync()).Single(e => e.Id == dto.IdEstadoServicio).Nombre;
         RegistrarHistorial(orden, dto.IdEstadoServicio, idUsuario,
-            Texto(dto.Comentario, 1000) ?? $"Cambio a {destino}.", ahoraServidor);
+            comentario ?? $"Cambio a {destino}.", ahoraServidor);
         if (orden.FechaEntrega.HasValue && (await PendientesCierreAsync(orden)).Count == 0)
             AplicarCierre(orden, idUsuario, ahoraServidor);
         await repository.PersistirAsync(orden, default);
@@ -298,6 +299,16 @@ public sealed class OrdenServicioService(
         if (!EstadoAtencion.DestinosCustodia(orden.IdEstadoServicio, orden.EstadoOrden,
                 orden.Equipo?.IdEstadoServicio, entregada: false).Contains(destino))
             throw new ArgumentException("La transición de estado no está permitida.");
+    }
+
+    // Cancelar exige explicar por qué. En los demás cambios el comentario es opcional.
+    private static string? ComentarioCustodia(CambiarEstadoDto dto)
+    {
+        var comentario = Texto(dto.Comentario, 1000);
+        if (dto.IdEstadoServicio != EstadosServicioSistema.Cancelado) return comentario;
+        return comentario is null
+            ? throw new ArgumentException("Escribe el motivo de la cancelación.")
+            : $"Orden cancelada. Motivo: {comentario}";
     }
 
     private static void RegistrarHistorial(
