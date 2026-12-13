@@ -279,6 +279,43 @@
         </div>
     }
 
+    @if ((Model.Facturas.Count > 0 || Model.AdmiteFactura)
+        && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
+    {
+        <div class="sg-detail-panel mb-4">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-receipt" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Facturación</h2>
+                        <p class="sg-panel-subtitle">Facturas vinculadas a esta orden.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 p-sm-4">
+                @foreach (var factura in Model.Facturas)
+                {
+                    <p class="mb-2">
+                        <a asp-controller="Facturas" asp-action="Details" asp-route-id="@factura.IdFactura">@factura.Numero</a>
+                        · @factura.Estado · Total @factura.Total.Pesos() · Saldo @factura.Saldo.Pesos()
+                    </p>
+                    @if (factura.Vigente && factura.Subtotal != Model.CostoTotal)
+                    {
+                        <p class="alert alert-warning small py-2">
+                            El subtotal facturado (@factura.Subtotal.Pesos()) no coincide con el costo de la orden (@Model.CostoTotal.Pesos()). Revísalo.
+                        </p>
+                    }
+                }
+                @if (Model.AdmiteFactura)
+                {
+                    <a asp-controller="Facturas" asp-action="Create" asp-route-idOrden="@Model.IdOrdenServicio" class="btn sg-btn-primary">
+                        <i class="bi bi-receipt" aria-hidden="true"></i> Crear factura
+                    </a>
+                }
+            </div>
+        </div>
+    }
+
     @if (pendienteCierre)
     {
         <div class="sg-detail-panel mb-4">

@@ -19,6 +19,7 @@ namespace SGAT.Application.Interfaces.Repositories
         Task<Equipo?> ObtenerEquipoAsync(int id, CancellationToken cancellationToken);
         Task<bool> TieneMovimientosAsync(int id, CancellationToken cancellationToken);
         Task<OrdenActivaDto?> OrdenActivaAsync(int idEquipo, CancellationToken cancellationToken);
+        Task<IReadOnlyList<FacturaOrdenDto>> FacturasAsync(int id, CancellationToken cancellationToken);
         Task<DatosCierreOrdenDto> DatosCierreAsync(int id, CancellationToken cancellationToken);
         Task<bool> TieneRegistroTallerAsync(int id, string evento, CancellationToken cancellationToken);
         Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken);

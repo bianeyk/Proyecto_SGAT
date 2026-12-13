@@ -21,6 +21,7 @@ namespace SGAT.Application.DependencyInjection
             services.AddScoped<ITecnicoService, TecnicoService>();
             services.AddScoped<IOrdenServicioService, OrdenServicioService>();
             services.AddScoped<IFacturaService, FacturaService>();
+            services.AddScoped<IVinculoOrdenFactura, VinculoOrdenFactura>();
             services.AddScoped<IProveedorService, ProveedorService>();
             services.AddScoped<IGestionGarantiasService, GestionGarantiasService>();
             services.AddScoped<ConsultaGarantiasService>();

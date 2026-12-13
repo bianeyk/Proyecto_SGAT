@@ -18,11 +18,36 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
     public async Task<IActionResult> Details(int id)
     {
         var factura = await facturas.GetByIdAsync(id);
-        return factura is null ? NotFound() : View(factura);
+        if (factura is null) return NotFound();
+        if (factura.IdOrdenServicio is null && factura.Estado != "ANULADA")
+            ViewBag.Ordenes = (await facturas.OrdenesFacturablesAsync(HttpContext.RequestAborted))
+                .Where(o => o.IdCliente == factura.IdCliente).ToList();
+        return View(factura);
     }
 
     [HttpGet]
-    public async Task<IActionResult> Create() => View("Formulario", await FormularioAsync(new()));
+    public async Task<IActionResult> Create(int? idOrden)
+    {
+        var vm = await FormularioAsync(new());
+        if (idOrden is null) return View("Formulario", vm);
+        if (vm.Ordenes.SingleOrDefault(o => o.IdOrdenServicio == idOrden) is not { } orden)
+        {
+            TempData["Error"] = "La orden no admite una factura. Revisa su resultado, su estado y si ya tiene una.";
+            return RedirectToAction("Details", "OrdenesServicio", new { id = idOrden });
+        }
+        vm.IdOrdenServicio = orden.IdOrdenServicio;
+        vm.IdCliente = orden.IdCliente;
+        vm.Detalles = [new() { Tipo = "SERVICIO", Cantidad = 1, PrecioUnitario = orden.CostoTotal,
+            Descripcion = $"Servicio técnico, orden {orden.Codigo}" }];
+        return View("Formulario", vm);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> VincularOrden(int id, int idOrden) => await EjecutarAsync(async () =>
+    {
+        await facturas.VincularOrdenAsync(id, idOrden, Usuario());
+        return true;
+    }, "Factura vinculada a la orden.", id);
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(FacturaFormularioViewModel vm) =>
@@ -38,9 +63,16 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
             TempData["Error"] = "Una factura validada se corrige con nota crédito o débito.";
             return RedirectToAction(nameof(Details), new { id });
         }
+        if (!factura.AdmiteEdicion)
+        {
+            TempData["Error"] = "Solo se edita una factura pendiente y sin pagos. Anúlala y registra otra.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
         var vm = new FacturaFormularioViewModel
         {
-            IdFactura = id, IdCliente = factura.IdCliente, MetodoPago = factura.MetodoPago,
+            // Lo abonado al crearla no queda como pago: se propone de nuevo para no perderlo.
+            AbonoInicial = factura.Total - factura.SaldoPendiente, GarantiaDias = factura.GarantiaDias,
+            IdFactura = id, IdCliente = factura.IdCliente, IdOrdenServicio = factura.IdOrdenServicio, MetodoPago = factura.MetodoPago,
             FechaFactura = factura.FechaFactura,
             Observaciones = factura.Observaciones, FacturaElectronica = factura.FacturaElectronicaEstado is not null,
             Detalles = factura.Detalles.Count > 0 ? factura.Detalles : [new()]
@@ -143,6 +175,9 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
     {
         vm.Clientes = await facturas.ClientesActivosAsync(HttpContext.RequestAborted);
         vm.Productos = await facturas.ProductosActivosAsync(HttpContext.RequestAborted);
+        vm.Ordenes = await facturas.OrdenesFacturablesAsync(HttpContext.RequestAborted);
+        // Al editar, la orden ya vinculada no está entre las facturables.
+        if (vm.IdFactura != 0) vm.CodigoOrden = (await facturas.GetByIdAsync(vm.IdFactura))?.CodigoOrden;
         return vm;
     }
 

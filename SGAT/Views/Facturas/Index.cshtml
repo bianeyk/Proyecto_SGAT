@@ -26,7 +26,10 @@
                     <a asp-action="Details" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-primary">Ver</a>
                     @if (f.Estado != "ANULADA" && f.FacturaElectronicaEstado != "VALIDADA")
                     {
-                        <a asp-action="Edit" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-secondary">Editar</a>
+                        @if (f.AdmiteEdicion)
+                        {
+                            <a asp-action="Edit" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-secondary">Editar</a>
+                        }
                         <form asp-action="Delete" asp-route-id="@f.IdFactura" method="post" class="d-inline" data-confirmacion="¿Desea eliminar esta factura?">
                             @Html.AntiForgeryToken()<button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
                         </form>

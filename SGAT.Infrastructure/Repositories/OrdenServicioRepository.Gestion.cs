@@ -108,6 +108,11 @@ public partial class OrdenServicioRepository
             .OrderBy(o => o.IdOrdenServicio).Select(o => new OrdenActivaDto(o.Codigo, o.FechaEntrega != null))
             .FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<FacturaOrdenDto>> FacturasAsync(int id, CancellationToken cancellationToken) =>
+        await _context.Facturas.AsNoTracking().DeOrden(id).OrderByDescending(f => f.IdFactura)
+            .Select(f => new FacturaOrdenDto(f.IdFactura, f.NumeroFactura, f.Estado.ToString(), f.Subtotal, f.Total, f.SaldoPendiente))
+            .ToListAsync(cancellationToken);
+
     public async Task<DatosCierreOrdenDto> DatosCierreAsync(int id, CancellationToken cancellationToken)
     {
         var reservas = await _context.OrdenServicioDetalleProductos.AnyAsync(p =>

@@ -21,6 +21,8 @@ namespace SGAT.Application.DTOs.OrdenServicio
         public DateTime? FechaCierreAdministrativo { get; set; }
         // Lo que falta para el cierre administrativo de una orden ya entregada.
         public IReadOnlyList<string> PendientesCierre { get; set; } = [];
+        public IReadOnlyList<FacturaOrdenDto> Facturas { get; set; } = [];
+        public bool AdmiteFactura { get; set; }
         public IReadOnlyList<HistorialOrdenDto> Historial { get; set; } = [];
         public string Codigo { get; set; } = string.Empty;
         public string Cliente { get; set; } = string.Empty;

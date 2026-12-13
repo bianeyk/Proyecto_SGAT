@@ -12,6 +12,17 @@
     <h1>Factura @Model.NumeroFactura</h1>
     <dl class="row">
         <dt class="col-sm-3">Cliente</dt><dd class="col-sm-9">@Model.Cliente</dd>
+        <dt class="col-sm-3">Orden de servicio</dt>
+        <dd class="col-sm-9">
+            @if (Model.IdOrdenServicio is int idOrden)
+            {
+                <a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@idOrden">@(Model.CodigoOrden ?? $"Orden {idOrden}")</a>
+            }
+            else
+            {
+                <span>Sin orden vinculada</span>
+            }
+        </dd>
         <dt class="col-sm-3">Fecha</dt><dd class="col-sm-9">@Model.FechaFactura</dd>
         <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">@Model.Estado</dd>
         <dt class="col-sm-3">Subtotal</dt><dd class="col-sm-9">@Model.Subtotal.Pesos()</dd>
@@ -40,6 +51,24 @@
     {
         <details class="mb-3"><summary>Respuesta Factus</summary><pre class="text-wrap">@Model.RespuestaFactus</pre></details>
     }
+    @if (ViewBag.Ordenes is List<SGAT.Application.DTOs.Factura.OrdenFacturableDto> { Count: > 0 } ordenes)
+    {
+        <form asp-action="VincularOrden" asp-route-id="@Model.IdFactura" method="post" class="row g-2 align-items-end mb-3"
+              data-confirmacion="¿Confirmas vincular esta factura a la orden? Después no se puede cambiar de orden.">
+            @Html.AntiForgeryToken()
+            <div class="col-md-6">
+                <label for="idOrden" class="form-label">Vincular a una orden de este cliente</label>
+                <select id="idOrden" name="idOrden" class="form-select" required>
+                    <option value="">Selecciona una orden</option>
+                    @foreach (var o in ordenes)
+                    {
+                        <option value="@o.IdOrdenServicio">@o.Codigo · @o.Equipo · @o.CostoTotal.Pesos()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto"><button class="btn btn-outline-primary">Vincular</button></div>
+        </form>
+    }
     <a asp-action="Index" class="btn btn-secondary">Volver</a>
     @if (Model.FacturaElectronicaEstado == "VALIDADA" && !string.IsNullOrWhiteSpace(Model.NumeroFacturaFactus))
     {
@@ -61,7 +90,10 @@
     }
     @if (Model.Estado != "ANULADA" && Model.FacturaElectronicaEstado != "VALIDADA")
     {
-        <a asp-action="Edit" asp-route-id="@Model.IdFactura" class="btn btn-outline-primary">Editar</a>
+        @if (Model.AdmiteEdicion)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.IdFactura" class="btn btn-outline-primary">Editar</a>
+        }
         <form asp-action="Anular" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-warning">Anular</button></form>
         @if (Model.FacturaElectronicaEstado?.StartsWith("ERROR") == true)
         {

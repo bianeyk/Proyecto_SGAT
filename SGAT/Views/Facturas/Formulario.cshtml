@@ -15,6 +15,25 @@
                         <option value="@c.IdCliente">@c.Nombre — @c.NumDoc</option>
                     }
                 </select><span asp-validation-for="IdCliente" class="text-danger"></span></div>
+            <div class="col-md-7"><label asp-for="IdOrdenServicio" class="form-label">Orden de servicio</label>
+                @if (Model.CodigoOrden is not null)
+                {
+                    <input asp-for="IdOrdenServicio" type="hidden" />
+                    <p class="form-control-plaintext">@Model.CodigoOrden</p>
+                }
+                else
+                {
+                    <select asp-for="IdOrdenServicio" class="form-select" aria-describedby="ayudaOrden">
+                        <option value="">Sin orden: venta directa</option>
+                        @foreach (var o in Model.Ordenes)
+                        {
+                            <option value="@o.IdOrdenServicio" data-cliente="@o.IdCliente" data-codigo="@o.Codigo"
+                                    data-costo="@o.CostoTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">@o.Codigo · @o.Equipo · @o.CostoTotal.Pesos()</option>
+                        }
+                    </select>
+                    <small id="ayudaOrden" class="form-text">Si cobras una orden, selecciónala: sin ese dato la orden no se puede cerrar.</small>
+                }
+            </div>
             <div class="col-md-3"><label asp-for="FechaFactura" class="form-label">Fecha de factura</label><input asp-for="FechaFactura" class="form-control" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" /><span asp-validation-for="FechaFactura" class="text-danger"></span></div>
             <div class="col-md-2"><label asp-for="MetodoPago" class="form-label">Medio de pago local</label>
                 <select asp-for="MetodoPago" class="form-select"><option>EFECTIVO</option><option>TRANSFERENCIA</option><option>TARJETA</option><option>OTRO</option></select></div>
@@ -24,13 +43,13 @@
         <div id="lineas">
         @for (var i = 0; i < Model.Detalles.Count; i++) {
             <div class="row g-2 mb-2 linea">
-                <div class="col-md-2"><select name="Detalles[@i].Tipo" class="form-select"><option value="PRODUCTO">Producto</option><option value="SERVICIO">Servicio</option></select></div>
+                <div class="col-md-2"><select name="Detalles[@i].Tipo" class="form-select"><option value="PRODUCTO">Producto</option><option value="SERVICIO" selected="@(Model.Detalles[i].Tipo == "SERVICIO")">Servicio</option></select></div>
                 <div class="col-md-3">
                     <select name="Detalles[@i].IdProducto" class="form-select">
                         <option value="">Producto (opcional)</option>
                         @foreach (var p in Model.Productos)
                         {
-                            <option value="@p.IdProducto">@p.Nombre</option>
+                            <option value="@p.IdProducto" selected="@(p.IdProducto == Model.Detalles[i].IdProducto)">@p.Nombre</option>
                         }
                     </select>
                 </div>
@@ -110,4 +129,5 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/factura-formulario.js" asp-append-version="true"></script>
+    <script src="~/js/factura-orden.js" asp-append-version="true"></script>
 }

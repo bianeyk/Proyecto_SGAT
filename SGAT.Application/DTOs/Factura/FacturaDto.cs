@@ -10,6 +10,10 @@ namespace SGAT.Application.DTOs.Factura
         public string NumeroFactura { get; set; } = string.Empty;
         public string  Cliente{ get; set; } = string.Empty;
         public string? OrdenServicio { get; set; }
+        public int? IdOrdenServicio { get; set; }
+        public int GarantiaDias { get; set; }
+        public bool AdmiteEdicion { get; set; }
+        public string? CodigoOrden { get; set; }
         public decimal Subtotal { get; set; }
         public decimal Iva { get; set; }
         public decimal ValorIva { get; set; }

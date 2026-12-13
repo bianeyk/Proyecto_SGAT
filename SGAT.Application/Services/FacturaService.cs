@@ -8,7 +8,8 @@ using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Application.Services;
 
-public sealed class FacturaService(IFacturaRepository facturas, IFactusService factus) : IFacturaService
+public sealed class FacturaService(
+    IFacturaRepository facturas, IFactusService factus, IVinculoOrdenFactura? vinculos = null) : IFacturaService
 {
     public async Task<IEnumerable<FacturaDto>> GetTodasAsync() =>
         (await facturas.GetTodasConDetallesAsync(default)).Select(Mapear);
@@ -28,6 +29,12 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
     public Task<IReadOnlyList<Producto>> ProductosActivosAsync(CancellationToken cancellationToken) =>
         facturas.GetProductosActivosAsync(cancellationToken);
 
+    public Task<IReadOnlyList<OrdenFacturableDto>> OrdenesFacturablesAsync(CancellationToken cancellationToken) =>
+        Vinculos.FacturablesAsync(cancellationToken);
+
+    private IVinculoOrdenFactura Vinculos =>
+        vinculos ?? throw new InvalidOperationException("El vínculo con órdenes de servicio no está disponible.");
+
     public async Task<FacturaDto> CrearAsync(CrearFacturaDto dto, string idUsuarioCrea)
     {
         Validar(dto, idUsuarioCrea);
@@ -35,7 +42,7 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
             ?? throw new ArgumentException("Selecciona un cliente válido.");
         var numero = await facturas.GenerarNumeroFacturaAsync();
         var factura = ConstruirFactura(dto, numero, idUsuarioCrea);
-        await facturas.PersistirAsync(factura, default);
+        await GuardarConOrdenAsync(factura, idUsuarioCrea, $"Factura {numero} registrada.");
         if (dto.FacturaElectronica)
             await EnviarAFactusAsync(factura, CrearSolicitudFactus(factura, dto, cliente), default);
         return Mapear(factura);
@@ -48,6 +55,15 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
         if (factura.ReferenciaFactus is not null && EsValidada(factura))
             throw new InvalidOperationException("Una factura validada por DIAN no se puede editar; corrígela con una nota crédito o débito.");
 
+        // Editar rehace el saldo. Con pagos se perdería lo pagado, y una anulada volvería a estar vigente.
+        if (factura.Estado != EstadoFacturaEnum.PENDIENTE || factura.PagosCartera.Count > 0)
+            throw new InvalidOperationException("Solo se edita una factura pendiente y sin pagos. Anúlala y registra otra.");
+
+        // La orden se comprueba antes de tocar la factura electrónica pendiente.
+        dto.IdOrdenServicio = ConservarOrden(factura, dto.IdOrdenServicio);
+        if (dto.IdOrdenServicio is int idOrden)
+            await Vinculos.ComprobarAsync(idOrden, dto.IdCliente, id, default);
+
         if (factura.ReferenciaFactus is not null)
         {
             var eliminacion = await factus.EliminarNoValidadaAsync(factura.ReferenciaFactus, default);
@@ -57,6 +73,7 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
 
         var cliente = await facturas.GetClienteActivoAsync(dto.IdCliente, default)
             ?? throw new ArgumentException("Selecciona un cliente válido.");
+        facturas.RetirarDetalles(factura);
         AplicarCambios(factura, dto, idUsuario);
         factura.ReferenciaFactus = dto.FacturaElectronica ? factura.NumeroFactura : null;
         factura.NumeroFacturaFactus = null;
@@ -64,7 +81,7 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
         factura.CufeFactus = null;
         factura.RespuestaFactus = null;
         factura.SolicitudFactusJson = null;
-        await facturas.PersistirAsync(factura, default);
+        await GuardarConOrdenAsync(factura, idUsuario, $"Factura {factura.NumeroFactura} actualizada.");
         if (dto.FacturaElectronica)
             await EnviarAFactusAsync(factura, CrearSolicitudFactus(factura, dto, cliente), default);
         return Mapear(factura);
@@ -97,6 +114,7 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
         var factura = await ObtenerEditableAsync(id);
         if (EsValidada(factura))
             throw new InvalidOperationException("Una factura validada debe corregirse con una nota crédito o débito.");
+        if (factura.IdOrdenServicio is int idOrden) await Vinculos.ExigirAbiertaAsync(idOrden, default);
         if (factura.ReferenciaFactus is not null)
         {
             var respuesta = await factus.EliminarNoValidadaAsync(factura.ReferenciaFactus, default);
@@ -104,7 +122,8 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
                 throw new InvalidOperationException("Factus rechazó la eliminación de la factura pendiente.");
         }
         factura.Estado = EstadoFacturaEnum.ANULADA;
-        await facturas.PersistirAsync(factura, default);
+        await RetirarDeOrdenAsync(factura, idUsuario, $"Factura {factura.NumeroFactura} anulada.",
+            () => facturas.PersistirAsync(factura, default));
         return true;
     }
 
@@ -113,16 +132,56 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
         var factura = await ObtenerEditableAsync(id);
         if (EsValidada(factura))
             throw new InvalidOperationException("Una factura validada no se puede eliminar.");
+        if (factura.PagosCartera.Count > 0)
+            throw new InvalidOperationException("La factura tiene pagos registrados y no se puede eliminar.");
+        if (await facturas.TieneUltimoNumeroAsync(factura.NumeroFactura))
+            throw new InvalidOperationException("Es la última factura: eliminarla liberaría su número. Anúlala.");
+        if (factura.IdOrdenServicio is int idOrden) await Vinculos.ExigirAbiertaAsync(idOrden, default);
         if (factura.ReferenciaFactus is not null)
         {
             var respuesta = await factus.EliminarNoValidadaAsync(factura.ReferenciaFactus, default);
             if (respuesta.CodigoHttp is < 200 or >= 300)
                 throw new InvalidOperationException("Factus rechazó la eliminación de la factura pendiente.");
         }
-        facturas.Delete(factura);
-        await facturas.SaveChangesAsync();
+        await RetirarDeOrdenAsync(factura, idUsuario, $"Factura {factura.NumeroFactura} eliminada.", async () =>
+        {
+            facturas.RetirarDetalles(factura);
+            facturas.Delete(factura);
+            await facturas.SaveChangesAsync();
+        });
         return true;
     }
+
+    // Cambia solo el dato local, así que sirve también para una factura ya validada por la DIAN.
+    public async Task VincularOrdenAsync(int id, int idOrden, string idUsuario)
+    {
+        if (string.IsNullOrWhiteSpace(idUsuario)) throw new ArgumentException("Usuario no válido.");
+        var factura = await ObtenerEditableAsync(id);
+        if (factura.Estado == EstadoFacturaEnum.ANULADA)
+            throw new InvalidOperationException("Una factura anulada no se vincula a una orden.");
+        if (factura.IdOrdenServicio.HasValue)
+            throw new InvalidOperationException("La factura ya está vinculada a una orden.");
+        factura.IdOrdenServicio = idOrden;
+        foreach (var pago in factura.PagosCartera) pago.IdOrdenServicio = idOrden;
+        await GuardarConOrdenAsync(factura, idUsuario, $"Factura {factura.NumeroFactura} vinculada a la orden.");
+    }
+
+    // Una factura vinculada no cambia de orden: se anula y se registra otra.
+    private static int? ConservarOrden(Factura factura, int? solicitada) =>
+        factura.IdOrdenServicio is null || solicitada is null || solicitada == factura.IdOrdenServicio
+            ? factura.IdOrdenServicio ?? solicitada
+            : throw new InvalidOperationException("La factura ya está vinculada a otra orden.");
+
+    private Task GuardarConOrdenAsync(Factura factura, string usuario, string nota) =>
+        factura.IdOrdenServicio is int idOrden
+            ? Vinculos.GuardarAsync(idOrden, factura.IdCliente, factura.IdFactura, nota, usuario,
+                () => facturas.PersistirAsync(factura, default), default)
+            : facturas.PersistirAsync(factura, default);
+
+    private Task RetirarDeOrdenAsync(Factura factura, string usuario, string nota, Func<Task> guardar) =>
+        factura.IdOrdenServicio is int idOrden
+            ? Vinculos.RetirarAsync(idOrden, nota, usuario, guardar, default)
+            : guardar();
 
     public async Task<bool> RegistrarPagoAsync(int idFactura, decimal abono, string metodoPago, string idUsuario)
     {
@@ -318,9 +377,11 @@ public sealed class FacturaService(IFacturaRepository facturas, IFactusService f
 
     private static FacturaDto Mapear(Factura factura) => new()
     {
-        IdFactura = factura.IdFactura, NumeroFactura = factura.NumeroFactura,
+        IdFactura = factura.IdFactura, NumeroFactura = factura.NumeroFactura, GarantiaDias = factura.GarantiaDias,
+        AdmiteEdicion = factura.Estado == EstadoFacturaEnum.PENDIENTE && factura.PagosCartera.Count == 0 && !EsValidada(factura),
         Cliente = factura.Cliente?.Nombre ?? "", IdCliente = factura.IdCliente,
-        OrdenServicio = factura.IdOrdenServicio?.ToString(), Subtotal = factura.Subtotal,
+        OrdenServicio = factura.IdOrdenServicio?.ToString(), IdOrdenServicio = factura.IdOrdenServicio,
+        CodigoOrden = factura.OrdenServicio?.Codigo, Subtotal = factura.Subtotal,
         Iva = factura.Iva, Total = factura.Total, SaldoPendiente = factura.SaldoPendiente,
         ValorIva = factura.FacturaElectronicaSolicitada
             ? factura.Detalles.Sum(d => Math.Round(d.Cantidad * d.PrecioUnitario * d.TarifaImpuesto / 100m, 2))

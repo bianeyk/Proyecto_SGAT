@@ -8,6 +8,8 @@ namespace SGAT.Infrastructure.Repositories
 {
     public class FacturaRepository : GenericRepository<Factura>, IFacturaRepository
     {
+        private const string Prefijo = "FAC-";
+
         public FacturaRepository(ApplicationDbContext context) : base(context)
         {
         }
@@ -56,14 +58,25 @@ namespace SGAT.Infrastructure.Repositories
 
         public async Task<string> GenerarNumeroFacturaAsync()
         {
-            var count = await _dbSet.CountAsync();
-            return $"FAC-{(count + 1):D6}";
+            // Desde el mayor número y no desde el conteo: al eliminar una factura, el conteo repetía uno existente.
+            return $"{Prefijo}{await MayorNumeroAsync() + 1:D6}";
         }
+
+        public async Task<bool> TieneUltimoNumeroAsync(string numeroFactura) =>
+            numeroFactura.StartsWith(Prefijo) && Consecutivo(numeroFactura) == await MayorNumeroAsync();
+
+        private async Task<int> MayorNumeroAsync() =>
+            (await _dbSet.Where(f => f.NumeroFactura.StartsWith(Prefijo)).Select(f => f.NumeroFactura).ToListAsync())
+                .Select(Consecutivo).DefaultIfEmpty().Max();
+
+        private static int Consecutivo(string numeroFactura) =>
+            int.TryParse(numeroFactura[Prefijo.Length..], out var valor) ? valor : 0;
 
         public async Task<IReadOnlyList<Factura>> GetTodasConDetallesAsync(CancellationToken cancellationToken) =>
             await _dbSet.AsNoTracking()
                 .Include(f => f.Cliente)
                 .Include(f => f.Detalles)
+                .Include(f => f.PagosCartera)
                 .OrderByDescending(f => f.FechaFactura)
                 .ToListAsync(cancellationToken);
 
@@ -77,6 +90,9 @@ namespace SGAT.Infrastructure.Repositories
 
         public Task<Cliente?> GetClienteActivoAsync(int idCliente, CancellationToken cancellationToken) =>
             _context.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.IdCliente == idCliente && c.Activo, cancellationToken);
+
+        public void RetirarDetalles(Factura factura) =>
+            _context.FacturaDetalles.RemoveRange(factura.Detalles);
 
         public async Task PersistirAsync(Factura factura, CancellationToken cancellationToken)
         {

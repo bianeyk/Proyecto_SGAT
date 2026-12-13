@@ -24,6 +24,9 @@ public sealed class FacturaFormularioViewModel
 
     public int IdFactura { get; set; }
     [Range(1, int.MaxValue)] public int IdCliente { get; set; }
+    [Display(Name = "Orden de servicio")] public int? IdOrdenServicio { get; set; }
+    public string? CodigoOrden { get; set; }
+    public IReadOnlyList<OrdenFacturableDto> Ordenes { get; set; } = [];
     [DataType(DataType.Date)] public DateTime FechaFactura { get; set; } = DateTime.Today;
     [Required] public string MetodoPago { get; set; } = "EFECTIVO";
     public string? Observaciones { get; set; }
@@ -47,7 +50,7 @@ public sealed class FacturaFormularioViewModel
 
     public CrearFacturaDto ADto() => new()
     {
-        IdCliente = IdCliente, FechaFactura = FechaFactura, MetodoPago = MetodoPago, Observaciones = Observaciones,
+        IdCliente = IdCliente, IdOrdenServicio = IdOrdenServicio, FechaFactura = FechaFactura, MetodoPago = MetodoPago, Observaciones = Observaciones,
         GarantiaDias = GarantiaDias, AbonoInicial = AbonoInicial, FacturaElectronica = FacturaElectronica,
         CodigoDocumentoCliente = CodigoDocumentoCliente, CodigoOrganizacionLegal = CodigoOrganizacionLegal,
         CodigoTributoCliente = CodigoTributoCliente, CodigoMunicipioCliente = CodigoMunicipioCliente,

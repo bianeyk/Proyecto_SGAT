@@ -38,6 +38,8 @@ public sealed class OrdenServicioService(
             && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado && !EstadoAtencion.TieneResultado(orden.EstadoOrden);
         orden.CostoPorConfirmar = orden.AdmiteEdicion && !EstadoAtencion.TieneResultado(orden.EstadoOrden)
             && await repository.TieneRegistroTallerAsync(id, RegistroTaller.Reevaluacion, cancellationToken);
+        orden.Facturas = await repository.FacturasAsync(id, cancellationToken);
+        orden.AdmiteFactura = await AdmiteFacturaAsync(orden, cancellationToken);
         if (orden is { FechaEntrega: not null, FechaCierreAdministrativo: null })
             orden.PendientesCierre = CierreAdministrativo.Pendientes(entregada: true,
                 orden.IdEstadoServicio == EstadosServicioSistema.Cancelado, orden.EstadoOrden, orden.CostoTotal,
@@ -47,6 +49,12 @@ public sealed class OrdenServicioService(
         orden.Destinos = (await EstadosAsync(cancellationToken)).Where(e => destinos.Contains(e.Id)).ToList();
         return orden;
     }
+
+    private async Task<bool> AdmiteFacturaAsync(OrdenServicioDto orden, CancellationToken cancellationToken) =>
+        orden is { CostoTotal: > 0, FechaCierreAdministrativo: null }
+        && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado
+        && EstadoAtencion.TieneResultado(orden.EstadoOrden) && !orden.Facturas.Any(f => f.Vigente)
+        && !(await repository.DatosCierreAsync(orden.IdOrdenServicio, cancellationToken)).CubiertaPorGarantia;
 
     // Un técnico ve los importes solo de las órdenes que tiene a su cargo.
     public async Task<OrdenServicioDto?> DetalleParaTecnicoAsync(
@@ -58,6 +66,8 @@ public sealed class OrdenServicioService(
         orden.AdmiteEdicion = false;
         orden.CostoTotal = 0;
         orden.CostoPorConfirmar = false;
+        orden.Facturas = [];
+        orden.AdmiteFactura = false;
         orden.Abono = 0;
         orden.Historial = orden.Historial
             .Select(h => h with { Comentario = CostoEnHistorial.Quitar(h.Comentario) }).ToList();
@@ -168,6 +178,7 @@ public sealed class OrdenServicioService(
     {
         ValidarUsuario(idUsuario);
         await using var transaction = await transactions.BeginTransactionAsync(IsolationLevel.Serializable);
+        await bloqueos.TomarAsync(RegistroTaller.Bloqueo(id));
         var orden = await ObtenerVersionadaAsync(id, dto.Version, default);
         ValidarCustodia(orden, dto.IdEstadoServicio);
         var comentario = ComentarioCustodia(dto);
@@ -192,6 +203,7 @@ public sealed class OrdenServicioService(
     {
         ValidarUsuario(idUsuario);
         await using var transaction = await transactions.BeginTransactionAsync(IsolationLevel.Serializable);
+        await bloqueos.TomarAsync(RegistroTaller.Bloqueo(id));
         var orden = await ObtenerOrdinariaAsync(id, version, default);
         if (orden.FechaCierreAdministrativo.HasValue)
             throw new InvalidOperationException("La orden ya tiene su cierre administrativo.");

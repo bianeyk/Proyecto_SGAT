@@ -17,6 +17,8 @@ namespace SGAT.Application.Interfaces.Services
         Task<IReadOnlyList<Cliente>> ClientesActivosAsync(CancellationToken cancellationToken);
         Task<IReadOnlyList<Producto>> ProductosActivosAsync(CancellationToken cancellationToken);
         Task<FacturaDto> ActualizarAsync(int id, CrearFacturaDto dto, string idUsuario);
+        Task<IReadOnlyList<OrdenFacturableDto>> OrdenesFacturablesAsync(CancellationToken cancellationToken);
+        Task VincularOrdenAsync(int id, int idOrden, string idUsuario);
         Task<bool> EliminarAsync(int id, string idUsuario);
         Task<FacturaDto> ReintentarFacturaElectronicaAsync(int id, CancellationToken cancellationToken);
     }
