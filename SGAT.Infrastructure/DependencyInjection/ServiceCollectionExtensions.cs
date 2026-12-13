@@ -57,6 +57,7 @@ namespace SGAT.Infrastructure.DependencyInjection
             services.AddScoped<IPagosFacturaRepository, PagosFacturaRepository>();
             services.AddScoped<IInventarioRepository, InventarioRepository>();
             services.AddScoped<ICompraRepository, CompraRepository>();
+            services.AddScoped<IExistenciasRepository, ExistenciasRepository>();
             services.AddScoped<ITecnicoRepository, TecnicoRepository>();
             services.AddScoped<IProveedorRepository, ProveedorRepository>();
             services.AddScoped<IGarantiasRepository, GarantiasRepository>();

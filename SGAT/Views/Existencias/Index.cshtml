@@ -1,0 +1,132 @@
+@using SGAT.Application.DTOs.Inventario
+@model SGAT.Web.ViewModels.Inventario.ExistenciasIndexViewModel
+@{
+    ViewData["Title"] = "Existencias";
+    var situaciones = new (SituacionExistencias Valor, string Texto)[]
+    {
+        (SituacionExistencias.Todas, "Todas"),
+        (SituacionExistencias.StockBajo, $"Stock bajo ({Model.Resumen.StockBajo})"),
+        (SituacionExistencias.ConDiferencias, $"Con diferencias ({Model.Resumen.ConDiferencias})"),
+        (SituacionExistencias.GarantiaPorVencer, $"Garantía por vencer ({Model.Resumen.PorVencer})")
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <h1 class="sg-titulo">Existencias</h1>
+    <p class="sg-sub">Unidades propias por producto y su valor a costo de compra. Lo que es del cliente no se cuenta.</p>
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger sg-alerta mt-3 mb-0" role="alert">@error</div>
+    }
+    @if (Model.Resumen.ConDiferencias > 0)
+    {
+        <div class="alert alert-warning sg-alerta mt-3 mb-0" role="alert">
+            Hay productos cuyo saldo no coincide con sus unidades. SGAT no los deja mover hasta revisar la diferencia.
+        </div>
+    }
+
+    <dl class="row my-3">
+        <dt class="col-sm-4 col-lg-3">Valor disponible</dt><dd class="col-sm-8 col-lg-9 fw-bold">@Model.Resumen.ValorDisponible.Pesos()</dd>
+        <dt class="col-sm-4 col-lg-3">Valor no disponible</dt>
+        <dd class="col-sm-8 col-lg-9">@Model.Resumen.ValorNoDisponible.Pesos() <span class="small text-muted">Reservado, defectuoso, en revisión o en el proveedor.</span></dd>
+    </dl>
+
+    <form asp-action="Index" method="get" role="search" class="row g-2 align-items-end mb-3">
+        <input type="hidden" name="Situacion" value="@Model.Situacion" />
+        <div class="col-12 col-md-5">
+            <label asp-for="Termino" class="form-label"></label>
+            <input asp-for="Termino" type="search" class="form-control" maxlength="100" />
+        </div>
+        <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary">Buscar</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Termino))
+            {
+                <a asp-action="Index" asp-route-Situacion="@Model.Situacion" class="btn btn-outline-secondary">Limpiar</a>
+            }
+        </div>
+    </form>
+
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Situación de las existencias">
+        @foreach (var s in situaciones)
+        {
+            <a asp-action="Index" asp-route-Situacion="@s.Valor" asp-route-Termino="@Model.Termino"
+               class="btn btn-sm @(Model.Situacion == s.Valor ? "btn-primary" : "btn-outline-secondary")"
+               aria-current="@(Model.Situacion == s.Valor ? "page" : null)">@s.Texto</a>
+        }
+    </nav>
+
+    <div class="sg-panel">
+        <div class="table-responsive">
+            <table class="sg-tabla">
+                <thead>
+                    <tr>
+                        <th>Producto</th><th class="text-end">Actual</th><th class="text-end">Reservado</th><th class="text-end">Disponible</th>
+                        <th class="text-end">Mínimo</th><th class="text-end">Valor disponible</th><th class="text-end">Valor no disponible</th><th>Avisos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var p in Model.Resultado.Items)
+                {
+                    <tr>
+                        <td class="text-break">
+                            <a asp-action="Details" asp-route-id="@p.IdProducto">@p.Nombre</a>
+                            @if (p.Codigo is not null)
+                            {
+                                <div class="small text-muted">@p.Codigo</div>
+                            }
+                        </td>
+                        <td class="text-end">@p.Actual</td>
+                        <td class="text-end">@p.Reservado</td>
+                        <td class="text-end fw-bold">@p.Disponible</td>
+                        <td class="text-end">@p.Minimo</td>
+                        <td class="text-end text-nowrap">@p.ValorDisponible.Pesos()</td>
+                        <td class="text-end text-nowrap">@p.ValorNoDisponible.Pesos()</td>
+                        <td>
+                            @if (p.TieneDiferencia)
+                            {
+                                <div class="small text-danger">Por unidades: @p.UnidadesActuales actual, @p.UnidadesReservadas reservado</div>
+                            }
+                            @if (p.StockBajo)
+                            {
+                                <div class="small">Stock bajo</div>
+                            }
+                            @if (p.PorVencer > 0)
+                            {
+                                <div class="small">@p.PorVencer con garantía del proveedor por vencer</div>
+                            }
+                            @if (!p.Activo)
+                            {
+                                <div class="small text-muted">Producto inactivo</div>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (Model.Resultado.Items.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">Ningún producto coincide.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (Model.TotalPaginas > 1)
+    {
+        <nav class="mt-3 d-flex justify-content-center gap-2 align-items-center" aria-label="Paginación de existencias">
+            @if (Model.Pagina > 1)
+            {
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-Termino="@Model.Termino" asp-route-Situacion="@Model.Situacion" asp-route-Pagina="@(Model.Pagina - 1)">Anterior</a>
+            }
+            <span class="small">Página @Model.Pagina de @Model.TotalPaginas</span>
+            @if (Model.Pagina < Model.TotalPaginas)
+            {
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-Termino="@Model.Termino" asp-route-Situacion="@Model.Situacion" asp-route-Pagina="@(Model.Pagina + 1)">Siguiente</a>
+            }
+        </nav>
+    }
+</div>
