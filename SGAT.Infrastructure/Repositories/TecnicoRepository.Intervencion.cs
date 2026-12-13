@@ -21,7 +21,7 @@ public partial class TecnicoRepository
                         d.OrdenServicioDetalle != null && d.OrdenServicioDetalle.IdOrdenServicio == ordenId))),
                 _context.SolicitudesGarantia.Any(s => s.IdOrdenServicio == ordenId && s.FechaCierre == null),
                 _context.SolicitudesGarantia.Any(s => s.IdOrdenServicio == ordenId
-                    && (s.Estado == EstadoSolicitudGarantiaEnum.LISTA_ENTREGA || s.Estado == EstadoSolicitudGarantiaEnum.CERRADA))))
+                    && s.Decision != CoberturaGarantiaEnum.PENDIENTE)))
             .SingleAsync(cancellationToken);
 
     public void RemoveDiagnostico(DiagnosticoTecnico diagnostico) =>

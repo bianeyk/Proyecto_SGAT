@@ -51,8 +51,9 @@ public partial class TecnicoService
         // Falta el procedimiento administrativo de Facturación y Cartera para estos casos.
         if (intervencion.TieneCobros)
             return "La orden tiene una factura vigente o pagos. No se puede reevaluar desde el Taller.";
-        return intervencion.TieneGarantiaResuelta
-            ? "La garantía que atiende esta orden ya tiene su resultado. No se puede reevaluar desde el Taller."
+        // Reevaluar no puede invalidar lo que Garantías ya aprobó, rechazó o resolvió.
+        return intervencion.TieneGarantiaDecidida
+            ? "La garantía que atiende esta orden ya tiene una decisión. No se puede reevaluar desde el Taller."
             : null;
     }
 
