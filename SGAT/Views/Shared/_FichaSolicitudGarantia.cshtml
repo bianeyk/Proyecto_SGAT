@@ -1,3 +1,4 @@
+@using SGAT.Application.DTOs.OrdenServicio
 @using SGAT.Web.ViewModels.Garantias
 @model SGAT.Application.Services.Garantias.FichaSolicitudDto
 @{
@@ -19,7 +20,16 @@
     <dt class="col-sm-4">Técnico responsable</dt><dd class="col-sm-8">@(r.Tecnico ?? "Sin asignar")</dd>
     @if (s.CodigoOrden is not null)
     {
-        <dt class="col-sm-4">Orden vinculada</dt><dd class="col-sm-8"><a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@s.IdOrdenServicio">@s.CodigoOrden</a></dd>
+        <dt class="col-sm-4">Orden vinculada</dt><dd class="col-sm-8">
+            @if (User.IsInRole("Tecnico"))
+            {
+                @s.CodigoOrden
+            }
+            else
+            {
+                <a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@s.IdOrdenServicio">@s.CodigoOrden</a>
+            }
+        </dd>
     }
     @if (s.FechaInicioSuspension is not null)
     {
@@ -44,6 +54,32 @@
         </dl>
     }
 </section>
+@if (Model.AvanceOrden is { } orden)
+{
+    <section class="card card-body mb-3">
+        <h2 class="h5">Avance de la orden vinculada</h2>
+        <p class="small text-body-secondary">La orden tiene su propio responsable en el Taller. Aquí solo se consulta.</p>
+        <dl class="row">
+            <dt class="col-sm-4">Responsable en el Taller</dt><dd class="col-sm-8">@(orden.Responsable ?? "Sin tomar")</dd>
+            <dt class="col-sm-4">Avance</dt><dd class="col-sm-8">@orden.Avance.Texto() @(orden.RequiereRepuestos ? "· Requiere repuestos" : "")</dd>
+            <dt class="col-sm-4">Diagnóstico</dt><dd class="col-sm-8 text-break">@(orden.Diagnostico ?? "—")</dd>
+            <dt class="col-sm-4">Solución</dt><dd class="col-sm-8 text-break">@(orden.Solucion ?? "—")</dd>
+            <dt class="col-sm-4">Cierre técnico</dt><dd class="col-sm-8">@Fecha(orden.FechaCierreTecnico)</dd>
+            <dt class="col-sm-4">Entrega</dt><dd class="col-sm-8">@Fecha(orden.FechaEntrega)</dd>
+        </dl>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Fecha</th><th>Avance</th><th>Usuario</th></tr></thead>
+                <tbody>
+                @foreach (var paso in orden.Pasos)
+                {
+                    <tr><td class="text-nowrap">@Fecha(paso.Fecha)</td><td>@(paso.Avance?.Texto() ?? paso.Estado)</td><td>@paso.Usuario</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
 @if (s.FechaDecision is not null)
 {
     <section class="card card-body mb-3">

@@ -65,5 +65,6 @@ namespace SGAT.Application.DTOs.Tecnico
         public int Id { get; set; }
         public string Nota { get; set; } = string.Empty;
         public DateTime FechaRegistro { get; set; }
+        public string? Autor { get; set; }
     }
 }

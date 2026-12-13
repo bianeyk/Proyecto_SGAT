@@ -33,6 +33,8 @@ namespace SGAT.Application.DTOs.OrdenServicio
         public DateTime? FechaPrometida { get; set; } 
         public string? Diagnostico { get; set; } 
         public string TecnicoAsignado { get; set; } = string.Empty;
+        public string? IdTecnico { get; set; }
+        public bool AdmiteReasignacion { get; set; }
 
     }
 }

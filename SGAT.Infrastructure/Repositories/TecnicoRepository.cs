@@ -65,9 +65,6 @@ namespace SGAT.Infrastructure.Repositories
                         && o.FechaCierre == null
                         && o.FechaEntrega == null
                         && o.IdGarantiaCliente == null
-                        && !_context.SolicitudesGarantia.Any(s =>
-                            s.IdOrdenServicio == o.IdOrdenServicio
-                            && s.IdTecnico != tecnicoId)
                         && (o.TipoAtencion == null
                             || o.TipoAtencion == TipoAtencionOrdenServicioEnum.SERVICIO_NORMAL)
                     ));
@@ -174,17 +171,6 @@ namespace SGAT.Infrastructure.Repositories
         {
             return _context.OrdenesServicio
                 .EsVigenteAsync(orden, cancellationToken);
-        }
-
-        public Task<string?> GetTecnicoGarantiaAsync(
-            int ordenId,
-            CancellationToken cancellationToken = default)
-        {
-            return _context.SolicitudesGarantia
-                .AsNoTracking()
-                .Where(s => s.IdOrdenServicio == ordenId)
-                .Select(s => s.IdTecnico)
-                .SingleOrDefaultAsync(cancellationToken);
         }
 
         public void UpdateOrden(OrdenServicio orden)

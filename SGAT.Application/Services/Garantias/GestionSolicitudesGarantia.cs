@@ -172,9 +172,8 @@ public sealed partial class GestionGarantiasService
             Exigir(orden is { IdGarantiaCliente: null, FechaCierreAdministrativo: null } && orden.IdEquipo == solicitud.IdEquipo
                 && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado && orden.FechaIngreso.Date >= solicitud.FechaRecepcion.Date,
                 "La orden debe ser del mismo equipo, estar activa y haberse abierto después de recibir la garantía.");
-            Exigir(orden!.DiagnosticoTecnico is null || orden.DiagnosticoTecnico.TecnicoId == solicitud.IdTecnico,
-                "La orden ya la tomó otro técnico. Debe atenderla el responsable de la garantía.");
-            Exigir(!await cambios.OrdenVinculadaAsync(orden.IdOrdenServicio, ct), "La orden ya atiende otra garantía.");
+            // La orden tiene su propio responsable en el Taller, que puede ser otro técnico.
+            Exigir(!await cambios.OrdenVinculadaAsync(orden!.IdOrdenServicio, ct), "La orden ya atiende otra garantía.");
             solicitud.IdOrdenServicio = orden.IdOrdenServicio;
             Anotar(solicitud, "Orden vinculada", $"La intervención se hace en la orden {orden.Codigo}.");
         }, ct);
@@ -225,7 +224,8 @@ public sealed partial class GestionGarantiasService
         => CambiarSolicitudAsync(id, dto, async solicitud =>
         {
             Exigir(solicitud.FechaEntrega.HasValue && solicitud.FechaCierre is null, "Solo se cierra una garantía entregada y sin cerrar.");
-            Exigir((await cambios.ConsultarVinculosAsync(id, ct)).OrdenCerrada, "La orden vinculada no tiene cierre administrativo.");
+            Exigir((await cambios.ConsultarVinculosAsync(id, ct)).SinPendientesDeOrden,
+                "La orden vinculada tiene obligaciones pendientes. Resuélvelas y ciérrala primero.");
             Cerrar(solicitud);
         }, ct);
 
@@ -241,7 +241,7 @@ public sealed partial class GestionGarantiasService
             solicitud.FechaFinSuspension ??= fecha;
         await SituarEquipoAsync(solicitud, EstadosServicioSistema.Entregado, ct);
         Anotar(solicitud, "Entrega", $"Entregada el {fecha:dd/MM/yyyy HH:mm}. {constancia.Trim()}");
-        if (vinculos.OrdenCerrada)
+        if (vinculos.SinPendientesDeOrden)
             Cerrar(solicitud);
     }
 

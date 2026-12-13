@@ -99,6 +99,21 @@ internal static class SolicitudesGarantiaConsultas
                 Version = s.Version
             }).SingleOrDefaultAsync(cancellationToken);
 
+    internal static Task<AvanceOrdenGarantiaDto?> AvanceOrdenAsync(
+        ApplicationDbContext context, int idOrden, CancellationToken cancellationToken)
+        => context.OrdenesServicio.AsNoTracking().Where(o => o.IdOrdenServicio == idOrden)
+            .Select(o => new AvanceOrdenGarantiaDto(
+                o.EstadoServicio.Nombre, o.EstadoOrden,
+                o.DiagnosticoTecnico == null ? null : o.DiagnosticoTecnico.Tecnico.NombreCompleto,
+                o.DiagnosticoTecnico != null && o.DiagnosticoTecnico.RequiereRepuestos,
+                o.DiagnosticoTecnico == null ? null : o.DiagnosticoTecnico.DiagnosticoDetallado,
+                o.DiagnosticoTecnico == null ? null : o.DiagnosticoTecnico.SolucionAplicada,
+                o.FechaIngreso, o.FechaCierre, o.FechaEntrega,
+                o.HistorialesServicio.OrderByDescending(h => h.IdHistorialServicio).Take(50)
+                    .Select(h => new PasoOrdenGarantiaDto(h.CreatedAt, h.EstadoOrden, h.EstadoServicio.Nombre,
+                        h.Usuario.NombreCompleto == "" ? h.Usuario.UserName! : h.Usuario.NombreCompleto)).ToList()))
+            .SingleOrDefaultAsync(cancellationToken);
+
     // El administrador inicial no tiene nombre: se muestra su usuario, para no perder la autoría.
     // La historia de cada reclamación vive en Auditorias, con un texto legible en "Evento" y "Detalle".
     internal static async Task<IReadOnlyList<EventoGarantiaDto>> EventosAsync(

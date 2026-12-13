@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SGAT.Application.DTOs.OrdenServicio;
 using SGAT.Application.Interfaces.Services;
+using SGAT.Domain.Constants;
 using SGAT.Web.ViewModels.OrdenServicio;
 
 namespace SGAT.Web.Controllers;
@@ -32,6 +33,8 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
     {
         var orden = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
         if (orden is null) return NotFound();
+        if (orden.AdmiteReasignacion && User.IsInRole(RolesSistema.Gerente))
+            ViewBag.Tecnicos = await ordenes.TecnicosAsync(HttpContext.RequestAborted);
         return View(orden);
     }
 
@@ -160,6 +163,23 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
         {
             await ordenes.CerrarAsync(id, version, usuario);
             TempData["Success"] = "Orden cerrada. El equipo queda libre para otra orden.";
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        { TempData["Error"] = ex.Message; }
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Roles = RolesSistema.Gerente)]
+    public async Task<IActionResult> Reasignar(int id, string idTecnico, string? motivo, string version)
+    {
+        var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(usuario)) return Forbid();
+        try
+        {
+            await ordenes.ReasignarTecnicoAsync(id, new(idTecnico, motivo, version), usuario);
+            TempData["Success"] = "Orden reasignada. El historial y el diagnóstico anterior se conservan.";
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)

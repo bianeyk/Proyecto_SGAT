@@ -11,7 +11,7 @@ public sealed record CoberturaClienteDto(GarantiaClienteResumenDto Cobertura, Vi
 public sealed record DetalleCoberturaDto(GarantiaClienteDetalleDto Detalle, VigenciaGarantiaDto Vigencia,
     PagedResult<SolicitudGarantiaResumenDto> Solicitudes, PagedResult<AtencionGarantiaResumenDto> AtencionesAnteriores);
 public sealed record FichaSolicitudDto(SolicitudGarantiaDetalleDto Solicitud, IReadOnlyList<EventoGarantiaDto> Eventos,
-    VigenciaGarantiaDto VigenciaAlRecibir);
+    VigenciaGarantiaDto VigenciaAlRecibir, AvanceOrdenGarantiaDto? AvanceOrden);
 
 public sealed class ConsultaGarantiasService(
     IGarantiasRepository garantias, IInventarioGarantiasRepository inventario, IGarantiasContexto contexto)
@@ -64,7 +64,8 @@ public sealed class ConsultaGarantiasService(
             return null;
         var suspensiones = await garantias.ConsultarSuspensionesAsync(solicitud.Resumen.IdGarantiaCliente, ct);
         return new(solicitud, await garantias.ConsultarEventosAsync(id, ct),
-            VigenciaCliente(cobertura.Garantia, suspensiones, solicitud.Resumen.FechaRecepcion));
+            VigenciaCliente(cobertura.Garantia, suspensiones, solicitud.Resumen.FechaRecepcion),
+            solicitud.IdOrdenServicio is int orden ? await garantias.ConsultarAvanceOrdenAsync(orden, ct) : null);
     }
 
     public Task<PagedResult<LoteGarantiasDto>> LotesAsync(FiltroLotesGarantiasDto filtro, CancellationToken ct)

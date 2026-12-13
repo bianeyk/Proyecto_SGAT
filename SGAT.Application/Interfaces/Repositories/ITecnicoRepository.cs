@@ -16,8 +16,6 @@ namespace SGAT.Application.Interfaces.Repositories
         Task AddBitacoraAsync(BitacoraTecnica bitacora, CancellationToken cancellationToken = default);
         Task AddHistorialAsync(HistorialServicio historial, CancellationToken cancellationToken = default);
         Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken = default);
-        // Técnico asignado en la garantía que usa esta orden. Null si la orden no atiende una garantía.
-        Task<string?> GetTecnicoGarantiaAsync(int ordenId, CancellationToken cancellationToken = default);
         void UpdateOrden(OrdenServicio orden);
         Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default);
     }

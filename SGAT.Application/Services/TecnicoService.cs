@@ -204,14 +204,9 @@ namespace SGAT.Application.Services
                 }
             }
 
-            // La orden de una garantía la atiende el técnico asignado en la garantía.
-            var tecnicoGarantia = await _tecnicoRepo
-                .GetTecnicoGarantiaAsync(
-                    orden.IdOrdenServicio,
-                    cancellationToken);
-
-            if (tecnicoGarantia is not null &&
-                tecnicoGarantia != dto.TecnicoId)
+            // Cambiar de responsable exige la reasignación del Gerente, con motivo e historial.
+            if (orden.DiagnosticoTecnico is not null &&
+                orden.DiagnosticoTecnico.TecnicoId != dto.TecnicoId)
             {
                 return false;
             }
@@ -251,17 +246,11 @@ namespace SGAT.Application.Services
                     },
                     cancellationToken);
             }
-            else
+            else if (!string.IsNullOrWhiteSpace(
+                dto.FallaReportada))
             {
-                orden.DiagnosticoTecnico.TecnicoId =
-                    dto.TecnicoId;
-
-                if (!string.IsNullOrWhiteSpace(
-                    dto.FallaReportada))
-                {
-                    orden.DiagnosticoTecnico.FallaReportada =
-                        dto.FallaReportada;
-                }
+                orden.DiagnosticoTecnico.FallaReportada =
+                    dto.FallaReportada;
             }
 
             await AplicarProgresoAsync(
@@ -787,6 +776,10 @@ namespace SGAT.Application.Services
                     Nota =
                         $"[{h.EstadoServicio?.Nombre ?? "Estado"}]: " +
                         $"{h.Comentario}",
+
+                    Autor = string.IsNullOrEmpty(h.Usuario?.NombreCompleto)
+                        ? h.Usuario?.UserName
+                        : h.Usuario.NombreCompleto,
 
                     FechaRegistro = h.CreatedAt
                 });

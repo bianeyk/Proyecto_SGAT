@@ -101,6 +101,9 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
     public Task<SolicitudGarantiaDetalleDto?> ObtenerSolicitudAsync(int id, CancellationToken cancellationToken = default)
         => SolicitudesGarantiaConsultas.ObtenerAsync(context, id, cancellationToken);
 
+    public Task<AvanceOrdenGarantiaDto?> ConsultarAvanceOrdenAsync(int idOrden, CancellationToken cancellationToken = default)
+        => SolicitudesGarantiaConsultas.AvanceOrdenAsync(context, idOrden, cancellationToken);
+
     public Task<IReadOnlyList<EventoGarantiaDto>> ConsultarEventosAsync(
         int idSolicitud, CancellationToken cancellationToken = default)
         => SolicitudesGarantiaConsultas.EventosAsync(context, idSolicitud, cancellationToken);

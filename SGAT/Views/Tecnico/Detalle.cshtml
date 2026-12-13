@@ -767,7 +767,7 @@
 
                                     <div class="small text-muted">
 
-                                        @nota.FechaRegistro.ToString("dd/MM/yyyy HH:mm")
+                                        @nota.FechaRegistro.ToString("dd/MM/yyyy HH:mm")@(nota.Autor is null ? "" : $" · {nota.Autor}")
 
                                     </div>
 

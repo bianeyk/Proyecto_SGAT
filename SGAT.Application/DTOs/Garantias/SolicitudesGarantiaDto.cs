@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using SGAT.Domain.Enums;
 using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Application.DTOs.Garantias;
@@ -97,4 +98,14 @@ public sealed record EventoGarantiaDto(DateTime Fecha, string Evento, string Usu
 
 // Obligaciones que siguen abiertas en lo que está vinculado a la solicitud.
 public sealed record VinculosSolicitudDto(
-    bool OrdenConResultado, bool OrdenEntregada, bool OrdenCerrada, bool ReclamoProveedorAbierto);
+    bool OrdenConResultado, bool OrdenEntregada, bool OrdenCerrada, bool ReclamoProveedorAbierto)
+{
+    public bool SinPendientesDeOrden => OrdenConResultado && OrdenEntregada && OrdenCerrada;
+}
+
+// Lo que el técnico de la garantía puede ver de la orden vinculada: sin costos ni comentarios, que pueden traerlos.
+public sealed record AvanceOrdenGarantiaDto(
+    string Estado, EstadoOrden Avance, string? Responsable, bool RequiereRepuestos, string? Diagnostico, string? Solucion,
+    DateTime FechaIngreso, DateTime? FechaCierreTecnico, DateTime? FechaEntrega, IReadOnlyList<PasoOrdenGarantiaDto> Pasos);
+
+public sealed record PasoOrdenGarantiaDto(DateTime Fecha, EstadoOrden? Avance, string Estado, string Usuario);

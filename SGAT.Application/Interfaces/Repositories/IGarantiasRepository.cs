@@ -22,6 +22,7 @@ public interface IGarantiasRepository
     Task<PagedResult<SolicitudGarantiaResumenDto>> BuscarSolicitudesAsync(
         FiltroSolicitudesGarantiaDto filtro, CancellationToken cancellationToken = default);
     Task<SolicitudGarantiaDetalleDto?> ObtenerSolicitudAsync(int id, CancellationToken cancellationToken = default);
+    Task<AvanceOrdenGarantiaDto?> ConsultarAvanceOrdenAsync(int idOrden, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<EventoGarantiaDto>> ConsultarEventosAsync(int idSolicitud, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TecnicoGarantiaDto>> ConsultarTecnicosAsync(CancellationToken cancellationToken = default);
     Task<EconomiaOrdenGarantiaDto> ConsultarEconomiaOrdenAsync(int idOrdenServicio, CancellationToken cancellationToken = default);

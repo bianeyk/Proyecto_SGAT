@@ -11,3 +11,7 @@ public sealed record HistorialOrdenDto(
 public sealed record FiltroOrdenDto(string? Termino = null, int? Estado = null, int Pagina = 1);
 
 public sealed record OpcionOrdenDto(int Id, string Nombre);
+
+public sealed record OpcionTecnicoDto(string Id, string Nombre);
+
+public sealed record ReasignarTecnicoDto(string IdTecnico, string? Motivo, string Version);

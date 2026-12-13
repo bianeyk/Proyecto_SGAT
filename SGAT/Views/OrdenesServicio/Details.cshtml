@@ -226,6 +226,43 @@
         </div>
     }
 
+    @if (ViewBag.Tecnicos is IReadOnlyList<SGAT.Application.DTOs.OrdenServicio.OpcionTecnicoDto> tecnicos)
+    {
+        <div class="sg-detail-panel mb-4">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-person-gear" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Reasignar técnico</h2>
+                        <p class="sg-panel-subtitle">El técnico actual deja de intervenir. Su diagnóstico y sus avances se conservan.</p>
+                    </div>
+                </div>
+            </div>
+            <form asp-action="Reasignar" asp-route-id="@Model.IdOrdenServicio" method="post" class="p-3 p-sm-4">
+                <input name="Version" type="hidden" value="@Model.Version" />
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-md-5">
+                        <label for="idTecnico" class="form-label fw-semibold">Nuevo responsable</label>
+                        <select name="idTecnico" id="idTecnico" class="form-select" required>
+                            <option value="">Selecciona un técnico</option>
+                            @foreach (var tecnico in tecnicos.Where(t => t.Id != Model.IdTecnico))
+                            {
+                                <option value="@tecnico.Id">@tecnico.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <label for="motivo" class="form-label fw-semibold">Motivo</label>
+                        <input name="motivo" id="motivo" maxlength="500" class="form-control" required />
+                    </div>
+                </div>
+                <button type="submit" class="btn sg-btn-primary">
+                    <i class="bi bi-check-lg" aria-hidden="true"></i> Reasignar orden
+                </button>
+            </form>
+        </div>
+    }
+
     @if (pendienteCierre)
     {
         <div class="sg-detail-panel mb-4">

@@ -8,6 +8,7 @@ using SGAT.Domain.Entities;
 using SGAT.Domain.Enums;
 using SGAT.SGAT.Domain.Enums;
 using System.Data;
+using System.Text.Json;
 
 namespace SGAT.Application.Services;
 
@@ -31,6 +32,8 @@ public sealed class OrdenServicioService(
     {
         var orden = await repository.DetalleAsync(id, cancellationToken);
         if (orden is null || orden.EsGarantia || !orden.IdEquipo.HasValue) return orden;
+        orden.AdmiteReasignacion = orden.IdTecnico is not null && !orden.FechaEntrega.HasValue
+            && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado && !EstadoAtencion.TieneResultado(orden.EstadoOrden);
         if (orden is { FechaEntrega: not null, FechaCierreAdministrativo: null })
             orden.PendientesCierre = CierreAdministrativo.Pendientes(entregada: true,
                 orden.IdEstadoServicio == EstadosServicioSistema.Cancelado, orden.EstadoOrden, orden.CostoTotal,
@@ -141,6 +144,55 @@ public sealed class OrdenServicioService(
         await repository.PersistirAsync(orden, default);
         await transaction.CommitAsync();
     }
+
+    public Task<IReadOnlyList<OpcionTecnicoDto>> TecnicosAsync(CancellationToken cancellationToken = default) =>
+        repository.TecnicosAsync(cancellationToken);
+
+    // Solo cambia el responsable. Diagnóstico, avances, repuestos y la garantía vinculada quedan como están.
+    public async Task ReasignarTecnicoAsync(int id, ReasignarTecnicoDto dto, string idUsuario)
+    {
+        ValidarUsuario(idUsuario);
+        var motivo = Texto(dto.Motivo, 500) ?? throw new ArgumentException("Escribe el motivo de la reasignación.");
+        await using var transaction = await transactions.BeginTransactionAsync(IsolationLevel.Serializable);
+        var orden = await ObtenerEditableAsync(id, dto.Version, default);
+        var diagnostico = ValidarReasignacion(orden, dto.IdTecnico);
+        var tecnicos = await repository.TecnicosAsync(default);
+        var nuevo = tecnicos.SingleOrDefault(t => t.Id == dto.IdTecnico)
+            ?? throw new ArgumentException("Selecciona un usuario activo con rol Técnico.");
+        var anterior = (await repository.DetalleAsync(id, default))!.TecnicoAsignado;
+        var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
+        var detalle = $"Responsable reasignado de {anterior} a {nuevo.Nombre}. Motivo: {motivo}";
+        repository.RegistrarCambio(orden, RegistroReasignacion(orden, diagnostico, nuevo, detalle, idUsuario, ahoraServidor));
+        diagnostico.TecnicoId = nuevo.Id;
+        RegistrarHistorial(orden, orden.IdEstadoServicio, idUsuario, detalle, ahoraServidor);
+        await repository.PersistirAsync(orden, default);
+        await transaction.CommitAsync();
+    }
+
+    private static DiagnosticoTecnico ValidarReasignacion(OrdenServicio orden, string idTecnico)
+    {
+        if (EstadoAtencion.TieneResultado(orden.EstadoOrden))
+            throw new InvalidOperationException("La orden ya tiene resultado técnico y no admite otro responsable.");
+        if (orden.DiagnosticoTecnico is null)
+            throw new InvalidOperationException("La orden no tiene responsable. Un técnico debe tomarla desde el Taller.");
+        if (orden.DiagnosticoTecnico.TecnicoId == idTecnico)
+            throw new ArgumentException("Ese técnico ya es el responsable.");
+        return orden.DiagnosticoTecnico;
+    }
+
+    // El diagnóstico se guarda completo antes del cambio, con el técnico que respondía por él.
+    private static Auditoria RegistroReasignacion(OrdenServicio orden, DiagnosticoTecnico d, OpcionTecnicoDto nuevo,
+        string detalle, string usuario, DateTime ahoraServidor) => new()
+    {
+        Tabla = "OrdenesServicio", RegistroId = orden.IdOrdenServicio, IdUsuario = usuario, Modulo = "Taller",
+        Accion = AccionAuditoriaEnum.UPDATE, Observacion = "Reasignación de técnico", CreatedAt = ahoraServidor,
+        ValoresAnteriores = JsonSerializer.Serialize(new
+        {
+            d.TecnicoId, d.FallaReportada, d.DiagnosticoDetallado, d.SolucionAplicada, d.RequiereRepuestos,
+            d.RepuestosSugeridos, d.CostoManoDeObra, d.CostoTotalEstimado, d.FechaInicio, Avance = orden.EstadoOrden.ToString()
+        }),
+        ValoresNuevos = JsonSerializer.Serialize(new { Evento = "Reasignación", Detalle = detalle, TecnicoId = nuevo.Id })
+    };
 
     private async Task<IReadOnlyList<string>> PendientesCierreAsync(OrdenServicio orden) =>
         CierreAdministrativo.Pendientes(orden.FechaEntrega.HasValue,

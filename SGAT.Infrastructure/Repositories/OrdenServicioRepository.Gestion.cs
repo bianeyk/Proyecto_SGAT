@@ -31,6 +31,7 @@ public partial class OrdenServicioRepository
         FechaCierreAdministrativo = o.FechaCierreAdministrativo,
         Diagnostico = o.Diagnostico, Observaciones = o.Observaciones,
         TecnicoAsignado = o.DiagnosticoTecnico == null ? "" : o.DiagnosticoTecnico.Tecnico.NombreCompleto,
+        IdTecnico = o.DiagnosticoTecnico == null ? null : o.DiagnosticoTecnico.TecnicoId,
         Version = Convert.ToBase64String(o.Version)
     };
 
@@ -68,6 +69,7 @@ public partial class OrdenServicioRepository
     public Task<OrdenServicio?> ObtenerAsync(int id, CancellationToken cancellationToken) =>
         _dbSet.Include(o => o.Equipo)
             .ThenInclude(e => e.EstadoServicio)
+            .Include(o => o.DiagnosticoTecnico)
             .SingleOrDefaultAsync(o => o.IdOrdenServicio == id, cancellationToken);
 
     public async Task<IReadOnlyList<OrdenServicioDto>> ListarAsync(string? usuario, CancellationToken cancellationToken)
@@ -123,6 +125,16 @@ public partial class OrdenServicioRepository
 
     public Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken) =>
         _dbSet.EsVigenteAsync(orden, cancellationToken);
+
+    public async Task<IReadOnlyList<OpcionTecnicoDto>> TecnicosAsync(CancellationToken cancellationToken) =>
+        await _context.TecnicosActivos().OrderBy(u => u.NombreCompleto)
+            .Select(u => new OpcionTecnicoDto(u.Id, u.NombreCompleto)).ToListAsync(cancellationToken);
+
+    public void RegistrarCambio(OrdenServicio orden, Auditoria registro)
+    {
+        _context.Entry(orden).State = EntityState.Modified;
+        _context.Auditorias.Add(registro);
+    }
 
     public async Task PersistirAsync(OrdenServicio orden, CancellationToken cancellationToken)
     {
