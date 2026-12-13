@@ -298,6 +298,10 @@
                     <p class="mb-2">
                         <a asp-controller="Facturas" asp-action="Details" asp-route-id="@factura.IdFactura">@factura.Numero</a>
                         · @factura.Estado · Total @factura.Total.Pesos() · Saldo @factura.Saldo.Pesos()
+                        @if (factura.Vigente)
+                        {
+                            <a asp-controller="PagosFactura" asp-action="Index" asp-route-id="@factura.IdFactura" class="btn btn-sm btn-outline-primary ms-2">@(factura.Saldo > 0 ? "Registrar pago" : "Ver pagos")</a>
+                        }
                     </p>
                     @if (factura.Vigente && factura.Subtotal != Model.CostoTotal)
                     {

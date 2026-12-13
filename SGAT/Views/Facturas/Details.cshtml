@@ -70,6 +70,12 @@
         </form>
     }
     <a asp-action="Index" class="btn btn-secondary">Volver</a>
+    @if (Model.Estado != "ANULADA")
+    {
+        <a asp-controller="PagosFactura" asp-action="Index" asp-route-id="@Model.IdFactura" class="btn btn-primary">
+            @(Model.Estado == "PENDIENTE" ? "Registrar pago" : "Ver pagos")
+        </a>
+    }
     @if (Model.FacturaElectronicaEstado == "VALIDADA" && !string.IsNullOrWhiteSpace(Model.NumeroFacturaFactus))
     {
         <a href="/api/factus/facturas/@Uri.EscapeDataString(Model.NumeroFacturaFactus)/descargar-pdf"
@@ -94,7 +100,10 @@
         {
             <a asp-action="Edit" asp-route-id="@Model.IdFactura" class="btn btn-outline-primary">Editar</a>
         }
-        <form asp-action="Anular" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-warning">Anular</button></form>
+        @if (!Model.TienePagos)
+        {
+            <form asp-action="Anular" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-warning">Anular</button></form>
+        }
         @if (Model.FacturaElectronicaEstado?.StartsWith("ERROR") == true)
         {
             <form asp-action="ReintentarFactus" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-success">Reintentar Factus</button></form>
