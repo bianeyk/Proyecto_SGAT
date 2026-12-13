@@ -24,8 +24,8 @@
     <dt class="col-sm-4">Recepción física</dt><dd class="col-sm-8">@(g.FechaRecepcion?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
     <dt class="col-sm-4">Destino físico</dt><dd class="col-sm-8">@(g.DestinoFisico?.ToString() ?? "—") · @(g.FechaDestinoEfectivo?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
     <dt class="col-sm-4">Reemplazo</dt><dd class="col-sm-8">@(g.SerialReemplazo ?? "—")</dd>
-    <dt class="col-sm-4">Transporte asignado</dt><dd class="col-sm-8">Envío @(g.Costos.CostoEnvio?.ToString("N2") ?? "sin dato") · Retorno @(g.Costos.CostoRetorno?.ToString("N2") ?? "sin dato")</dd>
-    <dt class="col-sm-4">Recuperación documentada</dt><dd class="col-sm-8">@(g.Costos.ValorRecuperado?.ToString("N2") ?? "Sin dato") · @(g.Costos.ReferenciaDocumento ?? "—")</dd>
+    <dt class="col-sm-4">Transporte asignado</dt><dd class="col-sm-8">Envío @(g.Costos.CostoEnvio?.Cifra() ?? "sin dato") · Retorno @(g.Costos.CostoRetorno?.Cifra() ?? "sin dato")</dd>
+    <dt class="col-sm-4">Recuperación documentada</dt><dd class="col-sm-8">@(g.Costos.ValorRecuperado?.Cifra() ?? "Sin dato") · @(g.Costos.ReferenciaDocumento ?? "—")</dd>
 </dl>
 @if (Model.EsEnvioAgrupado && r.ReferenciaEnvio is Guid referencia)
 {

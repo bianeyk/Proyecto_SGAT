@@ -54,7 +54,7 @@ else if (lote.EsIndividualizado && lote.Propiedad == PropiedadLoteProductoEnum.D
         <tbody>
         @foreach (var m in Model.Movimientos.Items)
         {
-            <tr><td>@m.Fecha.ToString("dd/MM/yyyy HH:mm")</td><td>@m.Tipo</td><td>@m.Cantidad</td><td>@(m.CostoUnitarioAplicado?.ToString("N2") ?? "Sin dato")</td><td>@m.Observacion</td></tr>
+            <tr><td>@m.Fecha.ToString("dd/MM/yyyy HH:mm")</td><td>@m.Tipo</td><td>@m.Cantidad</td><td>@(m.CostoUnitarioAplicado?.Cifra() ?? "Sin dato")</td><td>@m.Observacion</td></tr>
         }
         </tbody>
     </table>

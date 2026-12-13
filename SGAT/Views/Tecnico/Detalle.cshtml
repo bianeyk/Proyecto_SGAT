@@ -674,7 +674,7 @@
                                 {
                                     <span class="fs-5 fw-bold text-dark">
 
-                                        $ @Model.DiagnosticoActual.CostoManoDeObra.ToString("N2")
+                                        $ @Model.DiagnosticoActual.CostoManoDeObra.Cifra()
 
                                     </span>
                                 }
@@ -685,7 +685,7 @@
                             {
                                 <div class="col-12">
                                     <div class="alert alert-warning small mb-0">
-                                        Costo total: <strong>$ @costoAnterior.ToString("N2")</strong>, pendiente de confirmación.
+                                        Costo total: <strong>$ @costoAnterior.Cifra()</strong>, pendiente de confirmación.
                                         Es el del resultado anterior. Se confirma o se cambia al registrar el nuevo resultado.
                                     </div>
                                 </div>
@@ -780,7 +780,7 @@
                                 <ul class="small text-secondary mb-0 mt-1">
                                     <li>Diagnóstico: @resultado.Diagnostico</li>
                                     <li>Solución, conclusión o motivo: @resultado.Solucion</li>
-                                    <li>Costo registrado: $ @resultado.CostoTotal.ToString("N2")</li>
+                                    <li>Costo registrado: $ @resultado.CostoTotal.Cifra()</li>
                                     <li>@resultado.FechaReevaluacion.ToString("dd/MM/yyyy HH:mm"): @resultado.Detalle</li>
                                 </ul>
                             </div>
@@ -837,7 +837,7 @@
                                     <li>Requiere repuestos: @(version.RequiereRepuestos ? "Sí" : "No")@(version.RepuestosSugeridos is null ? "" : $" ({version.RepuestosSugeridos})")</li>
                                     @if (!esGarantia)
                                     {
-                                        <li>Mano de obra: $ @version.CostoManoDeObra.ToString("N2")</li>
+                                        <li>Mano de obra: $ @version.CostoManoDeObra.Cifra()</li>
                                     }
                                 </ul>
                             </div>

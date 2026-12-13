@@ -78,7 +78,7 @@
             const precio = Number(linea.querySelector('.precio')?.value) || 0;
             subtotal += cantidad * precio;
         });
-        const formato = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' });
+        const formato = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 2 });
         document.getElementById('subtotal-vista').textContent = formato.format(subtotal);
         document.getElementById('total-vista').textContent = formato.format(subtotal);
     };

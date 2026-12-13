@@ -1,3 +1,4 @@
+using SGAT.Application.DTOs;
 using SGAT.Application.DTOs.OrdenServicio;
 using SGAT.Domain.Enums;
 
@@ -25,6 +26,6 @@ internal static class CierreAdministrativo
             pendientes.Add("La orden tiene costo y falta su factura.");
         // Cartera no guarda todavía la autorización de un crédito, así que una deuda impide el cierre.
         foreach (var factura in datos.Facturas.Where(f => !f.Pagada))
-            pendientes.Add($"La factura {factura.Numero} tiene un saldo pendiente de $ {factura.Saldo:N2}.");
+            pendientes.Add($"La factura {factura.Numero} tiene un saldo pendiente de $ {factura.Saldo.Cifra()}.");
     }
 }

@@ -14,9 +14,9 @@
         <dt class="col-sm-3">Cliente</dt><dd class="col-sm-9">@Model.Cliente</dd>
         <dt class="col-sm-3">Fecha</dt><dd class="col-sm-9">@Model.FechaFactura</dd>
         <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">@Model.Estado</dd>
-        <dt class="col-sm-3">Subtotal</dt><dd class="col-sm-9">@Model.Subtotal.ToString("C")</dd>
-        <dt class="col-sm-3">Total</dt><dd class="col-sm-9">@Model.Total.ToString("C")</dd>
-        <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@Model.SaldoPendiente.ToString("C")</dd>
+        <dt class="col-sm-3">Subtotal</dt><dd class="col-sm-9">@Model.Subtotal.Pesos()</dd>
+        <dt class="col-sm-3">Total</dt><dd class="col-sm-9">@Model.Total.Pesos()</dd>
+        <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@Model.SaldoPendiente.Pesos()</dd>
         <dt class="col-sm-3">Estado Factus</dt><dd class="col-sm-9">@(Model.FacturaElectronicaEstado ?? "No solicitada")</dd>
         <dt class="col-sm-3">Número Factus / CUFE</dt><dd class="col-sm-9">@Model.NumeroFacturaFactus / @Model.CufeFactus</dd>
     </dl>
@@ -31,8 +31,8 @@
             <td>@(d.Tipo)</td>
             <td>@(d.Descripcion)</td>
             <td>@(d.Cantidad)</td>
-            <td>@(d.PrecioUnitario.ToString("C"))</td>
-            <td>@(totalLinea.ToString("C"))</td>
+            <td>@(d.PrecioUnitario.Pesos())</td>
+            <td>@(totalLinea.Pesos())</td>
         </tr>
     }
     </tbody></table>

@@ -1,3 +1,4 @@
+using SGAT.Application.DTOs;
 using System.Text.Json;
 using SGAT.Application.DTOs.Garantias;
 using SGAT.Application.Interfaces.Services;
@@ -214,7 +215,7 @@ public sealed partial class GestionGarantiasService
             return Task.CompletedTask;
         }, ct);
 
-    private static string Cifra(decimal? valor) => valor?.ToString("N2") ?? "sin dato";
+    private static string Cifra(decimal? valor) => valor?.Cifra() ?? "sin dato";
 
     // ----- Entrega y cierre: Administrador o Gerente -----
 

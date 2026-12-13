@@ -121,7 +121,7 @@
                     <div class="col-6 col-md-4">
                         <dt>Costo total</dt>
                         <dd class="fw-semibold">
-                            $ @Model.CostoTotal.ToString("N2")
+                            $ @Model.CostoTotal.Cifra()
                             @if (Model.CostoPorConfirmar)
                             {
                                 <span class="badge text-bg-warning">Por confirmar</span>
@@ -130,7 +130,7 @@
                     </div>
                     <div class="col-6 col-md-4">
                         <dt>Abono</dt>
-                        <dd>$ @Model.Abono.ToString("N2")</dd>
+                        <dd>$ @Model.Abono.Cifra()</dd>
                     </div>
                 }
                 <div class="col-12">

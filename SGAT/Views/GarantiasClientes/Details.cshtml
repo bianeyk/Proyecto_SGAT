@@ -35,7 +35,7 @@
                     <td><a asp-action="Atencion" asp-route-id="@o.IdOrdenServicio">@o.Codigo</a></td>
                     <td>@o.FechaIngreso.ToString("dd/MM/yyyy")</td><td>@o.CoberturaGarantia</td><td>@o.EstadoOrden</td>
                     <td>@(o.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
-                    <td>@(ConsultaGarantiasService.NetoAtencion(o.Costos)?.ToString("N2") ?? "Sin dato completo")</td>
+                    <td>@(ConsultaGarantiasService.NetoAtencion(o.Costos)?.Cifra() ?? "Sin dato completo")</td>
                 </tr>
             }
             </tbody>

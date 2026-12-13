@@ -27,10 +27,10 @@
         {
             <tr>
                 <td><a asp-controller="GarantiasProveedores" asp-action="Details" asp-route-id="@fila.IdGarantiaProveedor">#@fila.IdGarantiaProveedor</a></td>
-                <td>@(fila.Costos.CostoEnvio?.ToString("N2") ?? "Sin dato")</td>
-                <td>@(fila.Costos.CostoRetorno?.ToString("N2") ?? "Sin dato")</td>
-                <td>@(fila.Costos.ValorRecuperado?.ToString("N2") ?? "Sin dato")</td>
-                <td>@(ConsultaGarantiasService.NetoProveedor(fila.Costos)?.ToString("N2") ?? "Sin dato completo")</td>
+                <td>@(fila.Costos.CostoEnvio?.Cifra() ?? "Sin dato")</td>
+                <td>@(fila.Costos.CostoRetorno?.Cifra() ?? "Sin dato")</td>
+                <td>@(fila.Costos.ValorRecuperado?.Cifra() ?? "Sin dato")</td>
+                <td>@(ConsultaGarantiasService.NetoProveedor(fila.Costos)?.Cifra() ?? "Sin dato completo")</td>
             </tr>
         }
         </tbody>

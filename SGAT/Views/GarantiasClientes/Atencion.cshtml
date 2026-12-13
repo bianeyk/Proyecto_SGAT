@@ -13,10 +13,10 @@
     <dt class="col-sm-4">Motivo de la decisión</dt><dd class="col-sm-8">@(ficha.MotivoDecisionCobertura ?? "—")</dd>
     <dt class="col-sm-4">Suspensión</dt><dd class="col-sm-8">@ficha.FechaInicioSuspension?.ToString("dd/MM/yyyy HH:mm") — @ficha.FechaFinSuspension?.ToString("dd/MM/yyyy HH:mm")</dd>
     <dt class="col-sm-4">Entrega efectiva</dt><dd class="col-sm-8">@(o.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
-    <dt class="col-sm-4">Mano de obra interna</dt><dd class="col-sm-8">@(o.Costos.CostoManoObraInterna?.ToString("N2") ?? "Sin dato")</dd>
-    <dt class="col-sm-4">Servicio externo</dt><dd class="col-sm-8">@(o.Costos.CostoServicioExterno?.ToString("N2") ?? "Sin dato")</dd>
-    <dt class="col-sm-4">Otros costos</dt><dd class="col-sm-8">@(o.Costos.OtrosCostosGarantia?.ToString("N2") ?? "Sin dato")</dd>
-    <dt class="col-sm-4">Costo neto documentado</dt><dd class="col-sm-8">@(Model.NetoDocumentado?.ToString("N2") ?? "Sin dato completo")</dd>
+    <dt class="col-sm-4">Mano de obra interna</dt><dd class="col-sm-8">@(o.Costos.CostoManoObraInterna?.Cifra() ?? "Sin dato")</dd>
+    <dt class="col-sm-4">Servicio externo</dt><dd class="col-sm-8">@(o.Costos.CostoServicioExterno?.Cifra() ?? "Sin dato")</dd>
+    <dt class="col-sm-4">Otros costos</dt><dd class="col-sm-8">@(o.Costos.OtrosCostosGarantia?.Cifra() ?? "Sin dato")</dd>
+    <dt class="col-sm-4">Costo neto documentado</dt><dd class="col-sm-8">@(Model.NetoDocumentado?.Cifra() ?? "Sin dato completo")</dd>
 </dl>
 <details class="card card-body mb-3">
     <summary class="fw-semibold">Registrar costos internos</summary>

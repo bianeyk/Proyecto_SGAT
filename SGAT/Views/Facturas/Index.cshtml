@@ -20,7 +20,7 @@
         {
             <tr>
                 <td>@f.NumeroFactura</td><td>@f.Cliente</td><td>@f.FechaFactura.ToString("yyyy-MM-dd")</td>
-                <td>@f.Total.ToString("C")</td><td>@f.SaldoPendiente.ToString("C")</td><td>@f.Estado</td>
+                <td>@f.Total.Pesos()</td><td>@f.SaldoPendiente.Pesos()</td><td>@f.Estado</td>
                 <td>@(f.FacturaElectronicaEstado ?? "No solicitada")</td>
                 <td class="text-nowrap">
                     <a asp-action="Details" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-primary">Ver</a>

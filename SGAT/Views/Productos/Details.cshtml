@@ -123,14 +123,14 @@
 
                         <div class="sg-price-card">
                             <p class="sg-price-label">Precio de venta</p>
-                            <p class="sg-price-value">@Model.PrecioVenta.ToString("C")</p>
+                            <p class="sg-price-value">@Model.PrecioVenta.Pesos()</p>
                         </div>
 
                         @if (Model.PrecioDescuento.HasValue)
                         {
                             <div class="sg-price-card">
                                 <p class="sg-price-label">Precio con descuento</p>
-                                <p class="sg-price-value descuento">@Model.PrecioDescuento.Value.ToString("C")</p>
+                                <p class="sg-price-value descuento">@Model.PrecioDescuento.Value.Pesos()</p>
                             </div>
                         }
                     </div>

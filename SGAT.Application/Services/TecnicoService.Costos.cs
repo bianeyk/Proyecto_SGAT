@@ -31,11 +31,11 @@ public partial class TecnicoService
             throw new InvalidOperationException("Confirma el costo anterior o escribe el nuevo valor.");
 
         var detalle = cambia
-            ? $"Costo total cambiado de {anterior:N2} a {dto.CostoFinal:N2}."
-            : $"Costo total confirmado en {anterior:N2}.";
+            ? $"Costo total cambiado de {anterior.Cifra()} a {dto.CostoFinal.Cifra()}."
+            : $"Costo total confirmado en {anterior.Cifra()}.";
         _tecnicoRepo.AddAuditoria(RegistroTaller.Crear(
             orden, RegistroTaller.CostoReevaluado, detalle, actorId, fecha));
-        return cambia ? $" Antes de la reevaluación: {anterior:N2}." : " Confirmado tras la reevaluación.";
+        return cambia ? $" Antes de la reevaluación: {anterior.Cifra()}." : " Confirmado tras la reevaluación.";
     }
 
     // Dentro de la transacción Serializable: una factura o un pago vinculado a la vez espera a que esto termine.
