@@ -12,6 +12,9 @@ namespace SGAT.Application.DTOs.Tecnico
         public int EstadoValor { get; set; }
         public string Version { get; set; } = string.Empty;
         public bool AdmiteLiberacion { get; set; }
+        public bool AdmiteReevaluacion { get; set; }
+        // Por qué una orden terminada y sin entregar no se puede reevaluar.
+        public string? ImpedimentoReevaluacion { get; set; }
         public EstadoOrden Progreso { get; set; }
         public IReadOnlyList<EstadoOrden> AvancesPermitidos { get; set; } = [];
         public string Prioridad { get; set; } = string.Empty;
@@ -26,6 +29,7 @@ namespace SGAT.Application.DTOs.Tecnico
         public EquipoTecnicoDto Equipo { get; set; } = new();
         public DiagnosticoTecnicoDetalleDto? DiagnosticoActual { get; set; }
         public IReadOnlyList<VersionDiagnosticoDto> VersionesAnteriores { get; set; } = [];
+        public IReadOnlyList<ResultadoAnteriorDto> ResultadosAnteriores { get; set; } = [];
         public List<BitacoraTecnicaItemDto> HistorialNotas { get; set; } = new();
     }
 

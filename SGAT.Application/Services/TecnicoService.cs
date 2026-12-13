@@ -121,11 +121,15 @@ namespace SGAT.Application.Services
             var intervencion = await _tecnicoRepo
                 .ConsultarIntervencionAsync(id, NotaInicial, cancellationToken);
 
+            var impedimentoReevaluar = ImpedimentoReevaluar(orden, intervencion);
+
             return new DetalleOrdenTecnicoDto
             {
                 Id = orden.IdOrdenServicio,
                 Version = Convert.ToBase64String(orden.Version),
                 AdmiteLiberacion = ImpedimentoLiberar(orden, intervencion) is null,
+                AdmiteReevaluacion = impedimentoReevaluar is null,
+                ImpedimentoReevaluacion = TerminadaSinEntregar(orden) ? impedimentoReevaluar : null,
                 NumeroOrden = orden.Codigo,
                 Estado = ObtenerNombreEstado(orden),
                 EstadoValor = orden.IdEstadoServicio,
@@ -178,6 +182,9 @@ namespace SGAT.Application.Services
 
                 VersionesAnteriores = await ObtenerVersionesAsync(
                     orden, cancellationToken),
+
+                ResultadosAnteriores = await ObtenerResultadosAsync(
+                    id, cancellationToken),
 
                 DiagnosticoActual =
                     MapearDiagnostico(orden.DiagnosticoTecnico),

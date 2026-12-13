@@ -721,6 +721,63 @@
 
             </div>
 
+            @if (User.IsInRole(SGAT.Domain.Constants.RolesSistema.Tecnico)
+                && (Model.AdmiteReevaluacion || Model.ImpedimentoReevaluacion is not null))
+            {
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-header bg-white border-bottom py-3">
+                        <h2 class="h6 fw-bold text-secondary m-0">
+                            <i class="bi bi-arrow-counterclockwise me-2 text-warning" aria-hidden="true"></i>Reevaluar la orden
+                        </h2>
+                    </div>
+                    <div class="card-body p-4">
+                        @if (Model.AdmiteReevaluacion)
+                        {
+                            <form asp-action="Reevaluar" asp-route-id="@Model.Id" method="post"
+                                  data-confirmacion="¿Confirmas reevaluar la orden @Model.NumeroOrden? Volverá a diagnóstico y tendrás que registrar otro resultado.">
+                                <input name="Version" type="hidden" value="@Model.Version" />
+                                <label for="motivoReevaluacion" class="form-label fw-semibold">Motivo <span class="text-danger">*</span></label>
+                                <textarea name="motivo" id="motivoReevaluacion" class="form-control mb-2" rows="2" maxlength="500" required></textarea>
+                                <p class="small text-muted">La orden vuelve a diagnóstico. El resultado, el cierre técnico y el costo anteriores quedan guardados.
+                                    El motivo queda en el historial: no escribas importes.
+                                    Si el cliente ya tiene una factura o un pago por esta orden, consulta antes con el Gerente.</p>
+                                <button type="submit" class="btn btn-outline-warning text-dark fw-semibold">Volver a diagnóstico</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <p class="small text-muted mb-0">@Model.ImpedimentoReevaluacion</p>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (Model.ResultadosAnteriores.Count > 0)
+            {
+                <details class="card border-0 shadow-sm rounded-4 mb-4">
+                    <summary class="card-header bg-white py-3 fw-bold text-secondary cursor-pointer">
+                        Resultados anteriores (@Model.ResultadosAnteriores.Count)
+                    </summary>
+                    <div class="card-body p-4">
+                        @foreach (var resultado in Model.ResultadosAnteriores)
+                        {
+                            <div class="border-bottom pb-3 mb-3 text-break">
+                                <div>
+                                    <strong>@resultado.Resultado.Texto()</strong> por @resultado.Tecnico,
+                                    cierre técnico @(resultado.FechaCierre?.ToString("dd/MM/yyyy HH:mm") ?? "sin fecha")
+                                </div>
+                                <ul class="small text-secondary mb-0 mt-1">
+                                    <li>Diagnóstico: @resultado.Diagnostico</li>
+                                    <li>Solución, conclusión o motivo: @resultado.Solucion</li>
+                                    <li>Costo registrado: $ @resultado.CostoTotal.ToString("N2")</li>
+                                    <li>@resultado.FechaReevaluacion.ToString("dd/MM/yyyy HH:mm"): @resultado.Detalle</li>
+                                </ul>
+                            </div>
+                        }
+                    </div>
+                </details>
+            }
+
             @if (Model.VersionesAnteriores.Count > 0)
             {
                 <details class="card border-0 shadow-sm rounded-4 mb-4">

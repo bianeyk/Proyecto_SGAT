@@ -29,9 +29,16 @@ internal static class RegistroTaller
 {
     public const string Modulo = "Taller";
     public const string Tabla = "OrdenesServicio";
-    public const string NuevaVersion = "Versión de diagnóstico";
 
     public static string Bloqueo(int idOrden) => $"taller:orden:{idOrden}";
+    public const string NuevaVersion = "Versión de diagnóstico";
+    public const string Reevaluacion = "Reevaluación";
+
+    public static string? Detalle(string? valoresNuevos)
+    {
+        using var datos = JsonDocument.Parse(valoresNuevos ?? "{}");
+        return datos.RootElement.TryGetProperty("Detalle", out var detalle) ? detalle.GetString() : null;
+    }
 
     public static Auditoria Crear(
         OrdenServicio orden, string evento, string detalle, string usuario, DateTime fecha,

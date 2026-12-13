@@ -19,7 +19,9 @@ public partial class TecnicoRepository
                 o.Abono != 0 || o.PagosCartera.Any() || _context.Facturas.Any(f => f.Estado != EstadoFacturaEnum.ANULADA
                     && (f.IdOrdenServicio == ordenId || f.Detalles.Any(d =>
                         d.OrdenServicioDetalle != null && d.OrdenServicioDetalle.IdOrdenServicio == ordenId))),
-                _context.SolicitudesGarantia.Any(s => s.IdOrdenServicio == ordenId && s.FechaCierre == null)))
+                _context.SolicitudesGarantia.Any(s => s.IdOrdenServicio == ordenId && s.FechaCierre == null),
+                _context.SolicitudesGarantia.Any(s => s.IdOrdenServicio == ordenId
+                    && (s.Estado == EstadoSolicitudGarantiaEnum.LISTA_ENTREGA || s.Estado == EstadoSolicitudGarantiaEnum.CERRADA))))
             .SingleAsync(cancellationToken);
 
     public void RemoveDiagnostico(DiagnosticoTecnico diagnostico) =>

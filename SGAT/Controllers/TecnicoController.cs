@@ -100,6 +100,36 @@ namespace SGAT.Web.Controllers
         }
 
         // ==========================================
+        // REEVALUAR UNA ORDEN TERMINADA
+        // ==========================================
+
+        [HttpPost("/Tecnico/Reevaluar/{id:int}")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
+        [ApiExplorerSettings(IgnoreApi = true)]
+        public async Task<IActionResult> Reevaluar(int id, string version, string? motivo)
+        {
+            try
+            {
+                await _tecnicoService.ReevaluarOrdenAsync(
+                    new ReevaluarOrdenDto(id, version, motivo),
+                    ObtenerUsuarioId()!,
+                    HttpContext.RequestAborted);
+
+                TempData["Success"] = "La orden volvió a diagnóstico. El resultado anterior se conserva.";
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                TempData["Error"] = ex.Message;
+            }
+
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        // ==========================================
         // CONSULTAR ÓRDENES
         // ==========================================
 
