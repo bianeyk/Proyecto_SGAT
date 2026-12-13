@@ -12,6 +12,12 @@ namespace SGAT.Application.DTOs.Tecnico
         [StringLength(2000, MinimumLength = 3, ErrorMessage = "El diagnóstico detallado debe tener entre 3 y 2000 caracteres.")]
         public string DiagnosticoDetallado { get; set; } = string.Empty;
 
+        [StringLength(1000, ErrorMessage = "La causa no puede superar los 1000 caracteres.")]
+        public string? Causa { get; set; }
+
+        [StringLength(1000, ErrorMessage = "La recomendación no puede superar los 1000 caracteres.")]
+        public string? Recomendacion { get; set; }
+
         public bool RequiereRepuestos { get; set; }
 
         [StringLength(1000, ErrorMessage = "Los repuestos sugeridos no pueden superar los 1000 caracteres.")]

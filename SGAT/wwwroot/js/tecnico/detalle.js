@@ -140,6 +140,8 @@ async function guardarDiagnosticoDesdeDetalle(formulario) {
         const respuesta = await enviarAlTaller("/api/tecnico/diagnostico", "POST", {
             ordenId: ordenId,
             diagnosticoDetallado: detallado,
+            causa: document.getElementById("diagDetalleCausa").value.trim(),
+            recomendacion: document.getElementById("diagDetalleRecomendacion").value.trim(),
             requiereRepuestos: requiereRep,
             repuestosSugeridos: repuestos,
             costoManoDeObra: manoObra,

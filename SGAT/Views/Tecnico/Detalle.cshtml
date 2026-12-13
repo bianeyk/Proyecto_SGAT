@@ -593,6 +593,22 @@
 
                             </div>
 
+                            @if (!string.IsNullOrWhiteSpace(Model.DiagnosticoActual.Causa))
+                            {
+                                <div class="col-md-6">
+                                    <span class="text-muted small d-block">Causa:</span>
+                                    <div class="text-secondary text-break">@Model.DiagnosticoActual.Causa</div>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(Model.DiagnosticoActual.Recomendacion))
+                            {
+                                <div class="col-md-6">
+                                    <span class="text-muted small d-block">Recomendación:</span>
+                                    <div class="text-secondary text-break">@Model.DiagnosticoActual.Recomendacion</div>
+                                </div>
+                            }
+
                             @if (!string.IsNullOrWhiteSpace(
                                 Model.DiagnosticoActual.SolucionAplicada))
                             {
@@ -704,6 +720,46 @@
                 </div>
 
             </div>
+
+            @if (Model.VersionesAnteriores.Count > 0)
+            {
+                <details class="card border-0 shadow-sm rounded-4 mb-4">
+                    <summary class="card-header bg-white py-3 fw-bold text-secondary cursor-pointer">
+                        Versiones anteriores del diagnóstico (@Model.VersionesAnteriores.Count)
+                    </summary>
+                    <div class="card-body p-4">
+                        @foreach (var version in Model.VersionesAnteriores)
+                        {
+                            <div class="border-bottom pb-3 mb-3 text-break">
+                                <div class="small text-muted">
+                                    Escrita por <strong>@version.Autor</strong> el @version.Fecha.ToString("dd/MM/yyyy HH:mm").
+                                    Reemplazada por @version.ReemplazadaPor el @version.FechaReemplazo.ToString("dd/MM/yyyy HH:mm").
+                                </div>
+                                <div class="mt-1">@version.DiagnosticoDetallado</div>
+                                <ul class="small text-secondary mb-0 mt-1">
+                                    @if (version.FallaReportada is not null)
+                                    {
+                                        <li>Falla reportada: @version.FallaReportada</li>
+                                    }
+                                    @if (version.Causa is not null)
+                                    {
+                                        <li>Causa: @version.Causa</li>
+                                    }
+                                    @if (version.Recomendacion is not null)
+                                    {
+                                        <li>Recomendación: @version.Recomendacion</li>
+                                    }
+                                    <li>Requiere repuestos: @(version.RequiereRepuestos ? "Sí" : "No")@(version.RepuestosSugeridos is null ? "" : $" ({version.RepuestosSugeridos})")</li>
+                                    @if (!esGarantia)
+                                    {
+                                        <li>Mano de obra: $ @version.CostoManoDeObra.ToString("N2")</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                    </div>
+                </details>
+            }
 
             <!-- Bitácora y notas -->
             <div class="card border-0 shadow-sm rounded-4">
@@ -896,6 +952,15 @@
 
                             </div>
 
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="diagDetalleCausa" class="form-label fw-semibold">Causa</label>
+                            <textarea id="diagDetalleCausa" class="form-control" rows="2" maxlength="1000" placeholder="Ej. Humedad en la placa...">@Model.DiagnosticoActual?.Causa</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="diagDetalleRecomendacion" class="form-label fw-semibold">Recomendación</label>
+                            <textarea id="diagDetalleRecomendacion" class="form-control" rows="2" maxlength="1000" placeholder="Ej. Cambiar la fuente y limpiar...">@Model.DiagnosticoActual?.Recomendacion</textarea>
                         </div>
 
                         <!-- Requiere repuestos -->

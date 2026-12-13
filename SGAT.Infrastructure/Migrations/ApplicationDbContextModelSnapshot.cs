@@ -560,6 +560,10 @@ namespace SGAT.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Causa")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<decimal>("CostoManoDeObra")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("decimal(18,2)")
@@ -589,6 +593,10 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.Property<int>("OrdenId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Recomendacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("RepuestosSugeridos")
                         .HasMaxLength(1000)

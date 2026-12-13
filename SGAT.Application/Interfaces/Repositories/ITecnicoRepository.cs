@@ -19,6 +19,10 @@ namespace SGAT.Application.Interfaces.Repositories
         Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken = default);
         Task<IntervencionOrdenDto> ConsultarIntervencionAsync(int ordenId, string notaInicial, CancellationToken cancellationToken = default);
         void RemoveDiagnostico(DiagnosticoTecnico diagnostico);
+        // Quién escribió el diagnóstico actual: el último registro de versión o, en datos anteriores, el historial.
+        Task<AutoriaDiagnosticoDto?> ObtenerAutoriaDiagnosticoAsync(int ordenId, string evento, string notaInicial, string notaDiagnostico, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<RegistroTallerDto>> ConsultarRegistrosAsync(int ordenId, string evento, CancellationToken cancellationToken = default);
+        Task<IReadOnlyDictionary<string, string>> ObtenerNombresAsync(IReadOnlyCollection<string> usuarios, CancellationToken cancellationToken = default);
         void AddAuditoria(Auditoria registro);
         void UpdateOrden(OrdenServicio orden);
         Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default);

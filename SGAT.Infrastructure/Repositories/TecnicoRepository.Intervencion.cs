@@ -25,5 +25,31 @@ public partial class TecnicoRepository
     public void RemoveDiagnostico(DiagnosticoTecnico diagnostico) =>
         _context.DiagnosticosTecnicos.Remove(diagnostico);
 
+    public async Task<AutoriaDiagnosticoDto?> ObtenerAutoriaDiagnosticoAsync(
+        int ordenId, string evento, string notaInicial, string notaDiagnostico, CancellationToken cancellationToken = default)
+        => await Registros(ordenId, evento).OrderByDescending(a => a.IdAuditoria)
+                .Select(a => new AutoriaDiagnosticoDto(a.IdUsuario, a.CreatedAt)).FirstOrDefaultAsync(cancellationToken)
+            ?? await _context.HistorialServicios.AsNoTracking()
+                .Where(h => h.IdOrdenServicio == ordenId && h.Comentario != null
+                    && (h.Comentario.StartsWith(notaInicial) || h.Comentario.StartsWith(notaDiagnostico)))
+                .OrderByDescending(h => h.IdHistorialServicio)
+                .Select(h => new AutoriaDiagnosticoDto(h.IdUsuario, h.CreatedAt)).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<RegistroTallerDto>> ConsultarRegistrosAsync(
+        int ordenId, string evento, CancellationToken cancellationToken = default)
+        => await Registros(ordenId, evento).OrderByDescending(a => a.IdAuditoria)
+            .Select(a => new RegistroTallerDto(evento, a.ValoresAnteriores, a.ValoresNuevos, a.CreatedAt,
+                a.Usuario.NombreCompleto == "" ? a.Usuario.UserName! : a.Usuario.NombreCompleto))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<string, string>> ObtenerNombresAsync(
+        IReadOnlyCollection<string> usuarios, CancellationToken cancellationToken = default)
+        => await _context.Users.AsNoTracking().Where(u => usuarios.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.NombreCompleto == "" ? u.UserName! : u.NombreCompleto, cancellationToken);
+
+    private IQueryable<Auditoria> Registros(int ordenId, string evento) =>
+        _context.Auditorias.AsNoTracking().Where(a => a.Tabla == "OrdenesServicio" && a.Modulo == "Taller"
+            && a.RegistroId == ordenId && a.Observacion == evento);
+
     public void AddAuditoria(Auditoria registro) => _context.Auditorias.Add(registro);
 }

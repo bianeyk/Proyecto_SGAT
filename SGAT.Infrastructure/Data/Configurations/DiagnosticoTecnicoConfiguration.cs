@@ -17,6 +17,12 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasMaxLength(2000)
                 .IsRequired();
 
+            builder.Property(d => d.Causa)
+                .HasMaxLength(1000);
+
+            builder.Property(d => d.Recomendacion)
+                .HasMaxLength(1000);
+
             builder.Property(d => d.SolucionAplicada)
                 .HasMaxLength(2000);
 

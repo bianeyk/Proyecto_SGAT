@@ -24,7 +24,8 @@ namespace SGAT.Application.Services
         private const int EstadoDiagnosticoId = EstadosServicioSistema.Diagnostico;
         private const int LongitudMaximaFalla = 500;
         private const string DiagnosticoInicial = "Inicio de diagnóstico técnico.";
-        internal const string NotaInicial = "Diagnóstico técnico iniciado.";
+        private const string NotaInicial = "Diagnóstico técnico iniciado.";
+        private const string NotaDiagnostico = "Diagnóstico actualizado:";
 
         private readonly ITecnicoRepository _tecnicoRepo;
         private readonly IFechaServidorService _fechaServidor;
@@ -175,6 +176,9 @@ namespace SGAT.Application.Services
                     Descripcion = orden.Equipo?.Descripcion
                 },
 
+                VersionesAnteriores = await ObtenerVersionesAsync(
+                    orden, cancellationToken),
+
                 DiagnosticoActual =
                     MapearDiagnostico(orden.DiagnosticoTecnico),
 
@@ -250,8 +254,12 @@ namespace SGAT.Application.Services
                     cancellationToken);
             }
             else if (!string.IsNullOrWhiteSpace(
-                dto.FallaReportada))
+                dto.FallaReportada) &&
+                dto.FallaReportada != orden.DiagnosticoTecnico.FallaReportada)
             {
+                await ConservarVersionAsync(
+                    orden, actorId, ahora, cancellationToken);
+
                 orden.DiagnosticoTecnico.FallaReportada =
                     dto.FallaReportada;
             }
@@ -335,14 +343,33 @@ namespace SGAT.Application.Services
 
             var diagnostico = orden.DiagnosticoTecnico;
 
+            var modifica = ModificaDiagnostico(orden, dto);
+
+            // Guardar lo mismo no crea otra versión ni otra nota.
+            if (!modifica && dto.Progreso == orden.EstadoOrden)
+            {
+                return true;
+            }
+
+            if (modifica)
+            {
+                await ConservarVersionAsync(
+                    orden, actorId, ahora, cancellationToken);
+            }
+
             diagnostico.DiagnosticoDetallado =
                 dto.DiagnosticoDetallado;
+
+            diagnostico.Causa = Opcional(dto.Causa);
+
+            diagnostico.Recomendacion =
+                Opcional(dto.Recomendacion);
 
             diagnostico.RequiereRepuestos =
                 dto.RequiereRepuestos;
 
             diagnostico.RepuestosSugeridos =
-                dto.RepuestosSugeridos;
+                Opcional(dto.RepuestosSugeridos);
 
             // Los costos de garantías no se modifican
             // desde el módulo Técnico.
@@ -365,7 +392,7 @@ namespace SGAT.Application.Services
             _tecnicoRepo.UpdateOrden(orden);
 
             var nota =
-                $"Diagnóstico actualizado: " +
+                $"{NotaDiagnostico} " +
                 $"{dto.DiagnosticoDetallado}. " +
                 $"Avance: {dto.Progreso.Texto()}. " +
                 $"Requiere repuestos: " +
@@ -758,6 +785,10 @@ namespace SGAT.Application.Services
 
                 EsInicial = diagnostico.DiagnosticoDetallado
                     == DiagnosticoInicial,
+
+                Causa = diagnostico.Causa,
+
+                Recomendacion = diagnostico.Recomendacion,
 
                 SolucionAplicada =
                     diagnostico.SolucionAplicada,

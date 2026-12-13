@@ -25,6 +25,7 @@ namespace SGAT.Application.DTOs.Tecnico
         public ClienteTecnicoDto Cliente { get; set; } = new();
         public EquipoTecnicoDto Equipo { get; set; } = new();
         public DiagnosticoTecnicoDetalleDto? DiagnosticoActual { get; set; }
+        public IReadOnlyList<VersionDiagnosticoDto> VersionesAnteriores { get; set; } = [];
         public List<BitacoraTecnicaItemDto> HistorialNotas { get; set; } = new();
     }
 
@@ -54,6 +55,8 @@ namespace SGAT.Application.DTOs.Tecnico
         public string DiagnosticoDetallado { get; set; } = string.Empty;
         // Texto automático de cuando se tomó la orden: todavía no hay hallazgos.
         public bool EsInicial { get; set; }
+        public string? Causa { get; set; }
+        public string? Recomendacion { get; set; }
         public string? SolucionAplicada { get; set; }
         public bool RequiereRepuestos { get; set; }
         public string? RepuestosSugeridos { get; set; }

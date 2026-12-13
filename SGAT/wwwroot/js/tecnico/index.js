@@ -170,6 +170,8 @@ function llenarModalDiagnostico(id, numOrden, orden) {
     document.getElementById("diagNumOrden").value = numOrden;
     campoDetallado.value = actual.esInicial ? "" : actual.diagnosticoDetallado;
     campoDetallado.classList.remove("is-invalid");
+    document.getElementById("diagCausa").value = actual.causa ?? "";
+    document.getElementById("diagRecomendacion").value = actual.recomendacion ?? "";
     document.getElementById("diagRepuestosSugeridos").value = actual.repuestosSugeridos ?? "";
     campoManoObra.value = actual.costoManoDeObra.toFixed(2);
     campoManoObra.classList.remove("is-invalid");
@@ -237,6 +239,8 @@ async function guardarDiagnostico() {
         const resp = await enviarAlTaller("/api/tecnico/diagnostico", "POST", {
             ordenId: ordenId,
             diagnosticoDetallado: detallado,
+            causa: document.getElementById("diagCausa").value.trim(),
+            recomendacion: document.getElementById("diagRecomendacion").value.trim(),
             requiereRepuestos: requiereRep,
             repuestosSugeridos: repuestos,
             costoManoDeObra: manoObra,

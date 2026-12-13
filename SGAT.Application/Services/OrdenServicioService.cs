@@ -217,7 +217,7 @@ public sealed class OrdenServicioService(
         var anterior = (await repository.DetalleAsync(id, default))!.TecnicoAsignado;
         var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
         var detalle = $"Responsable reasignado de {anterior} a {nuevo.Nombre}. Motivo: {motivo}";
-        repository.RegistrarCambio(orden, RegistroReasignacion(orden, diagnostico, nuevo, detalle, idUsuario, ahoraServidor));
+        repository.RegistrarCambio(orden, RegistroReasignacion(orden, nuevo, detalle, idUsuario, ahoraServidor));
         diagnostico.TecnicoId = nuevo.Id;
         RegistrarHistorial(orden, orden.IdEstadoServicio, idUsuario, detalle, ahoraServidor);
         await repository.PersistirAsync(orden, default);
@@ -236,16 +236,12 @@ public sealed class OrdenServicioService(
     }
 
     // El diagnóstico se guarda completo antes del cambio, con el técnico que respondía por él.
-    private static Auditoria RegistroReasignacion(OrdenServicio orden, DiagnosticoTecnico d, OpcionTecnicoDto nuevo,
+    private static Auditoria RegistroReasignacion(OrdenServicio orden, OpcionTecnicoDto nuevo,
         string detalle, string usuario, DateTime ahoraServidor) => new()
     {
         Tabla = "OrdenesServicio", RegistroId = orden.IdOrdenServicio, IdUsuario = usuario, Modulo = "Taller",
         Accion = AccionAuditoriaEnum.UPDATE, Observacion = "Reasignación de técnico", CreatedAt = ahoraServidor,
-        ValoresAnteriores = JsonSerializer.Serialize(new
-        {
-            d.TecnicoId, d.FallaReportada, d.DiagnosticoDetallado, d.SolucionAplicada, d.RequiereRepuestos,
-            d.RepuestosSugeridos, d.CostoManoDeObra, d.CostoTotalEstimado, d.FechaInicio, Avance = orden.EstadoOrden.ToString()
-        }),
+        ValoresAnteriores = JsonSerializer.Serialize(FotoDiagnostico.De(orden)),
         ValoresNuevos = JsonSerializer.Serialize(new { Evento = "Reasignación", Detalle = detalle, TecnicoId = nuevo.Id })
     };
 

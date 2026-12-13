@@ -97,6 +97,8 @@ public partial class TecnicoService
     private static bool EsDiagnosticoVacio(DiagnosticoTecnico? diagnostico) => diagnostico is
     {
         DiagnosticoDetallado: DiagnosticoInicial,
+        Causa: null,
+        Recomendacion: null,
         SolucionAplicada: null,
         RequiereRepuestos: false,
         RepuestosSugeridos: null,
