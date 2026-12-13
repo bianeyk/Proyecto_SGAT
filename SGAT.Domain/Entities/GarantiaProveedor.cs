@@ -10,6 +10,7 @@ namespace SGAT.Domain.Entities
         public int IdProveedor { get; set; }
         public int? IdGarantiaCliente { get; set; }
         public int? IdOrdenServicio { get; set; }
+        public int? IdSolicitudGarantia { get; set; }
         public int? IdLoteProductoReemplazo { get; set; }
 
         public int? Cantidad { get; set; }
@@ -50,6 +51,7 @@ namespace SGAT.Domain.Entities
         public Proveedor Proveedor { get; set; } = null!;
         public GarantiaCliente? GarantiaCliente { get; set; }
         public OrdenServicio? OrdenServicio { get; set; }
+        public SolicitudGarantia? SolicitudGarantia { get; set; }
         public LoteProducto? LoteProductoReemplazo { get; set; }
 
         public ApplicationUser? UsuarioRegistro { get; set; }

@@ -41,10 +41,16 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.Property(o => o.FechaInicioSuspension).HasColumnType("datetime2");
             builder.Property(o => o.FechaFinSuspension).HasColumnType("datetime2");
             builder.Property(o => o.FechaEntrega).HasColumnType("datetime2");
+            builder.Property(o => o.FechaCierreAdministrativo).HasColumnType("datetime2");
             builder.Property(o => o.CostoManoObraInterna).HasPrecision(18, 2);
             builder.Property(o => o.CostoServicioExterno).HasPrecision(18, 2);
             builder.Property(o => o.OtrosCostosGarantia).HasPrecision(18, 2);
             builder.Property(o => o.Version).IsRowVersion();
+
+            // Una sola orden sin cierre administrativo por equipo.
+            builder.HasIndex(o => o.IdEquipo);
+            builder.HasIndex(o => o.IdEquipo, "UX_OrdenesServicio_EquipoActiva").IsUnique()
+                .HasFilter("[IdEquipo] IS NOT NULL AND [FechaCierreAdministrativo] IS NULL");
 
             builder.HasOne(o => o.Equipo)
                 .WithMany(e => e.OrdenesServicio)
@@ -78,6 +84,9 @@ namespace SGAT.Infrastructure.Data.Configurations
                 t.HasCheckConstraint("CK_OrdenServicio_Suspension",
                     "[FechaFinSuspension] IS NULL OR ([FechaInicioSuspension] IS NOT NULL " +
                     "AND [FechaFinSuspension] >= [FechaInicioSuspension])");
+                t.HasCheckConstraint("CK_OrdenServicio_CierreAdministrativo",
+                    "[FechaCierreAdministrativo] IS NULL OR ([FechaEntrega] IS NOT NULL " +
+                    "AND [FechaCierreAdministrativo] >= [FechaEntrega])");
                 t.HasCheckConstraint("CK_OrdenServicio_CostosGarantia",
                     "[CostoManoObraInterna] >= 0 AND [CostoServicioExterno] >= 0 AND [OtrosCostosGarantia] >= 0");
             });

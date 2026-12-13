@@ -50,6 +50,8 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasForeignKey(g => g.IdGarantiaCliente).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(g => g.OrdenServicio).WithMany()
                 .HasForeignKey(g => g.IdOrdenServicio).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(g => g.SolicitudGarantia).WithMany()
+                .HasForeignKey(g => g.IdSolicitudGarantia).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(g => g.UsuarioRegistro).WithMany()
                 .HasForeignKey(g => g.IdUsuarioRegistro).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(g => g.UsuarioEnvio).WithMany()

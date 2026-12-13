@@ -53,6 +53,7 @@ namespace SGAT.Infrastructure.Data
         public DbSet<Proveedor> Proveedores => Set<Proveedor>();
         public DbSet<RolePermiso> RolePermisos => Set<RolePermiso>();
         public DbSet<Servicio> Servicios => Set<Servicio>();
+        public DbSet<SolicitudGarantia> SolicitudesGarantia => Set<SolicitudGarantia>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

@@ -45,6 +45,8 @@ namespace SGAT.Domain.Entities
         public DateTime? FechaInicioSuspension { get; set; }
         public DateTime? FechaFinSuspension { get; set; }
         public DateTime? FechaEntrega { get; set; }
+        // Todo resuelto: libera el equipo para otra orden. FechaCierre es el cierre técnico.
+        public DateTime? FechaCierreAdministrativo { get; set; }
 
         public string? Observaciones { get; set; }
 
