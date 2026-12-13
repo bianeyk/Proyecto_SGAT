@@ -142,6 +142,20 @@
                 Ver orden de servicio
             </a>
 
+            @if (puedeRegistrarDiagnostico && !esGarantia)
+            {
+                <a asp-controller="OrdenesServicio"
+                   asp-action="Edit"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
+
+                    <i class="bi bi-calendar-check"
+                       aria-hidden="true"></i>
+
+                    Editar fecha prometida
+                </a>
+            }
+
         </div>
     </div>
 

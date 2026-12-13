@@ -31,7 +31,7 @@
                     <h1 class="sg-panel-title">@ViewData["Title"]</h1>
                     <p class="sg-panel-subtitle">
                         @(editando
-                            ? "Actualiza la prioridad, fecha prometida u observaciones de recepción."
+                            ? "Actualiza la prioridad, fecha prometida u observaciones. Cada cambio queda en el historial."
                             : "Selecciona el equipo y registra el ingreso. La orden inicia como recibida.")
                     </p>
                 </div>
@@ -126,7 +126,7 @@
                     }
 
                     <div class="sg-form-group">
-                        <label asp-for="Observaciones" class="sg-label">Observaciones de recepción</label>
+                        <label asp-for="Observaciones" class="sg-label">@(editando ? "Observaciones generales" : "Observaciones de recepción")</label>
                         <textarea asp-for="Observaciones" rows="3" maxlength="2000" class="form-control"
                                   placeholder="Accesorios entregados, estado físico o notas adicionales..."></textarea>
                         <span asp-validation-for="Observaciones" class="text-danger small d-block"></span>

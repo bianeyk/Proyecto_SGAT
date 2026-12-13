@@ -32,6 +32,8 @@ public sealed class OrdenServicioService(
     {
         var orden = await repository.DetalleAsync(id, cancellationToken);
         if (orden is null || orden.EsGarantia || !orden.IdEquipo.HasValue) return orden;
+        orden.AdmiteEdicion = !orden.FechaEntrega.HasValue
+            && orden.IdEstadoServicio is not (EstadosServicioSistema.Entregado or EstadosServicioSistema.Cancelado);
         orden.AdmiteReasignacion = orden.IdTecnico is not null && !orden.FechaEntrega.HasValue
             && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado && !EstadoAtencion.TieneResultado(orden.EstadoOrden);
         if (orden is { FechaEntrega: not null, FechaCierreAdministrativo: null })
@@ -51,6 +53,7 @@ public sealed class OrdenServicioService(
         var orden = await DetalleAsync(id, cancellationToken);
         if (orden is null || orden.IdTecnico == idTecnico) return orden;
         orden.CostosVisibles = false;
+        orden.AdmiteEdicion = false;
         orden.CostoTotal = 0;
         orden.Abono = 0;
         orden.Historial = orden.Historial
@@ -114,14 +117,49 @@ public sealed class OrdenServicioService(
     {
         ValidarUsuario(dto.Usuario);
         var orden = await ObtenerEditableAsync(id, dto.Version, cancellationToken);
+        if (!dto.EsGestor && orden.DiagnosticoTecnico?.TecnicoId != dto.Usuario)
+            throw new InvalidOperationException("Solo el técnico responsable puede editar esta orden.");
         var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken);
         ValidarFechaPrometidaEdicion(dto.FechaPrometida, orden.FechaPrometida, orden.FechaIngreso.Date, ahoraServidor.Date);
-        orden.Prioridad = Prioridad(dto.Prioridad);
-        orden.FechaPrometida = dto.FechaPrometida?.Date;
-        orden.Observaciones = Texto(dto.Observaciones, 2000);
-        RegistrarHistorial(orden, orden.IdEstadoServicio, dto.Usuario, "Datos de recepción actualizados.", ahoraServidor);
+        var anterior = new DatosGenerales(orden.Prioridad.ToString(), orden.FechaPrometida?.Date, orden.Observaciones);
+        var nuevo = new DatosGenerales(
+            Prioridad(dto.Prioridad).ToString(), dto.FechaPrometida?.Date, Texto(dto.Observaciones, 2000));
+        if (nuevo == anterior) return;
+        orden.Prioridad = Prioridad(nuevo.Prioridad);
+        orden.FechaPrometida = nuevo.FechaPrometida;
+        orden.Observaciones = nuevo.Observaciones;
+        var detalle = DescribirCambios(anterior, nuevo);
+        repository.RegistrarCambio(orden, RegistroEdicion(id, anterior, nuevo, detalle, dto.Usuario, ahoraServidor));
+        RegistrarHistorial(orden, orden.IdEstadoServicio, dto.Usuario, detalle, ahoraServidor);
         await repository.PersistirAsync(orden, cancellationToken);
     }
+
+    private sealed record DatosGenerales(string Prioridad, DateTime? FechaPrometida, string? Observaciones);
+
+    private static string DescribirCambios(DatosGenerales anterior, DatosGenerales nuevo)
+    {
+        static string Fecha(DateTime? fecha) => fecha?.ToString("dd/MM/yyyy") ?? "sin fecha";
+        static string Nota(string? texto) => texto is null ? "vacías" : texto.Length > 300 ? $"\"{texto[..300]}...\"" : $"\"{texto}\"";
+        var cambios = new List<string>();
+        if (nuevo.Prioridad != anterior.Prioridad)
+            cambios.Add($"Prioridad: de {anterior.Prioridad} a {nuevo.Prioridad}.");
+        if (nuevo.FechaPrometida != anterior.FechaPrometida)
+            cambios.Add($"Fecha prometida: de {Fecha(anterior.FechaPrometida)} a {Fecha(nuevo.FechaPrometida)}.");
+        if (nuevo.Observaciones != anterior.Observaciones)
+            cambios.Add($"Observaciones: de {Nota(anterior.Observaciones)} a {Nota(nuevo.Observaciones)}.");
+        return string.Join(" ", cambios);
+    }
+
+    // El historial recorta las observaciones largas. Aquí quedan completas.
+    private static Auditoria RegistroEdicion(int id, DatosGenerales anterior, DatosGenerales nuevo,
+        string detalle, string usuario, DateTime ahoraServidor) => new()
+    {
+        Tabla = "OrdenesServicio", RegistroId = id, IdUsuario = usuario, Modulo = "Ordenes",
+        Accion = AccionAuditoriaEnum.UPDATE, Observacion = "Edición de datos generales", CreatedAt = ahoraServidor,
+        ValoresAnteriores = JsonSerializer.Serialize(anterior),
+        ValoresNuevos = JsonSerializer.Serialize(new
+        { Evento = "Edición", Detalle = detalle, nuevo.Prioridad, nuevo.FechaPrometida, nuevo.Observaciones })
+    };
 
     public async Task<bool> CambiarEstadoAsync(int id, CambiarEstadoDto dto, string idUsuario)
     {

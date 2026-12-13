@@ -31,10 +31,7 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
     [HttpGet]
     public async Task<IActionResult> Details(int id)
     {
-        var orden = User.IsInRole(RolesSistema.Tecnico)
-            ? await ordenes.DetalleParaTecnicoAsync(
-                id, User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", HttpContext.RequestAborted)
-            : await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
+        var orden = await ObtenerSegunRolAsync(id);
         if (orden is null) return NotFound();
         if (orden.AdmiteReasignacion && User.IsInRole(RolesSistema.Gerente))
             ViewBag.Tecnicos = await ordenes.TecnicosAsync(HttpContext.RequestAborted);
@@ -90,10 +87,16 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
-        var orden = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
+        var orden = await ObtenerSegunRolAsync(id);
         if (orden is null) return NotFound();
+        if (!PuedeGestionar(orden)) return Forbid();
         if (orden.EsGarantia || orden.IdEquipo is not int idEquipo)
             return BadRequest("Las órdenes de garantía se gestionan desde el módulo Garantías.");
+        if (!orden.AdmiteEdicion)
+        {
+            TempData["Error"] = "La orden ya fue entregada, cancelada o cerrada y no admite cambios.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
         return View("Formulario", new OrdenServicioViewModel
         {
             IdOrdenServicio = id, IdEquipo = idEquipo, Prioridad = orden.Prioridad,
@@ -108,15 +111,17 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
         var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(usuario)) return Forbid();
         if (id != vm.IdOrdenServicio) return NotFound();
-        var actual = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
+        var actual = await ObtenerSegunRolAsync(id);
         if (actual is null) return NotFound();
+        if (!PuedeGestionar(actual)) return Forbid();
         if (actual.EsGarantia || actual.IdEquipo is not int idEquipo)
             return BadRequest("Las órdenes de garantía se gestionan desde el módulo Garantías.");
         vm.Equipos = [new(idEquipo, actual.Equipo)];
         if (!ModelState.IsValid) return View("Formulario", vm);
         try
         {
-            await ordenes.ActualizarAsync(id, new(vm.Prioridad, vm.FechaPrometida, vm.Observaciones, vm.Version, usuario),
+            await ordenes.ActualizarAsync(id, new(vm.Prioridad, vm.FechaPrometida, vm.Observaciones, vm.Version, usuario,
+                !User.IsInRole(RolesSistema.Tecnico)),
                 HttpContext.RequestAborted);
             TempData["Success"] = "Orden actualizada.";
             return RedirectToAction(nameof(Details), new { id });
@@ -189,6 +194,15 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
         { TempData["Error"] = ex.Message; }
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    // A un técnico le llegan sin importes las órdenes que no tiene a su cargo.
+    private Task<OrdenServicioDto?> ObtenerSegunRolAsync(int id) => User.IsInRole(RolesSistema.Tecnico)
+        ? ordenes.DetalleParaTecnicoAsync(
+            id, User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", HttpContext.RequestAborted)
+        : ordenes.DetalleAsync(id, HttpContext.RequestAborted);
+
+    private bool PuedeGestionar(OrdenServicioDto orden) => !User.IsInRole(RolesSistema.Tecnico)
+        || orden.IdTecnico == User.FindFirstValue(ClaimTypes.NameIdentifier);
 
     private async Task CargarEquipoAsync(OrdenServicioViewModel vm)
     {

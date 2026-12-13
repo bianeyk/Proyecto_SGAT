@@ -157,7 +157,7 @@
         </div>
 
         <div class="sg-detail-footer">
-            @if (!cerrada && !esOrdenGarantia && Model.IdEquipo.HasValue)
+            @if (Model.AdmiteEdicion)
             {
                 <a asp-action="Edit" asp-route-id="@Model.IdOrdenServicio" class="sg-btn-edit">
                     <i class="bi bi-pencil" aria-hidden="true"></i> Editar orden

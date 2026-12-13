@@ -35,6 +35,7 @@ namespace SGAT.Application.DTOs.OrdenServicio
         public string TecnicoAsignado { get; set; } = string.Empty;
         public string? IdTecnico { get; set; }
         public bool AdmiteReasignacion { get; set; }
+        public bool AdmiteEdicion { get; set; }
         // Falso cuando la consulta un técnico que no es el responsable: los importes llegan vacíos.
         public bool CostosVisibles { get; set; } = true;
 
