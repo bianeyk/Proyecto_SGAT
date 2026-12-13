@@ -10,11 +10,15 @@ public interface IVinculoOrdenFactura
     Task ExigirAbiertaAsync(int idOrden, CancellationToken cancellationToken);
 
     // Comprueba y guarda en la misma transacción, con el bloqueo que comparten Órdenes, Taller y Garantías.
-    Task GuardarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,
+    // La nota se arma al final, cuando la factura ya tiene número.
+    Task GuardarAsync(int idOrden, FacturaLeidaDto leida, Func<string> nota, string usuario,
         Func<Task> guardar, CancellationToken cancellationToken);
 
-    // Factura sin orden que ya existe: comprueba que siga como se leyó.
+    // Factura sin orden. Si ya existe, comprueba que siga como se leyó.
     Task GuardarSinOrdenAsync(FacturaLeidaDto leida, Func<Task> guardar, CancellationToken cancellationToken);
+
+    // Se toma justo antes de numerar, dentro de la transacción, para que dos facturas no reciban el mismo número.
+    Task TomarNumeracionAsync();
 
     // Para anular o eliminar: solo exige que la orden no esté cerrada.
     Task RetirarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,

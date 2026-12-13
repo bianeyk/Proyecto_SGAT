@@ -42,6 +42,18 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
         return View("Formulario", vm);
     }
 
+    // Sin costos ni datos de compra: solo lo necesario para elegir la unidad que se entrega.
+    [HttpGet]
+    public async Task<IActionResult> Unidades(int idProducto) =>
+        Json(await facturas.UnidadesDisponiblesAsync(idProducto, HttpContext.RequestAborted));
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Entregar(int id) => await EjecutarAsync(async () =>
+    {
+        await facturas.EntregarProductosAsync(id, Usuario());
+        return true;
+    }, "Entrega registrada. Los productos salieron del inventario.", id);
+
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> VincularOrden(int id, int idOrden) => await EjecutarAsync(async () =>
     {
@@ -161,6 +173,7 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
                 ? await facturas.CrearAsync(vm.ADto(), Usuario())
                 : await facturas.ActualizarAsync(vm.IdFactura, vm.ADto(), Usuario());
             TempData["Success"] = "Factura guardada.";
+            if (crear && vm.EntregarAhora && resultado.PorEntregar) await EntregarAlCrearAsync(resultado);
             return RedirectToAction(nameof(Details), new { id = resultado.IdFactura });
         }
         catch (KeyNotFoundException) { return NotFound(); }
@@ -168,6 +181,20 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
         {
             ModelState.AddModelError("", ex.Message);
             return View("Formulario", await FormularioAsync(vm));
+        }
+    }
+
+    // La factura ya quedó guardada: si la entrega no se puede registrar, se avisa y queda pendiente.
+    private async Task EntregarAlCrearAsync(FacturaDto factura)
+    {
+        try
+        {
+            await facturas.EntregarProductosAsync(factura.IdFactura, Usuario());
+            TempData["Success"] = "Factura guardada y productos entregados.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            TempData["Error"] = "La factura se guardó, pero falta registrar la entrega. " + ex.Message;
         }
     }
 

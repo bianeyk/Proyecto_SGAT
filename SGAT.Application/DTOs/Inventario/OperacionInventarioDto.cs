@@ -27,5 +27,10 @@ public sealed record DetalleCompraDto(
 // Para quién quedó apartada una unidad.
 public sealed record ReservaUnidadDto(int IdLoteProducto, int? IdOrdenServicio, int? IdFacturaDetalle);
 
+public sealed record UnidadDisponibleDto(int IdLoteProducto, string Serial, string? SerialFabricante);
+
+// Una entrada por unidad vendida, en el orden de las líneas. Null deja que SGAT tome la más antigua.
+public sealed record ReservaVentaDto(Guid Operacion, string Usuario, IReadOnlyList<int?> Elegidas);
+
 // Lo que dicen las unidades reales de un producto, para compararlo con sus saldos.
 public sealed record SaldoUnidadesDto(int Actual, int Reservado);

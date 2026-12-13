@@ -116,7 +116,9 @@ public partial class OrdenServicioRepository
     public async Task<DatosCierreOrdenDto> DatosCierreAsync(int id, CancellationToken cancellationToken)
     {
         var reservas = await _context.OrdenServicioDetalleProductos.AnyAsync(p =>
-            p.IdOrdenServicio == id && p.Estado == EstadoOrdenServicioProductoEnum.RESERVADO, cancellationToken);
+            p.IdOrdenServicio == id && p.Estado == EstadoOrdenServicioProductoEnum.RESERVADO, cancellationToken)
+            || await _context.FacturaDetalles.AnyAsync(d => d.Factura.IdOrdenServicio == id && d.Factura.Estado != EstadoFacturaEnum.ANULADA
+                && d.LoteProducto != null && d.LoteProducto.Estado == EstadoLoteProductoEnum.RESERVADO, cancellationToken);
         var garantia = await _context.SolicitudesGarantia.AnyAsync(s =>
             s.IdOrdenServicio == id && s.Decision == CoberturaGarantiaEnum.APROBADA, cancellationToken);
         var facturas = await _context.Facturas.AsNoTracking()

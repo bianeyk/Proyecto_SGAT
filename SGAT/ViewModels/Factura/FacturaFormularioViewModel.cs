@@ -23,6 +23,8 @@ public sealed class FacturaFormularioViewModel
     ];
 
     public int IdFactura { get; set; }
+    public Guid Operacion { get; set; } = Guid.NewGuid();
+    [Display(Name = "El cliente se lleva los productos ahora")] public bool EntregarAhora { get; set; } = true;
     [Range(1, int.MaxValue)] public int IdCliente { get; set; }
     [Display(Name = "Orden de servicio")] public int? IdOrdenServicio { get; set; }
     public string? CodigoOrden { get; set; }
@@ -50,7 +52,7 @@ public sealed class FacturaFormularioViewModel
 
     public CrearFacturaDto ADto() => new()
     {
-        IdCliente = IdCliente, IdOrdenServicio = IdOrdenServicio, FechaFactura = FechaFactura, MetodoPago = MetodoPago, Observaciones = Observaciones,
+        Operacion = Operacion, IdCliente = IdCliente, IdOrdenServicio = IdOrdenServicio, FechaFactura = FechaFactura, MetodoPago = MetodoPago, Observaciones = Observaciones,
         GarantiaDias = GarantiaDias, AbonoInicial = AbonoInicial, FacturaElectronica = FacturaElectronica,
         CodigoDocumentoCliente = CodigoDocumentoCliente, CodigoOrganizacionLegal = CodigoOrganizacionLegal,
         CodigoTributoCliente = CodigoTributoCliente, CodigoMunicipioCliente = CodigoMunicipioCliente,

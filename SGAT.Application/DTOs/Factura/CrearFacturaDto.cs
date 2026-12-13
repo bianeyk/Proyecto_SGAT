@@ -6,6 +6,8 @@ namespace SGAT.Application.DTOs.Factura
 {
     public class CrearFacturaDto
     {
+        // Identifica el formulario: una venta de productos enviada dos veces no se repite.
+        public Guid Operacion { get; set; } = Guid.NewGuid();
         public int IdCliente { get; set; }
         public int? IdOrdenServicio { get; set; }
         public string MetodoPago { get; set; } = string.Empty;

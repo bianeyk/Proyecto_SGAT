@@ -128,6 +128,23 @@ public sealed class FacturaElectronicaTests
         Assert.Null(_guardada);
     }
 
+    [Theory]
+    [InlineData(200, "{\"data\":{\"data\":[],\"pagination\":{\"total\":0}}}", true)]
+    [InlineData(200, "{\"data\":{\"data\":[{}],\"pagination\":{\"total\":1}}}", false)]
+    [InlineData(200, "{}", false)]
+    [InlineData(500, "{\"data\":{\"pagination\":{\"total\":0}}}", false)]
+    public async Task SoloSeAnulaSinEliminarSiFactusConfirmaQueNoExiste(int codigo, string lista, bool anula)
+    {
+        var factura = Existente();
+        _factus.Setup(f => f.EliminarNoValidadaAsync("FAC-000001", default)).ReturnsAsync(new RespuestaFactusDto(404, default));
+        _factus.Setup(f => f.ListarAsync(It.Is<IReadOnlyDictionary<string, string?>>(d =>
+                d.Count == 1 && d["filter[reference_code]"] == "FAC-000001"), default))
+            .ReturnsAsync(new RespuestaFactusDto(codigo, JsonDocument.Parse(lista).RootElement));
+        if (anula) Assert.True(await _servicio.AnularAsync(1, "u"));
+        else await Assert.ThrowsAsync<InvalidOperationException>(() => _servicio.AnularAsync(1, "u"));
+        Assert.Equal(anula, factura.Estado.ToString() == "ANULADA");
+    }
+
     [Fact]
     public async Task CreditoSinVencimientoSeRechazaAntesDePersistir()
     {

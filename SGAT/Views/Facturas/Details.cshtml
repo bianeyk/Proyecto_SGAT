@@ -40,7 +40,13 @@
             : subtotalLinea + d.ValorImpuesto;
         <tr>
             <td>@(d.Tipo)</td>
-            <td>@(d.Descripcion)</td>
+            <td>
+                @(d.Descripcion)
+                @if (d.Seriales.Count > 0)
+                {
+                    <div class="small text-muted text-break">@string.Join(", ", d.Seriales)</div>
+                }
+            </td>
             <td>@(d.Cantidad)</td>
             <td>@(d.PrecioUnitario.Pesos())</td>
             <td>@(totalLinea.Pesos())</td>
@@ -68,6 +74,24 @@
             </div>
             <div class="col-auto"><button class="btn btn-outline-primary">Vincular</button></div>
         </form>
+    }
+    @if (Model.PorEntregar && Model.EsperaValidacion)
+    {
+        <div class="alert alert-warning">Los productos están reservados. Se entregan cuando la factura electrónica quede validada.</div>
+    }
+    else if (Model.PorEntregar)
+    {
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>Los productos están reservados. Registra la entrega cuando el cliente se los lleve: después la factura no se puede anular.</span>
+            <form asp-action="Entregar" asp-route-id="@Model.IdFactura" method="post"
+                  data-confirmacion="¿Confirmas la entrega de los productos? Salen del inventario y la factura ya no se puede anular.">
+                <button type="submit" class="btn btn-primary">Registrar entrega</button>
+            </form>
+        </div>
+    }
+    else if (Model.TieneUnidades && Model.Estado != "ANULADA")
+    {
+        <p class="text-success">Productos entregados.</p>
     }
     <a asp-action="Index" class="btn btn-secondary">Volver</a>
     @if (Model.Estado != "ANULADA")
@@ -100,7 +124,7 @@
         {
             <a asp-action="Edit" asp-route-id="@Model.IdFactura" class="btn btn-outline-primary">Editar</a>
         }
-        @if (!Model.TienePagos)
+        @if (!Model.TienePagos && (!Model.TieneUnidades || Model.PorEntregar))
         {
             <form asp-action="Anular" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-warning">Anular</button></form>
         }

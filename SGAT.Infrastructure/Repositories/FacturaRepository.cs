@@ -52,6 +52,8 @@ namespace SGAT.Infrastructure.Repositories
                 .Include(f => f.Usuario)
                 .Include(f => f.Detalles)
                     .ThenInclude(d => d.Producto)
+                .Include(f => f.Detalles)
+                    .ThenInclude(d => d.LoteProducto)
                 .Include(f => f.PagosCartera)
                 .FirstOrDefaultAsync(f => f.IdFactura == id);
         }
@@ -85,12 +87,9 @@ namespace SGAT.Infrastructure.Repositories
                 .OrderBy(c => c.Nombre).ToListAsync(cancellationToken);
 
         public async Task<IReadOnlyList<Producto>> GetProductosActivosAsync(CancellationToken cancellationToken) =>
-            await _context.Productos.AsNoTracking().Where(p => p.Activo && p.StockActual > p.StockReservado
-                    && !p.Lotes.Any(l => l.EsIndividualizado))
+            await _context.Productos.AsNoTracking().Where(p => p.Activo
+                    && p.Lotes.Any(l => l.EsIndividualizado && l.Estado == EstadoLoteProductoEnum.DISPONIBLE))
                 .OrderBy(p => p.Nombre).ToListAsync(cancellationToken);
-
-        public Task<bool> TienenUnidadesAsync(IReadOnlyCollection<int> productos, CancellationToken cancellationToken) =>
-            _context.LotesProducto.AnyAsync(l => l.EsIndividualizado && productos.Contains(l.IdProducto), cancellationToken);
 
         public Task<Cliente?> GetClienteActivoAsync(int idCliente, CancellationToken cancellationToken) =>
             _context.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.IdCliente == idCliente && c.Activo, cancellationToken);

@@ -34,7 +34,7 @@
                         {
                             <a asp-action="Edit" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-secondary">Editar</a>
                         }
-                        @if (!f.TienePagos)
+                        @if (!f.TienePagos && !f.TieneUnidades)
                         {
                             <form asp-action="Delete" asp-route-id="@f.IdFactura" method="post" class="d-inline" data-confirmacion="¿Desea eliminar esta factura?">
                                 @Html.AntiForgeryToken()<button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>

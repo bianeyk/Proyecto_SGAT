@@ -39,6 +39,17 @@ public sealed class InventarioRepository(ApplicationDbContext context) : IInvent
         }
     }
 
+    public async Task<IReadOnlyList<UnidadDisponibleDto>> DisponiblesAsync(int idProducto, CancellationToken cancellationToken) =>
+        await context.LotesProducto.AsNoTracking()
+            .Where(l => l.IdProducto == idProducto && l.Producto.Activo && l.EsIndividualizado && l.Estado == EstadoLoteProductoEnum.DISPONIBLE
+                && l.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL && l.Custodia == CustodiaLoteProductoEnum.LOCAL)
+            .OrderBy(l => l.FechaIngreso).ThenBy(l => l.IdLoteProducto)
+            .Select(l => new UnidadDisponibleDto(l.IdLoteProducto, l.Serial!, l.SerialFabricante)).ToListAsync(cancellationToken);
+
+    public Task<int?> FacturaDeOperacionAsync(Guid operacion, CancellationToken cancellationToken) =>
+        context.MovimientosInventario.AsNoTracking().Where(m => m.IdOperacion == operacion && m.FacturaDetalle != null)
+            .Select(m => (int?)m.FacturaDetalle!.IdFactura).FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<DetalleCompraDto>> DetallesCompraAsync(
         IReadOnlyCollection<int> detalles, CancellationToken cancellationToken) =>
         await context.CompraDetalles.AsNoTracking().Where(d => detalles.Contains(d.IdCompraDetalle))

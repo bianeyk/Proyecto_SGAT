@@ -9,6 +9,9 @@ public interface IInventarioRepository
     Task<IReadOnlyList<Producto>> CargarProductosAsync(IReadOnlyCollection<int> productos, CancellationToken cancellationToken);
     Task<IReadOnlyList<LoteProducto>> CargarUnidadesAsync(IReadOnlyCollection<int> unidades, CancellationToken cancellationToken);
     Task<SaldoUnidadesDto> ContarUnidadesAsync(int idProducto, CancellationToken cancellationToken);
+    // De la más antigua a la más nueva.
+    Task<IReadOnlyList<UnidadDisponibleDto>> DisponiblesAsync(int idProducto, CancellationToken cancellationToken);
+    Task<int?> FacturaDeOperacionAsync(Guid operacion, CancellationToken cancellationToken);
     Task<IReadOnlyList<DetalleCompraDto>> DetallesCompraAsync(IReadOnlyCollection<int> detalles, CancellationToken cancellationToken);
     // La última reserva de cada unidad.
     Task<IReadOnlyList<ReservaUnidadDto>> ReservasDeAsync(IReadOnlyCollection<int> unidades, CancellationToken cancellationToken);

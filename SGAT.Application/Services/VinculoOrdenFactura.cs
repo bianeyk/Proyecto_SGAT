@@ -27,7 +27,9 @@ public sealed class VinculoOrdenFactura(
                 "La orden de esta factura ya tiene su cierre administrativo. La factura no se puede cambiar.");
     }
 
-    public Task GuardarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,
+    public Task TomarNumeracionAsync() => bloqueos.TomarAsync(BloqueoOrden.NumeracionFacturas);
+
+    public Task GuardarAsync(int idOrden, FacturaLeidaDto leida, Func<string> nota, string usuario,
         Func<Task> guardar, CancellationToken cancellationToken) =>
         EnTransaccionAsync(idOrden, nota, usuario, guardar, async () =>
         {
@@ -46,13 +48,13 @@ public sealed class VinculoOrdenFactura(
 
     public Task RetirarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,
         Func<Task> guardar, CancellationToken cancellationToken) =>
-        EnTransaccionAsync(idOrden, nota, usuario, guardar, async () =>
+        EnTransaccionAsync(idOrden, () => nota, usuario, guardar, async () =>
         {
             await ExigirAbiertaAsync(idOrden, cancellationToken);
             await ComprobarFacturaAsync(leida, idOrden, cancellationToken);
         }, cancellationToken);
 
-    private async Task EnTransaccionAsync(int idOrden, string nota, string usuario,
+    private async Task EnTransaccionAsync(int idOrden, Func<string> nota, string usuario,
         Func<Task> guardar, Func<Task> comprobar, CancellationToken cancellationToken)
     {
         await using var transaccion = await transacciones.BeginTransactionAsync();
@@ -60,7 +62,7 @@ public sealed class VinculoOrdenFactura(
         await comprobar();
         await guardar();
         var ahora = await fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken);
-        await ordenes.AnotarAsync(idOrden, nota, usuario, ahora, cancellationToken);
+        await ordenes.AnotarAsync(idOrden, nota(), usuario, ahora, cancellationToken);
         await transaccion.CommitAsync();
     }
 

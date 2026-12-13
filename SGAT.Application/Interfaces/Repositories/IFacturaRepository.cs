@@ -16,8 +16,6 @@ namespace SGAT.Application.Interfaces.Repositories
         Task<IReadOnlyList<Factura>> GetTodasConDetallesAsync(CancellationToken cancellationToken);
         Task<IReadOnlyList<Cliente>> GetClientesActivosAsync(CancellationToken cancellationToken);
         Task<IReadOnlyList<Producto>> GetProductosActivosAsync(CancellationToken cancellationToken);
-        // Productos controlados por unidades, que la factura todavía no sabe descontar.
-        Task<bool> TienenUnidadesAsync(IReadOnlyCollection<int> productos, CancellationToken cancellationToken);
         Task<Cliente?> GetClienteActivoAsync(int idCliente, CancellationToken cancellationToken);
         // La base no borra en cascada: las líneas se retiran antes de reemplazarlas o de eliminar la factura.
         void RetirarDetalles(Factura factura);

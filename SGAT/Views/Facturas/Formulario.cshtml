@@ -5,6 +5,7 @@
     <form asp-action="@(editar ? "Edit" : "Create")" asp-route-id="@Model.IdFactura" method="post">
         @Html.AntiForgeryToken()
         <input asp-for="IdFactura" type="hidden" />
+        <input asp-for="Operacion" type="hidden" />
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
         <div class="row g-3">
             <div class="col-md-5"><label asp-for="IdCliente" class="form-label">Cliente</label>
@@ -40,16 +41,18 @@
             <div class="col-md-3"><label asp-for="GarantiaDias" class="form-label">Garantía (días)</label><input asp-for="GarantiaDias" class="form-control" /></div>
         </div>
         <hr /><h4>Detalle</h4>
+        <p class="small text-muted">Un producto sale del inventario y se elige del catálogo. Lo que no esté en el catálogo se cobra como servicio.</p>
         <div id="lineas">
         @for (var i = 0; i < Model.Detalles.Count; i++) {
-            <div class="row g-2 mb-2 linea">
+            <div class="row g-2 mb-2 linea" data-elegidas="@string.Join(",", Model.Detalles[i].Unidades)">
                 <div class="col-md-2"><select name="Detalles[@i].Tipo" class="form-select"><option value="PRODUCTO">Producto</option><option value="SERVICIO" selected="@(Model.Detalles[i].Tipo == "SERVICIO")">Servicio</option></select></div>
                 <div class="col-md-3">
                     <select name="Detalles[@i].IdProducto" class="form-select">
-                        <option value="">Producto (opcional)</option>
+                        <option value="">Elige el producto</option>
                         @foreach (var p in Model.Productos)
                         {
-                            <option value="@p.IdProducto" selected="@(p.IdProducto == Model.Detalles[i].IdProducto)">@p.Nombre</option>
+                            <option value="@p.IdProducto" data-nombre="@p.Nombre"
+                                    data-precio="@((p.PrecioDescuento ?? p.PrecioVenta).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))" selected="@(p.IdProducto == Model.Detalles[i].IdProducto)">@p.Nombre</option>
                         }
                     </select>
                 </div>
@@ -57,6 +60,12 @@
                 <div class="col-md-1"><input name="Detalles[@i].Cantidad" value="@Model.Detalles[i].Cantidad" type="number" min="1" class="form-control cantidad" placeholder="Cant." required /></div>
                 <div class="col-md-2"><input name="Detalles[@i].PrecioUnitario" value="@Model.Detalles[i].PrecioUnitario" type="number" min="0" step=".01" class="form-control precio" placeholder="Precio unitario" required /></div>
                 <div class="col-md-1"><button type="button" class="btn btn-outline-danger quitar">×</button></div>
+                <div class="col-12 d-none unidades">
+                    <label class="form-label small mb-1">Unidades que entregas (opcional). Si no eliges, SGAT toma las más antiguas.
+                        <select name="Detalles[@i].Unidades" multiple size="4" class="form-select form-select-sm"></select>
+                    </label>
+                    <span class="small text-muted" data-disponibles></span>
+                </div>
                 <input type="hidden" name="Detalles[@i].CodigoUnidadMedida" value="@Model.Detalles[i].CodigoUnidadMedida" />
                 <input type="hidden" name="Detalles[@i].CodigoEstandar" value="@Model.Detalles[i].CodigoEstandar" />
                 <input type="hidden" name="Detalles[@i].CodigoImpuesto" value="@Model.Detalles[i].CodigoImpuesto" />
@@ -122,6 +131,14 @@
             </div>
           </div>
         </div>
+        @if (!editar)
+        {
+            <div class="form-check mb-3 d-none" id="opcionEntregar">
+                <input asp-for="EntregarAhora" class="form-check-input" />
+                <label asp-for="EntregarAhora" class="form-check-label"></label>
+                <div class="form-text">Al entregar, salen del inventario y la factura ya no se puede anular. Si no, quedan reservados.</div>
+            </div>
+        }
         <button class="btn btn-primary">Guardar factura</button>
         <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
     </form>
@@ -130,4 +147,5 @@
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/factura-formulario.js" asp-append-version="true"></script>
     <script src="~/js/factura-orden.js" asp-append-version="true"></script>
+    <script src="~/js/factura-productos.js" asp-append-version="true"></script>
 }
