@@ -2,6 +2,7 @@ using SGAT.Application.DTOs.Inventario;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Application.Interfaces.Transactions;
+using SGAT.Application.Services.Garantias;
 using SGAT.Domain.Entities;
 using SGAT.SGAT.Domain.Enums;
 
@@ -72,9 +73,24 @@ public sealed class VentaUnidades(
         var reservadas = Reservadas(factura);
         if (reservadas.Count == 0)
             throw new InvalidOperationException("La factura no tiene productos por entregar.");
+        IniciarGarantias(factura, reservadas);
         await escritor.AplicarAsync(OperacionInventario.EntregarVenta, Unidades(reservadas),
             new(Guid.NewGuid(), usuario, $"Entrega de la factura {factura.NumeroFactura}"), cancellationToken);
         await transaccion.CommitAsync();
+    }
+
+    // Una garantía por unidad, desde la entrega y con los días de la factura (RF-FAC-07). Se guarda con la entrega:
+    // como una unidad entregada ya no está reservada, repetirla no crea otra.
+    private static void IniciarGarantias(Factura factura, IEnumerable<FacturaDetalle> entregadas)
+    {
+        if (factura.GarantiaDias <= 0) return;
+        var inicio = GestionGarantiasService.AhoraColombia();
+        foreach (var detalle in entregadas)
+            detalle.GarantiasCliente.Add(new GarantiaCliente
+            {
+                IdFacturaDetalle = detalle.IdFacturaDetalle, IdLoteProducto = detalle.IdLoteProducto,
+                FechaInicio = inicio, GarantiaDias = factura.GarantiaDias, Estado = EstadoGarantiaEnum.ACTIVA
+            });
     }
 
     private static bool EsProducto(FacturaDetalle detalle) => detalle.Tipo == "PRODUCTO";

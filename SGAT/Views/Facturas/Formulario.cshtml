@@ -38,7 +38,7 @@
             <div class="col-md-3"><label asp-for="FechaFactura" class="form-label">Fecha de factura</label><input asp-for="FechaFactura" class="form-control" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" /><span asp-validation-for="FechaFactura" class="text-danger"></span></div>
             <div class="col-md-2"><label asp-for="MetodoPago" class="form-label">Medio de pago local</label>
                 <select asp-for="MetodoPago" class="form-select"><option>EFECTIVO</option><option>TRANSFERENCIA</option><option>TARJETA</option><option>OTRO</option></select></div>
-            <div class="col-md-3"><label asp-for="GarantiaDias" class="form-label">Garantía (días)</label><input asp-for="GarantiaDias" class="form-control" /></div>
+            <div class="col-md-3"><label asp-for="GarantiaDias" class="form-label">Garantía (días)</label><input asp-for="GarantiaDias" class="form-control" aria-describedby="ayudaGarantia" /><small id="ayudaGarantia" class="form-text">Cubre cada producto desde su entrega. Con 0 no se registra garantía.</small></div>
         </div>
         <hr /><h4>Detalle</h4>
         <p class="small text-muted">Un producto sale del inventario y se elige del catálogo. Lo que no esté en el catálogo se cobra como servicio.</p>

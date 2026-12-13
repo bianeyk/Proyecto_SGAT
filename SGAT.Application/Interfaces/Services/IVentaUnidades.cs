@@ -15,6 +15,6 @@ public interface IVentaUnidades
     // Dentro de la transacción activa: devuelve al stock lo que la factura tenía reservado.
     Task LiberarAsync(Factura factura, string usuario, CancellationToken cancellationToken);
 
-    // La entrega es lo que descuenta el stock (RF-INV-08).
+    // La entrega es lo que descuenta el stock (RF-INV-08) y lo que inicia la garantía del cliente (RF-FAC-07).
     Task EntregarAsync(int idFactura, string usuario, CancellationToken cancellationToken);
 }

@@ -54,6 +54,8 @@ namespace SGAT.Infrastructure.Repositories
                     .ThenInclude(d => d.Producto)
                 .Include(f => f.Detalles)
                     .ThenInclude(d => d.LoteProducto)
+                .Include(f => f.Detalles)
+                    .ThenInclude(d => d.GarantiasCliente)
                 .Include(f => f.PagosCartera)
                 .FirstOrDefaultAsync(f => f.IdFactura == id);
         }

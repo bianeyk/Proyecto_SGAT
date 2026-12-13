@@ -512,7 +512,8 @@ public sealed class FacturaService(
 
     private static FacturaDto Mapear(Factura factura) => new()
     {
-        TieneUnidades = TieneUnidades(factura), PorEntregar = PorEntregar(factura),
+        TieneUnidades = TieneUnidades(factura), TieneGarantias = factura.Detalles.Any(d => d.GarantiasCliente.Count > 0),
+        PorEntregar = PorEntregar(factura),
         EsperaValidacion = factura.FacturaElectronicaSolicitada && !EsValidada(factura),
         IdFactura = factura.IdFactura, NumeroFactura = factura.NumeroFactura, GarantiaDias = factura.GarantiaDias,
         TienePagos = factura.PagosCartera.Count > 0,
