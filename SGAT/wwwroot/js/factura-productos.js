@@ -18,6 +18,8 @@
         const producto = campo(linea, "IdProducto");
         producto.required = esProducto;
         producto.disabled = !esProducto;
+        // Un servicio sí puede ir sin costo.
+        campo(linea, "PrecioUnitario").min = esProducto ? "0.01" : "0";
         if (!esProducto) producto.value = "";
         if (!producto.value) {
             campo(linea, "Unidades").replaceChildren();

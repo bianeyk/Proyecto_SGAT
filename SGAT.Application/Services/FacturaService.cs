@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using SGAT.Application.DTOs;
 using SGAT.Application.DTOs.Factura;
 using SGAT.Application.DTOs.Inventario;
 using SGAT.Application.Interfaces.Repositories;
@@ -456,6 +457,9 @@ public sealed class FacturaService(
         if (dto.Detalles.Where(EsProducto).GroupBy(d => d.IdProducto)
             .Any(g => g.Sum(d => (long)d.Cantidad) > Inventario.EscritorInventario.MaximoPorLinea))
             throw new ArgumentException($"Cada producto admite máximo {Inventario.EscritorInventario.MaximoPorLinea} unidades por factura.");
+        // La base guarda dos decimales: un 0,001 pasaría como mayor que cero y quedaría en cero.
+        if (dto.Detalles.Any(d => !ImporteAttribute.EsImporte(d.PrecioUnitario)) || decimal.Round(dto.AbonoInicial, 2) != dto.AbonoInicial)
+            throw new ArgumentException("Los precios y el abono admiten máximo dos decimales.");
         if (dto.AbonoInicial < 0) throw new ArgumentException("El abono inicial no puede ser negativo.");
         if (!dto.FacturaElectronica) return;
         if (string.IsNullOrWhiteSpace(dto.CodigoMunicipioCliente) ||
@@ -483,6 +487,8 @@ public sealed class FacturaService(
         }
         if (detalle.IdProducto is null or <= 0)
             throw new ArgumentException("Elige el producto del catálogo en cada línea de tipo Producto. Lo que no esté en el catálogo va como Servicio.");
+        if (detalle.PrecioUnitario <= 0)
+            throw new ArgumentException("El precio de cada producto debe ser mayor que cero.");
         if (detalle.Unidades.Count > detalle.Cantidad || detalle.Unidades.Distinct().Count() != detalle.Unidades.Count)
             throw new ArgumentException("Elegiste más unidades que la cantidad, o alguna repetida.");
     }
