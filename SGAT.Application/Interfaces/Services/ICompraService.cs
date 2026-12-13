@@ -10,5 +10,6 @@ public interface ICompraService
     Task<IReadOnlyList<OpcionCompraDto>> ProveedoresAsync(bool soloActivos, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<OpcionCompraDto>> ProductosAsync(CancellationToken cancellationToken = default);
     // Registra la compra y recibe sus unidades en un solo paso. Devuelve su número.
+    Task AnularAsync(AnularCompraDto dto, string idUsuario, CancellationToken cancellationToken = default);
     Task<int> RegistrarAsync(RegistrarCompraDto dto, string idUsuario, CancellationToken cancellationToken = default);
 }

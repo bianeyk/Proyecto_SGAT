@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Application.Services.Inventario;
+using SGAT.Domain.Constants;
 using SGAT.Web.ViewModels.Compra;
 
 namespace SGAT.Web.Controllers;
@@ -50,6 +51,31 @@ public sealed class ComprasController(ICompraService compras) : Controller
             ModelState.AddModelError("", ex.Message);
             return View(await CargarAsync(vm));
         }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = RolesSistema.Administrador)]
+    public async Task<IActionResult> Anular(int id, Guid operacion, string motivo)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Escribe el motivo de la anulación.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        try
+        {
+            await compras.AnularAsync(new(id, operacion, motivo),
+                User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", HttpContext.RequestAborted);
+            TempData["Success"] = "Compra anulada. Sus unidades salieron del inventario.";
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            TempData["Error"] = ex.Message;
+        }
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     private async Task<CompraFormularioViewModel> CargarAsync(CompraFormularioViewModel vm)

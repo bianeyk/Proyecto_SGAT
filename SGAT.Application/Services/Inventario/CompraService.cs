@@ -10,7 +10,7 @@ using SGAT.Domain.Entities;
 
 namespace SGAT.Application.Services.Inventario;
 
-public sealed class CompraService(
+public sealed partial class CompraService(
     ICompraRepository compras, IEscritorInventario inventario, ITransactionManager transacciones,
     IAppLockManager bloqueos, IFechaServidorService fechaServidor) : ICompraService
 {
@@ -19,6 +19,7 @@ public sealed class CompraService(
     private const int MaximoUnidades = 1000;
     private const int AntiguedadMaximaAnios = 5;
     private const int LongitudDocumento = 100;
+    private const int LongitudMotivo = 180;
 
     public Task<PagedResult<CompraResumenDto>> ConsultarAsync(
         FiltroComprasDto filtro, CancellationToken cancellationToken = default) =>

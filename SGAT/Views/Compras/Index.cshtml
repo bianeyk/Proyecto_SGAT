@@ -59,7 +59,7 @@
                 @foreach (var c in Model.Resultado.Items)
                 {
                     <tr>
-                        <td><a asp-action="Details" asp-route-id="@c.IdCompra">Compra @c.IdCompra</a></td>
+                        <td><a asp-action="Details" asp-route-id="@c.IdCompra">Compra @c.IdCompra</a>@(c.Anulada ? " (anulada)" : "")</td>
                         <td class="text-nowrap">@c.Fecha.ToString("dd/MM/yyyy")</td>
                         <td class="text-break">@c.Proveedor</td>
                         <td class="text-break">@c.Documento</td>

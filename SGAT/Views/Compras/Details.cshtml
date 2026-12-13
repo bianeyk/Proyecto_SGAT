@@ -1,3 +1,5 @@
+@using SGAT.Domain.Constants
+@using SGAT.Web.ViewModels.Inventario
 @model SGAT.Application.DTOs.Compras.CompraDetalleDto
 @{ ViewData["Title"] = $"Compra {Model.IdCompra}"; }
 
@@ -10,7 +12,17 @@
     {
         <div class="alert alert-success sg-alerta" role="status">@exito</div>
     }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger sg-alerta" role="alert">@error</div>
+    }
     <h1 class="sg-titulo">Compra @Model.IdCompra</h1>
+    @if (Model.Anulacion is { } anulacion)
+    {
+        <div class="alert alert-warning sg-alerta text-break" role="status">
+            Anulada el @anulacion.Fecha.ToString("dd/MM/yyyy HH:mm") por @anulacion.Usuario. @anulacion.Motivo
+        </div>
+    }
     <dl class="row mt-3">
         <dt class="col-sm-3">Proveedor</dt><dd class="col-sm-9 text-break">@Model.Proveedor</dd>
         <dt class="col-sm-3">Documento</dt><dd class="col-sm-9 text-break">@Model.Documento</dd>
@@ -37,9 +49,9 @@
                         @foreach (var u in linea.Unidades)
                         {
                             <tr>
-                                <td><code>@u.Serial</code></td>
+                                <td><a asp-controller="Unidades" asp-action="Details" asp-route-id="@u.IdLoteProducto"><code>@u.Serial</code></a></td>
                                 <td class="text-break">@(u.SerialFabricante ?? "Sin dato")</td>
-                                <td>@u.Estado</td>
+                                <td>@(u.Estado?.Nombre() ?? "Sin dato")</td>
                                 <td>@u.FechaIngreso.ToString("dd/MM/yyyy")</td>
                                 <td>@(u.FinGarantia is { } fin ? $"Hasta {fin:dd/MM/yyyy}" : "Sin garantía")</td>
                             </tr>
@@ -49,6 +61,23 @@
                 </div>
             </details>
         </section>
+    }
+    @if (Model.AdmiteAnulacion && User.IsInRole(RolesSistema.Administrador))
+    {
+        <details class="sg-panel p-3 mb-3" id="anularCompra">
+            <summary class="fw-semibold">Anular esta compra</summary>
+            <form asp-action="Anular" asp-route-id="@Model.IdCompra" method="post" class="mt-3"
+                  data-confirmacion="¿Confirmas anular la compra @Model.IdCompra? Todas sus unidades salen del inventario.">
+                <p class="small text-muted">
+                    Úsalo si el proveedor, el costo o las cantidades quedaron mal. La compra se conserva y luego la registras de nuevo, con el mismo documento.
+                    Solo se puede mientras ninguna unidad se haya reservado, vendido o apartado.
+                </p>
+                <input type="hidden" name="operacion" value="@Guid.NewGuid()" />
+                <label for="motivoAnular" class="form-label">Motivo</label>
+                <input id="motivoAnular" name="motivo" class="form-control mb-3" required maxlength="180" autocomplete="off" />
+                <button type="submit" class="btn btn-outline-danger">Anular compra</button>
+            </form>
+        </details>
     }
     <a asp-action="Index" class="btn btn-secondary">Volver</a>
 </div>
