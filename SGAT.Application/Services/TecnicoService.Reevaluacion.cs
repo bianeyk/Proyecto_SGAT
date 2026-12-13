@@ -63,15 +63,14 @@ public partial class TecnicoService
         return $"Reevaluación. Resultado anterior: {orden.EstadoOrden.Texto()}{cierre}.{custodia} Motivo: {motivo}";
     }
 
-    // Deja la orden como antes de terminar. El diagnóstico escrito se conserva como punto de partida.
+    // Deja la orden sin resultado. El diagnóstico y los costos se conservan: el total lo escribe el técnico
+    // y puede incluir trabajo o repuestos reales. El nuevo resultado lo confirma o lo cambia.
     private static void RetirarResultado(OrdenServicio orden)
     {
         var diagnostico = orden.DiagnosticoTecnico!;
         diagnostico.SolucionAplicada = null;
         diagnostico.FechaFinalizacion = null;
-        diagnostico.CostoTotalEstimado = diagnostico.CostoManoDeObra;
         orden.FechaCierre = null;
-        orden.CostoTotal = 0;
     }
 
     private async Task<IReadOnlyList<ResultadoAnteriorDto>> ObtenerResultadosAsync(

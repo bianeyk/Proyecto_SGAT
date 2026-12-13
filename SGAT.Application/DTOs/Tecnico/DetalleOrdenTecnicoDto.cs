@@ -15,6 +15,8 @@ namespace SGAT.Application.DTOs.Tecnico
         public bool AdmiteReevaluacion { get; set; }
         // Por qué una orden terminada y sin entregar no se puede reevaluar.
         public string? ImpedimentoReevaluacion { get; set; }
+        // Costo del resultado anterior, mientras la reevaluación no tenga uno nuevo.
+        public decimal? CostoPorConfirmar { get; set; }
         public EstadoOrden Progreso { get; set; }
         public IReadOnlyList<EstadoOrden> AvancesPermitidos { get; set; } = [];
         public string Prioridad { get; set; } = string.Empty;

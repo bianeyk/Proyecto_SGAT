@@ -681,6 +681,16 @@
 
                             </div>
 
+                            @if (Model.CostoPorConfirmar is { } costoAnterior)
+                            {
+                                <div class="col-12">
+                                    <div class="alert alert-warning small mb-0">
+                                        Costo total: <strong>$ @costoAnterior.ToString("N2")</strong>, pendiente de confirmación.
+                                        Es el del resultado anterior. Se confirma o se cambia al registrar el nuevo resultado.
+                                    </div>
+                                </div>
+                            }
+
                             <div class="col-12 small text-muted border-top pt-2">
 
                                 <div class="d-flex flex-wrap gap-3">
@@ -738,7 +748,8 @@
                                 <input name="Version" type="hidden" value="@Model.Version" />
                                 <label for="motivoReevaluacion" class="form-label fw-semibold">Motivo <span class="text-danger">*</span></label>
                                 <textarea name="motivo" id="motivoReevaluacion" class="form-control mb-2" rows="2" maxlength="500" required></textarea>
-                                <p class="small text-muted">La orden vuelve a diagnóstico. El resultado, el cierre técnico y el costo anteriores quedan guardados.
+                                <p class="small text-muted">La orden vuelve a diagnóstico. El resultado y el cierre técnico anteriores quedan guardados.
+                                    El costo se conserva, pendiente de que lo confirmes con el nuevo resultado.
                                     El motivo queda en el historial: no escribas importes.
                                     Si el cliente ya tiene una factura o un pago por esta orden, consulta antes con el Gerente.</p>
                                 <button type="submit" class="btn btn-outline-warning text-dark fw-semibold">Volver a diagnóstico</button>

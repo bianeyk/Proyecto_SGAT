@@ -20,6 +20,7 @@ namespace SGAT.Application.Interfaces.Repositories
         Task<bool> TieneMovimientosAsync(int id, CancellationToken cancellationToken);
         Task<OrdenActivaDto?> OrdenActivaAsync(int idEquipo, CancellationToken cancellationToken);
         Task<DatosCierreOrdenDto> DatosCierreAsync(int id, CancellationToken cancellationToken);
+        Task<bool> TieneRegistroTallerAsync(int id, string evento, CancellationToken cancellationToken);
         Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken);
         Task<IReadOnlyList<OpcionTecnicoDto>> TecnicosAsync(CancellationToken cancellationToken);
         // Registra el cambio y renueva la versión de la orden, para que falle un avance técnico simultáneo.

@@ -129,6 +129,9 @@ namespace SGAT.Application.Services
                 Version = Convert.ToBase64String(orden.Version),
                 AdmiteLiberacion = ImpedimentoLiberar(orden, intervencion) is null,
                 AdmiteReevaluacion = impedimentoReevaluar is null,
+                CostoPorConfirmar = await EstaEnReevaluacionAsync(orden, cancellationToken)
+                    ? orden.CostoTotal
+                    : null,
                 ImpedimentoReevaluacion = TerminadaSinEntregar(orden) ? impedimentoReevaluar : null,
                 NumeroOrden = orden.Codigo,
                 Estado = ObtenerNombreEstado(orden),
@@ -385,8 +388,12 @@ namespace SGAT.Application.Services
                 diagnostico.CostoManoDeObra =
                     dto.CostoManoDeObra;
 
-                diagnostico.CostoTotalEstimado =
-                    dto.CostoManoDeObra;
+                // En una reevaluación se conserva hasta el nuevo resultado.
+                if (!await EstaEnReevaluacionAsync(orden, cancellationToken))
+                {
+                    diagnostico.CostoTotalEstimado =
+                        dto.CostoManoDeObra;
+                }
             }
 
             orden.Diagnostico = dto.DiagnosticoDetallado;
@@ -499,6 +506,9 @@ namespace SGAT.Application.Services
 
             var nota = NotaResultado(orden.EstadoOrden, dto);
 
+            var cambioCosto = await ConfirmarCostoAsync(
+                orden, dto, actorId, ahora, cancellationToken);
+
             var diagnostico = orden.DiagnosticoTecnico;
 
             diagnostico.SolucionAplicada =
@@ -531,7 +541,7 @@ namespace SGAT.Application.Services
 
             if (!EsGarantia(orden))
             {
-                nota = CostoEnHistorial.Agregar(nota, dto.CostoFinal);
+                nota = CostoEnHistorial.Agregar(nota, dto.CostoFinal) + cambioCosto;
             }
 
             await RegistrarSeguimientoAsync(

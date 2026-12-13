@@ -18,5 +18,9 @@ namespace SGAT.Application.DTOs.Tecnico
 
         [Range(0, 99999999.99, ErrorMessage = "El costo final debe ser mayor o igual a 0.")]
         public decimal CostoFinal { get; set; }
+
+        // Solo tras una reevaluación: el costo que se le mostró al técnico y su confirmación si no lo cambia.
+        public decimal? CostoAnterior { get; set; }
+        public bool CostoConfirmado { get; set; }
     }
 }

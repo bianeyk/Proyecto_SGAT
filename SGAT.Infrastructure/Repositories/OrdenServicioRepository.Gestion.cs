@@ -123,6 +123,9 @@ public partial class OrdenServicioRepository
         return new(reservas, garantia, facturas);
     }
 
+    public Task<bool> TieneRegistroTallerAsync(int id, string evento, CancellationToken cancellationToken) =>
+        _context.Auditorias.AsNoTracking().DelTaller(id, evento).AnyAsync(cancellationToken);
+
     public Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken) =>
         _dbSet.EsVigenteAsync(orden, cancellationToken);
 

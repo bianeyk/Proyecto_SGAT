@@ -28,6 +28,8 @@ namespace SGAT.Application.DTOs.OrdenServicio
         public string Estado { get; set; } = string.Empty;
         public string Prioridad { get; set; } = string.Empty;
         public decimal CostoTotal { get; set; } 
+        // La orden se está reevaluando: el costo es el del resultado anterior.
+        public bool CostoPorConfirmar { get; set; }
         public decimal Abono { get; set; } 
         public DateTime FechaIngreso { get; set; } 
         public DateTime? FechaPrometida { get; set; } 

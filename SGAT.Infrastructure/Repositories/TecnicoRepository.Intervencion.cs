@@ -37,6 +37,9 @@ public partial class TecnicoRepository
                 .OrderByDescending(h => h.IdHistorialServicio)
                 .Select(h => new AutoriaDiagnosticoDto(h.IdUsuario, h.CreatedAt)).FirstOrDefaultAsync(cancellationToken);
 
+    public Task<bool> TieneRegistroAsync(int ordenId, string evento, CancellationToken cancellationToken = default)
+        => Registros(ordenId, evento).AnyAsync(cancellationToken);
+
     public async Task<IReadOnlyList<RegistroTallerDto>> ConsultarRegistrosAsync(
         int ordenId, string evento, CancellationToken cancellationToken = default)
         => await Registros(ordenId, evento).OrderByDescending(a => a.IdAuditoria)
@@ -50,8 +53,7 @@ public partial class TecnicoRepository
             .ToDictionaryAsync(u => u.Id, u => u.NombreCompleto == "" ? u.UserName! : u.NombreCompleto, cancellationToken);
 
     private IQueryable<Auditoria> Registros(int ordenId, string evento) =>
-        _context.Auditorias.AsNoTracking().Where(a => a.Tabla == "OrdenesServicio" && a.Modulo == "Taller"
-            && a.RegistroId == ordenId && a.Observacion == evento);
+        _context.Auditorias.AsNoTracking().DelTaller(ordenId, evento);
 
     public void AddAuditoria(Auditoria registro) => _context.Auditorias.Add(registro);
 }

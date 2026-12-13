@@ -36,6 +36,8 @@ public sealed class OrdenServicioService(
             && orden.IdEstadoServicio is not (EstadosServicioSistema.Entregado or EstadosServicioSistema.Cancelado);
         orden.AdmiteReasignacion = orden.IdTecnico is not null && !orden.FechaEntrega.HasValue
             && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado && !EstadoAtencion.TieneResultado(orden.EstadoOrden);
+        orden.CostoPorConfirmar = orden.AdmiteEdicion && !EstadoAtencion.TieneResultado(orden.EstadoOrden)
+            && await repository.TieneRegistroTallerAsync(id, RegistroTaller.Reevaluacion, cancellationToken);
         if (orden is { FechaEntrega: not null, FechaCierreAdministrativo: null })
             orden.PendientesCierre = CierreAdministrativo.Pendientes(entregada: true,
                 orden.IdEstadoServicio == EstadosServicioSistema.Cancelado, orden.EstadoOrden, orden.CostoTotal,
@@ -55,6 +57,7 @@ public sealed class OrdenServicioService(
         orden.CostosVisibles = false;
         orden.AdmiteEdicion = false;
         orden.CostoTotal = 0;
+        orden.CostoPorConfirmar = false;
         orden.Abono = 0;
         orden.Historial = orden.Historial
             .Select(h => h with { Comentario = CostoEnHistorial.Quitar(h.Comentario) }).ToList();

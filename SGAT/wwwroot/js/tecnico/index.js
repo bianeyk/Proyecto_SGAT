@@ -45,6 +45,9 @@ document.addEventListener("DOMContentLoaded", function () {
             guardarFinalizacion();
         });
 
+    document.getElementById("finCosto")
+        ?.addEventListener("input", actualizarConfirmacionCosto);
+
     const tabla = document.getElementById("tablaOrdenes");
     tabla?.addEventListener("click", function (evento) {
         const boton = evento.target.closest("button[data-accion][data-orden-id]");
@@ -65,7 +68,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 abrirModalBitacora(id, numeroOrden);
                 break;
             case "finalizar":
-                abrirModalFinalizar(id, numeroOrden, boton.dataset.resultados);
+                abrirModalFinalizar(id, numeroOrden, boton);
                 break;
         }
     });
@@ -142,23 +145,28 @@ function limitarOpciones(select, permitidos) {
 
 // Parte de lo que ya está guardado, para que actualizar no borre el diagnóstico anterior.
 async function abrirModalDiagnostico(id, numOrden, boton) {
-    limpiarErrorEn("alertaTecnicoError");
     limpiarErrorEn("diagError");
+    const orden = await consultarOrden(id, boton);
+    if (!orden) return;
+    llenarModalDiagnostico(id, numOrden, orden);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalDiagnostico")).show();
+}
+
+// Devuelve la orden como está guardada, o null si no se pudo consultar.
+async function consultarOrden(id, boton) {
+    limpiarErrorEn("alertaTecnicoError");
     boton.disabled = true;
 
     try {
         const resp = await fetch(`/api/tecnico/ordenes/${id}`, { headers: { Accept: "application/json" } });
-        if (!resp.ok) {
-            mostrarErrorEn("alertaTecnicoError", await extraerMensajeError(resp));
-            return;
-        }
-        llenarModalDiagnostico(id, numOrden, await resp.json());
-        bootstrap.Modal.getOrCreateInstance(document.getElementById("modalDiagnostico")).show();
+        if (resp.ok) return await resp.json();
+        mostrarErrorEn("alertaTecnicoError", await extraerMensajeError(resp));
     } catch {
         mostrarErrorEn("alertaTecnicoError", "No fue posible conectar con el servidor. Inténtalo nuevamente.");
     } finally {
         boton.disabled = false;
     }
+    return null;
 }
 
 function llenarModalDiagnostico(id, numOrden, orden) {
@@ -309,22 +317,47 @@ async function guardarBitacora() {
     }
 }
 
-function abrirModalFinalizar(id, numOrden, resultados) {
+async function abrirModalFinalizar(id, numOrden, boton) {
     limpiarErrorEn("finError");
+    const orden = await consultarOrden(id, boton);
+    if (!orden) return;
     const campoResultado = document.getElementById("finResultado");
     const campoSolucion = document.getElementById("finSolucion");
     const campoCosto = document.getElementById("finCosto");
 
     document.getElementById("finOrdenId").value = id;
     document.getElementById("finNumOrden").value = numOrden;
-    limitarOpciones(campoResultado, resultados.split(",").map(Number));
+    limitarOpciones(campoResultado, boton.dataset.resultados.split(",").map(Number));
     campoResultado.value = "";
     campoResultado.classList.remove("is-invalid");
     campoSolucion.value = "";
     campoSolucion.classList.remove("is-invalid");
-    campoCosto.value = "";
     campoCosto.classList.remove("is-invalid");
+    prepararCostoAnterior(campoCosto, orden.costoPorConfirmar);
     bootstrap.Modal.getOrCreateInstance(document.getElementById("modalFinalizar")).show();
+}
+
+// Tras una reevaluación se propone el costo anterior. Sin cambios, hay que confirmarlo.
+function prepararCostoAnterior(campoCosto, anterior) {
+    const hayAnterior = anterior !== null;
+    campoCosto.value = hayAnterior ? anterior.toFixed(2) : "";
+    campoCosto.dataset.anterior = hayAnterior ? String(anterior) : "";
+    document.getElementById("finCostoAnteriorValor").textContent = hayAnterior
+        ? `$ ${anterior.toLocaleString("es-CO", { minimumFractionDigits: 2 })}` : "";
+    document.getElementById("finCostoAnterior").classList.toggle("d-none", !hayAnterior);
+    const confirmado = document.getElementById("finCostoConfirmado");
+    confirmado.checked = false;
+    confirmado.classList.remove("is-invalid");
+    actualizarConfirmacionCosto();
+}
+
+function costoSinCambios() {
+    const campo = document.getElementById("finCosto");
+    return Boolean(campo.dataset.anterior) && campo.value !== "" && Number(campo.value) === Number(campo.dataset.anterior);
+}
+
+function actualizarConfirmacionCosto() {
+    document.getElementById("finConfirmarCosto").classList.toggle("d-none", !costoSinCambios());
 }
 
 async function guardarFinalizacion() {
@@ -359,6 +392,14 @@ async function guardarFinalizacion() {
         return;
     }
 
+    const confirmado = document.getElementById("finCostoConfirmado");
+    const faltaConfirmar = costoSinCambios() && !confirmado.checked;
+    confirmado.classList.toggle("is-invalid", faltaConfirmar);
+    if (faltaConfirmar) {
+        confirmado.focus();
+        return;
+    }
+
     const boton = document.getElementById("btnGuardarFinalizacion");
     const textoOriginal = boton.textContent;
     boton.disabled = true;
@@ -369,7 +410,9 @@ async function guardarFinalizacion() {
             ordenId: ordenId,
             resultado: Number(campoResultado.value),
             solucionAplicada: solucion,
-            costoFinal: costo
+            costoFinal: costo,
+            costoAnterior: campoCosto.dataset.anterior ? Number(campoCosto.dataset.anterior) : null,
+            costoConfirmado: costoSinCambios() && confirmado.checked
         });
 
         if (resp.ok) {

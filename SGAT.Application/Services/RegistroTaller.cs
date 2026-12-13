@@ -33,6 +33,7 @@ internal static class RegistroTaller
     public static string Bloqueo(int idOrden) => $"taller:orden:{idOrden}";
     public const string NuevaVersion = "Versión de diagnóstico";
     public const string Reevaluacion = "Reevaluación";
+    public const string CostoReevaluado = "Costo tras la reevaluación";
 
     public static string? Detalle(string? valoresNuevos)
     {
