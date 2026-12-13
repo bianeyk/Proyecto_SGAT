@@ -870,7 +870,12 @@ namespace SGAT.Application.Services
             ConstruirHistorialUnificado(
                 OrdenServicio orden)
         {
+            // Cada avance se guarda en la bitácora y en el historial. Se muestra el del historial,
+            // que trae autor y estado, y de la bitácora solo lo que no esté allí.
             var notasBitacora = orden.Bitacoras
+                .Where(b => !orden.HistorialesServicio.Any(h =>
+                    h.Comentario == b.Nota &&
+                    (h.CreatedAt - b.FechaRegistro).Duration() < TimeSpan.FromSeconds(1)))
                 .Select(b => new BitacoraTecnicaItemDto
                 {
                     Id = b.Id,
@@ -898,11 +903,8 @@ namespace SGAT.Application.Services
 
             return notasBitacora
                 .Concat(notasHistorial)
-                .GroupBy(n => n.Nota)
-                .Select(g => g
-                    .OrderByDescending(x => x.FechaRegistro)
-                    .First())
-                .OrderByDescending(b => b.FechaRegistro)
+                .OrderByDescending(n => n.FechaRegistro)
+                .ThenByDescending(n => n.Id)
                 .ToList();
         }
     }
