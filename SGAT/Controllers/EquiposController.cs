@@ -13,11 +13,13 @@ public sealed class EquiposController(IEquipoService equipos, IClienteService cl
 {
     [HttpGet]
     [EnableRateLimiting("SearchPolicy")]
-    public async Task<IActionResult> Index(string? termino, int pagina = 1)
+    public async Task<IActionResult> Index(string? termino, int pagina = 1, bool? activo = null, string? estadoServicio = null)
     {
         ViewBag.Termino = termino;
         ViewBag.Pagina = Math.Clamp(pagina, 1, 1000);
-        try { return View(await equipos.ListarAsync(termino, pagina, HttpContext.RequestAborted)); }
+        ViewBag.Activo = activo;
+        ViewBag.EstadoServicio = estadoServicio;
+        try { return View(await equipos.ListarAsync(termino, activo, estadoServicio, pagina, HttpContext.RequestAborted)); }
         catch (ArgumentException ex) { return BadRequest(ex.Message); }
     }
 

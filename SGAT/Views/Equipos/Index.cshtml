@@ -3,7 +3,10 @@
     ViewData["Title"] = "Equipos";
     int pagina = ViewBag.Pagina;
     var termino = ViewBag.Termino as string;
-    var hayBusqueda = !string.IsNullOrWhiteSpace(termino);
+    bool? activo = ViewBag.Activo as bool?;
+    var estadoServicioSeleccionado = ViewBag.EstadoServicio as string;
+    var hayFiltros = !string.IsNullOrWhiteSpace(termino) || activo.HasValue ||
+        !string.IsNullOrWhiteSpace(estadoServicioSeleccionado);
     var totalPaginas = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / 25m));
 
     (string Clase, string Etiqueta) EstadoServicioBadge(string? estado) => estado?.ToUpperInvariant() switch
@@ -51,21 +54,46 @@
         </div>
     }
 
-    @if (Model.TotalCount > 0 || hayBusqueda)
+    @if (Model.TotalCount > 0 || hayFiltros)
     {
         <div class="sg-toolbar">
-            <form asp-action="Index" method="get" class="sg-buscador" role="search">
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <input type="search" name="termino" value="@termino" maxlength="100"
-                       aria-label="Buscar equipos"
-                       placeholder="Serial, modelo, marca, cliente o documento" />
-                @if (hayBusqueda)
-                {
-                    <a asp-action="Index" class="sg-limpiar" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
-                        <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
-                    </a>
-                }
-                <button type="submit" class="sg-buscar">Buscar</button>
+            <form asp-action="Index" method="get" class="w-100" role="search">
+                <div class="sg-buscador">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" name="termino" value="@termino" maxlength="100"
+                           aria-label="Buscar equipos"
+                           placeholder="Serial, modelo, marca, cliente o documento" />
+                    <button type="submit" class="sg-buscar">Buscar</button>
+                </div>
+                <div class="row g-2 mt-2">
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label for="filtroActivo" class="visually-hidden">Estado del equipo</label>
+                        <select id="filtroActivo" name="activo" class="form-select">
+                            <option value="" selected="@(!activo.HasValue)">Todos los equipos</option>
+                            <option value="true" selected="@(activo == true)">Activos</option>
+                            <option value="false" selected="@(activo == false)">Inactivos</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label for="filtroEstadoServicio" class="visually-hidden">Estado del servicio</label>
+                        <select id="filtroEstadoServicio" name="estadoServicio" class="form-select">
+                            <option value="" selected="@string.IsNullOrWhiteSpace(estadoServicioSeleccionado)">Todos los estados del servicio</option>
+                            <option value="RECIBIDO" selected="@(estadoServicioSeleccionado == "RECIBIDO")">Recibido</option>
+                            <option value="DIAGNOSTICO" selected="@(estadoServicioSeleccionado == "DIAGNOSTICO")">En diagnóstico</option>
+                            <option value="BODEGA" selected="@(estadoServicioSeleccionado == "BODEGA")">Esperando repuestos</option>
+                            <option value="EN_REPARACION" selected="@(estadoServicioSeleccionado == "EN_REPARACION")">En reparación</option>
+                            <option value="LISTO" selected="@(estadoServicioSeleccionado == "LISTO")">Listo / finalizado</option>
+                            <option value="ENTREGADO" selected="@(estadoServicioSeleccionado == "ENTREGADO")">Entregado</option>
+                            <option value="CANCELADO" selected="@(estadoServicioSeleccionado == "CANCELADO")">Cancelado</option>
+                        </select>
+                    </div>
+                    @if (hayFiltros)
+                    {
+                        <div class="col-12 col-lg-auto">
+                            <a asp-action="Index" class="btn btn-outline-secondary w-100">Limpiar filtros</a>
+                        </div>
+                    }
+                </div>
             </form>
         </div>
     }
@@ -74,12 +102,12 @@
     {
         <div class="sg-panel sg-vacio mt-3">
             <div class="sg-vacio-ico">
-                <i class="bi @(hayBusqueda ? "bi-search" : "bi-laptop")" aria-hidden="true"></i>
+                <i class="bi @(hayFiltros ? "bi-search" : "bi-laptop")" aria-hidden="true"></i>
             </div>
-            @if (hayBusqueda)
+            @if (hayFiltros)
             {
-                <h2>Sin resultados para "@termino"</h2>
-                <p>No se encontraron equipos que coincidan con el criterio de búsqueda.</p>
+                <h2>No hay equipos que coincidan con la búsqueda</h2>
+                <p>Prueba con otro término o modifica los filtros de estado.</p>
                 <a asp-action="Index" class="btn btn-outline-secondary">Ver todos los equipos</a>
             }
             else
@@ -161,7 +189,7 @@
                 @if (pagina > 1)
                 {
                     <li class="page-item">
-                        <a class="page-link" asp-action="Index" asp-route-termino="@termino" asp-route-pagina="@(pagina - 1)">
+                        <a class="page-link" asp-action="Index" asp-route-termino="@termino" asp-route-activo="@activo" asp-route-estadoServicio="@estadoServicioSeleccionado" asp-route-pagina="@(pagina - 1)">
                             <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
                         </a>
                     </li>
@@ -180,7 +208,7 @@
                 @if (pagina < 1000 && pagina < totalPaginas)
                 {
                     <li class="page-item">
-                        <a class="page-link" asp-action="Index" asp-route-termino="@termino" asp-route-pagina="@(pagina + 1)">
+                        <a class="page-link" asp-action="Index" asp-route-termino="@termino" asp-route-activo="@activo" asp-route-estadoServicio="@estadoServicioSeleccionado" asp-route-pagina="@(pagina + 1)">
                             Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>
                     </li>

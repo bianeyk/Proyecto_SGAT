@@ -158,10 +158,11 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
                 new EnviarCorreoFactusDto(email.Trim()),
                 HttpContext.RequestAborted);
 
-            TempData[respuesta.CodigoHttp is >= 200 and < 300 ? "Success" : "Error"] =
-                respuesta.CodigoHttp is >= 200 and < 300
-                    ? $"Factura enviada a {email.Trim()}."
-                    : "Factus no pudo enviar la factura. Revisa la respuesta de Factus.";
+            if (respuesta.CodigoHttp is >= 200 and < 300)
+                TempData["Success"] = $"Factura enviada a {email.Trim()}.";
+            else
+                TempData["Error"] = $"Factus rechazó el envío ({respuesta.CodigoHttp}): " +
+                    ObtenerMensajeFactus(respuesta.Contenido);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -169,6 +170,26 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
         }
 
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private static string ObtenerMensajeFactus(System.Text.Json.JsonElement contenido)
+    {
+        if (contenido.ValueKind == System.Text.Json.JsonValueKind.Object &&
+            contenido.TryGetProperty("message", out var mensaje) &&
+            mensaje.ValueKind == System.Text.Json.JsonValueKind.String)
+        {
+            var texto = mensaje.GetString()!;
+            if (contenido.TryGetProperty("data", out var datos) &&
+                datos.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                datos.TryGetProperty("errors", out var errores))
+                return $"{texto} Detalles: {errores}";
+
+            return texto;
+        }
+
+        return contenido.ValueKind == System.Text.Json.JsonValueKind.Undefined
+            ? "Factus no devolvió detalles."
+            : contenido.ToString();
     }
 
     private async Task<IActionResult> GuardarAsync(FacturaFormularioViewModel vm, bool crear)

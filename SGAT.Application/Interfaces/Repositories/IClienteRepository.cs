@@ -9,5 +9,6 @@ namespace SGAT.Application.Interfaces.Repositories
         Task<bool> NumDocExisteAsync(string numDoc);
         Task DesactivarEquiposAsync(int idCliente);
         Task<PagedResult<Cliente>> GetPageAsync(string? termino, int pagina, int tamanoPagina);
+        Task<PagedResult<Cliente>> GetPageAsync(global::SGAT.Application.DTOs.Cliente.FiltroClientesDto filtro, CancellationToken cancellationToken);
     }
 }

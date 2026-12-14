@@ -261,7 +261,11 @@ public sealed class FactusService(HttpClient cliente, IFactusTokenProvider prove
             if (solicitud.Method == HttpMethod.Delete && respuesta.Content.Headers.ContentLength == 0)
                 return new((int)respuesta.StatusCode, default);
 
-            var contenido = await respuesta.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+            var texto = await respuesta.Content.ReadAsStringAsync(cancellationToken);
+            if (string.IsNullOrWhiteSpace(texto))
+                return new((int)respuesta.StatusCode, default);
+
+            var contenido = JsonSerializer.Deserialize<JsonElement>(texto);
             return new((int)respuesta.StatusCode, contenido);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

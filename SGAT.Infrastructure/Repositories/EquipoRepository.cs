@@ -57,12 +57,20 @@ public sealed class EquipoRepository(ApplicationDbContext context) : GenericRepo
         _dbSet.AsNoTracking().Where(e => e.IdEquipo == id).Select(Proyeccion).SingleOrDefaultAsync();
 
     public async Task<PagedResult<EquipoListadoDto>> ListarAsync(string? termino, int pagina, CancellationToken ct)
+        => await ListarAsync(termino, null, null, pagina, ct);
+
+    public async Task<PagedResult<EquipoListadoDto>> ListarAsync(
+        string? termino, bool? activo, string? estadoServicio, int pagina, CancellationToken ct)
     {
         var query = _dbSet.AsNoTracking();
         if (termino is not null)
             query = query.Where(e => (e.Serial != null && e.Serial.StartsWith(termino)) ||
                 e.Modelo.StartsWith(termino) || e.Marca.Nombre.StartsWith(termino) ||
                 e.Cliente.Nombre.StartsWith(termino) || e.Cliente.NumDoc.StartsWith(termino));
+        if (activo.HasValue)
+            query = query.Where(e => e.Activo == activo.Value);
+        if (!string.IsNullOrEmpty(estadoServicio))
+            query = query.Where(e => e.EstadoServicio.Nombre == estadoServicio);
         return new PagedResult<EquipoListadoDto>
         {
             TotalCount = await query.CountAsync(ct),

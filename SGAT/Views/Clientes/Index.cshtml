@@ -6,6 +6,9 @@
     var clientesPagina = Model.ToList();
     var termino = ViewData["Termino"]?.ToString();
     var hayBusqueda = !string.IsNullOrWhiteSpace(termino);
+    var esColaborador = ViewData["EsColaborador"] as bool?;
+    var activo = ViewData["Activo"] as bool?;
+    var hayFiltros = hayBusqueda || esColaborador.HasValue || activo.HasValue;
     var total = ViewData["TotalRegistros"] is int totalRegistros
         ? totalRegistros
         : clientesPagina.Count;
@@ -71,7 +74,7 @@
         </div>
     }
 
-    @if (total > 0 || hayBusqueda)
+    @if (total > 0 || hayFiltros)
     {
         <div class="sg-stats mt-4">
             <div class="sg-stat sg-stat-destacado">
@@ -96,23 +99,16 @@
             </div>
         </div>
 
-        @if (clientesPagina.Count > 0)
+        @if (total > 0 || hayFiltros)
         {
             <div class="sg-panel sg-clientes-panel mt-3">
-                <div class="sg-clientes-tabs" role="group"
-                     aria-label="@(hayMultiplesPaginas ? "Filtrar clientes de esta página por estado" : "Filtrar por estado")"
-                     id="filtroEstado" data-tabla="tablaClientes">
-                    <button type="button" data-filtro="todos" aria-pressed="true">Todos <span class="sg-cuenta">@clientesPagina.Count</span></button>
-                    <button type="button" data-filtro="activo" aria-pressed="false">Activos <span class="sg-cuenta">@activosPagina</span></button>
-                    <button type="button" data-filtro="inactivo" aria-pressed="false">Inactivos <span class="sg-cuenta">@inactivosPagina</span></button>
-                </div>
                 <div class="sg-clientes-search">
-                    <form asp-action="Index" method="get" class="sg-buscador flex-grow-1" role="search">
+                    <form asp-action="Index" method="get" id="busquedaClientes" class="sg-buscador flex-grow-1" role="search">
                         <i class="bi bi-search" aria-hidden="true"></i>
                         <input type="search" name="termino" value="@termino" maxlength="100"
                                placeholder="Buscar por documento, nombre, correo o teléfono"
                                aria-label="Buscar clientes" />
-                        @if (hayBusqueda)
+                        @if (hayFiltros)
                         {
                             <a asp-action="Index" class="sg-limpiar" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
                                 <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
@@ -120,7 +116,25 @@
                         }
                         <button type="submit" class="sg-buscar">Buscar</button>
                     </form>
-                    <span class="sg-filter-badge"><i class="bi bi-funnel" aria-hidden="true"></i> Filtros <b>0</b></span>
+                    <span class="sg-filter-badge"><i class="bi bi-funnel" aria-hidden="true"></i> Filtros <b>@((esColaborador.HasValue ? 1 : 0) + (activo.HasValue ? 1 : 0))</b></span>
+                </div>
+                <div class="row g-3 px-3 pb-3">
+                    <div class="col-12 col-md-6">
+                        <label for="esColaborador" class="form-label">Colaborador</label>
+                        <select id="esColaborador" name="esColaborador" form="busquedaClientes" class="form-select">
+                            <option value="" selected="@(!esColaborador.HasValue)">Todos</option>
+                            <option value="true" selected="@(esColaborador == true)">Sí, es colaborador</option>
+                            <option value="false" selected="@(esColaborador == false)">No es colaborador</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="activo" class="form-label">Estado</label>
+                        <select id="activo" name="activo" form="busquedaClientes" class="form-select">
+                            <option value="" selected="@(!activo.HasValue)">Todos</option>
+                            <option value="true" selected="@(activo == true)">Activos</option>
+                            <option value="false" selected="@(activo == false)">Inactivos</option>
+                        </select>
+                    </div>
                 </div>
             </div>
         }
@@ -132,10 +146,10 @@
             <div class="sg-vacio-ico">
                 <i class="bi @(hayBusqueda ? "bi-search" : "bi-people")" aria-hidden="true"></i>
             </div>
-            @if (hayBusqueda)
+            @if (hayFiltros)
             {
-                <h2>Sin resultados para "@termino"</h2>
-                <p>Revisa que el documento o el nombre estén bien escritos, o prueba con otro dato.</p>
+                <h2>No hay clientes que coincidan con la búsqueda</h2>
+                <p>Prueba con otro dato o cambia los filtros de colaborador y estado.</p>
                 <a asp-action="Index" class="btn btn-outline-secondary">Ver todos los clientes</a>
             }
             else
@@ -246,6 +260,7 @@
                     else
                     {
                         <a class="clientes-pagina-boton" asp-action="Index" asp-route-termino="@termino"
+                           asp-route-esColaborador="@esColaborador" asp-route-activo="@activo"
                            asp-route-pagina="@(paginaActual - 1)" aria-label="Página anterior">
                             <i class="bi bi-chevron-left" aria-hidden="true"></i>
                         </a>
@@ -259,6 +274,7 @@
                     else
                     {
                         <a class="clientes-pagina-boton" asp-action="Index" asp-route-termino="@termino"
+                           asp-route-esColaborador="@esColaborador" asp-route-activo="@activo"
                            asp-route-pagina="@(paginaActual + 1)" aria-label="Página siguiente">
                             <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </a>

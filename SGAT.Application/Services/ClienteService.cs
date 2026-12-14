@@ -59,6 +59,18 @@ namespace SGAT.Application.Services
             };
         }
 
+        public async Task<PagedResult<ClienteDto>> GetPageAsync(FiltroClientesDto filtro, CancellationToken cancellationToken)
+        {
+            var result = await _clienteRepo.GetPageAsync(filtro, cancellationToken);
+            return new PagedResult<ClienteDto>
+            {
+                Items = result.Items.Select(MapToDto).ToList(),
+                TotalCount = result.TotalCount,
+                ActiveCount = result.ActiveCount,
+                InactiveCount = result.InactiveCount
+            };
+        }
+
         public async Task<ClienteDto> CrearAsync(CrearClienteDto dto, string idUsuarioCrea)
         {
             ArgumentNullException.ThrowIfNull(dto);

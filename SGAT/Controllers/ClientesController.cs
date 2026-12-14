@@ -27,7 +27,7 @@ namespace SGAT.Web.Controllers
         }
 
         [EnableRateLimiting(RateLimitPolicies.Search)]
-        public async Task<IActionResult> Index(string? termino, int pagina = 1)
+        public async Task<IActionResult> Index(string? termino, int pagina = 1, [FromQuery] FiltroClientesDto? filtro = null)
         {
             // Forzar límites de paginación para evitar descargas masivas.
             // La página se limita antes de enviarla al repositorio.
@@ -42,12 +42,16 @@ namespace SGAT.Web.Controllers
             if (termino?.Length > MaxLongitudBusqueda)
                 return BadRequest("El término de búsqueda no puede superar los 100 caracteres.");
 
-            var result = await _clienteService.GetPageAsync(
-                string.IsNullOrWhiteSpace(termino) ? null : termino,
-                pagina,
-                TamanoPagina);
+            filtro = (filtro ?? new FiltroClientesDto()) with
+            {
+                Termino = string.IsNullOrWhiteSpace(termino) ? null : termino,
+                Pagina = pagina, TamanoPagina = TamanoPagina
+            };
+            var result = await _clienteService.GetPageAsync(filtro, HttpContext.RequestAborted);
 
             ViewData["Termino"] = termino;
+            ViewData["EsColaborador"] = filtro.EsColaborador;
+            ViewData["Activo"] = filtro.Activo;
             ViewData["TotalRegistros"] = result.TotalCount;
             ViewData["TotalActivos"] = result.ActiveCount;
             ViewData["TotalInactivos"] = result.InactiveCount;
