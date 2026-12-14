@@ -24,9 +24,10 @@ internal static class SolicitudesGarantiaConsultas
             .Select(s => new SolicitudGarantiaResumenDto
             {
                 IdSolicitudGarantia = s.IdSolicitudGarantia, Codigo = s.Codigo, IdGarantiaCliente = s.IdGarantiaCliente,
-                Cliente = s.GarantiaCliente.FacturaDetalle.Factura.Cliente.Nombre,
-                Concepto = s.GarantiaCliente.LoteProducto != null && s.GarantiaCliente.FacturaDetalle.IdLoteProducto != s.GarantiaCliente.IdLoteProducto
-                    ? s.GarantiaCliente.LoteProducto.Producto.Nombre : s.GarantiaCliente.FacturaDetalle.Descripcion,
+                Cliente = s.FacturaDetalle.Factura.Cliente.Nombre,
+                Concepto = s.GarantiaCliente != null && s.GarantiaCliente.LoteProducto != null
+                    && s.FacturaDetalle.IdLoteProducto != s.GarantiaCliente.IdLoteProducto
+                    ? s.GarantiaCliente.LoteProducto.Producto.Nombre : s.FacturaDetalle.Descripcion,
                 Equipo = s.Equipo == null ? null : s.Equipo.Marca.Nombre + " " + s.Equipo.Modelo + " / " + s.Equipo.Serial,
                 Tecnico = s.Tecnico == null ? null : s.Tecnico.NombreCompleto, Estado = s.Estado, Decision = s.Decision,
                 FechaRecepcion = s.FechaRecepcion, FechaEntrega = s.FechaEntrega, FechaCierre = s.FechaCierre
@@ -42,12 +43,13 @@ internal static class SolicitudesGarantiaConsultas
         if (!string.IsNullOrWhiteSpace(filtro.Codigo))
             consulta = consulta.Where(s => s.Codigo.StartsWith(filtro.Codigo));
         if (!string.IsNullOrWhiteSpace(filtro.Cliente))
-            consulta = consulta.Where(s => s.GarantiaCliente.FacturaDetalle.Factura.Cliente.Nombre.StartsWith(filtro.Cliente));
+            consulta = consulta.Where(s => s.FacturaDetalle.Factura.Cliente.Nombre.StartsWith(filtro.Cliente));
         if (filtro.IdFactura is int factura)
-            consulta = consulta.Where(s => s.GarantiaCliente.FacturaDetalle.IdFactura == factura);
+            consulta = consulta.Where(s => s.FacturaDetalle.IdFactura == factura);
         if (!string.IsNullOrWhiteSpace(filtro.Serial))
             consulta = consulta.Where(s => (s.Equipo != null && s.Equipo.Serial == filtro.Serial)
-                || (s.GarantiaCliente.LoteProducto != null && s.GarantiaCliente.LoteProducto.Serial == filtro.Serial));
+                || (s.GarantiaCliente != null && s.GarantiaCliente.LoteProducto != null && s.GarantiaCliente.LoteProducto.Serial == filtro.Serial)
+                || (s.GarantiaCliente == null && s.FacturaDetalle.LoteProducto != null && s.FacturaDetalle.LoteProducto.Serial == filtro.Serial));
         return consulta;
     }
 
@@ -73,20 +75,23 @@ internal static class SolicitudesGarantiaConsultas
                 Resumen = new SolicitudGarantiaResumenDto
                 {
                     IdSolicitudGarantia = s.IdSolicitudGarantia, Codigo = s.Codigo, IdGarantiaCliente = s.IdGarantiaCliente,
-                    Cliente = s.GarantiaCliente.FacturaDetalle.Factura.Cliente.Nombre,
-                    Concepto = s.GarantiaCliente.LoteProducto != null && s.GarantiaCliente.FacturaDetalle.IdLoteProducto != s.GarantiaCliente.IdLoteProducto
-                    ? s.GarantiaCliente.LoteProducto.Producto.Nombre : s.GarantiaCliente.FacturaDetalle.Descripcion,
+                    Cliente = s.FacturaDetalle.Factura.Cliente.Nombre,
+                    Concepto = s.GarantiaCliente != null && s.GarantiaCliente.LoteProducto != null
+                    && s.FacturaDetalle.IdLoteProducto != s.GarantiaCliente.IdLoteProducto
+                    ? s.GarantiaCliente.LoteProducto.Producto.Nombre : s.FacturaDetalle.Descripcion,
                     Equipo = s.Equipo == null ? null : s.Equipo.Marca.Nombre + " " + s.Equipo.Modelo + " / " + s.Equipo.Serial,
                     Tecnico = s.Tecnico == null ? null : s.Tecnico.NombreCompleto, Estado = s.Estado, Decision = s.Decision,
                     FechaRecepcion = s.FechaRecepcion, FechaEntrega = s.FechaEntrega, FechaCierre = s.FechaCierre
                 },
                 IdEquipo = s.IdEquipo, IdOrdenServicio = s.IdOrdenServicio,
                 CodigoOrden = s.OrdenServicio == null ? null : s.OrdenServicio.Codigo,
-                IdFactura = s.GarantiaCliente.FacturaDetalle.IdFactura,
-                NumeroFactura = s.GarantiaCliente.FacturaDetalle.Factura.NumeroFactura,
-                TipoFacturado = s.GarantiaCliente.IdLoteProducto != null ? "PRODUCTO" : s.GarantiaCliente.FacturaDetalle.Tipo,
-                IdLoteProducto = s.GarantiaCliente.IdLoteProducto,
-                Serial = s.GarantiaCliente.LoteProducto == null ? null : s.GarantiaCliente.LoteProducto.Serial,
+                IdFactura = s.FacturaDetalle.IdFactura, IdFacturaDetalle = s.IdFacturaDetalle,
+                NumeroFactura = s.FacturaDetalle.Factura.NumeroFactura,
+                TipoFacturado = s.GarantiaCliente != null && s.GarantiaCliente.IdLoteProducto != null ? "PRODUCTO" : s.FacturaDetalle.Tipo,
+                IdLoteProducto = s.GarantiaCliente != null ? s.GarantiaCliente.IdLoteProducto : s.FacturaDetalle.IdLoteProducto,
+                Serial = s.GarantiaCliente != null
+                    ? s.GarantiaCliente.LoteProducto == null ? null : s.GarantiaCliente.LoteProducto.Serial
+                    : s.FacturaDetalle.LoteProducto == null ? null : s.FacturaDetalle.LoteProducto.Serial,
                 FallaReportada = s.FallaReportada, EstadoFisico = s.EstadoFisico, Accesorios = s.Accesorios,
                 RecibidaPor = s.UsuarioRecibe.NombreCompleto == "" ? s.UsuarioRecibe.UserName! : s.UsuarioRecibe.NombreCompleto,
                 IdTecnico = s.IdTecnico, FechaAsignacion = s.FechaAsignacion,

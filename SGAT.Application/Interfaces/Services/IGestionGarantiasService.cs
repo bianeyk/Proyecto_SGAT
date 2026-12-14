@@ -15,6 +15,9 @@ public interface IGestionGarantiasService
     Task RegistrarTransporteAgrupadoAsync(RegistrarTransporteAgrupadoDto transporte, CancellationToken cancellationToken = default);
 
     Task<int> RegistrarSolicitudAsync(RegistrarSolicitudGarantiaDto solicitud, CancellationToken cancellationToken = default);
+    Task<int> RegistrarSolicitudSinGarantiaAsync(RegistrarSolicitudSinGarantiaDto solicitud, CancellationToken cancellationToken = default);
+    // Solo el Administrador: da a la reclamación la garantía que faltaba, con su sustento.
+    Task ReconocerGarantiaAsync(int id, ReconocerGarantiaDto reconocimiento, CancellationToken cancellationToken = default);
     Task AsignarTecnicoAsync(int id, AsignarTecnicoGarantiaDto asignacion, CancellationToken cancellationToken = default);
     Task DecidirCoberturaAsync(int id, DecidirCoberturaGarantiaDto decision, CancellationToken cancellationToken = default);
     Task VincularOrdenAsync(int id, VincularOrdenGarantiaDto vinculo, CancellationToken cancellationToken = default);

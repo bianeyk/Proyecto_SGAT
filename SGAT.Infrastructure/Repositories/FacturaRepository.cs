@@ -66,9 +66,10 @@ namespace SGAT.Infrastructure.Repositories
                 .OrderBy(f => f.IdFactura).ToListAsync(cancellationToken);
 
         public Task<bool> TieneReclamacionesAsync(int id, CancellationToken cancellationToken) =>
-            _context.GarantiasCliente.AnyAsync(g => g.FacturaDetalle.IdFactura == id
-                && (_context.SolicitudesGarantia.Any(s => s.IdGarantiaCliente == g.IdGarantiaCliente)
-                    || _context.OrdenesServicio.Any(o => o.IdGarantiaCliente == g.IdGarantiaCliente)), cancellationToken);
+            _dbSet.AnyAsync(f => f.IdFactura == id
+                && (_context.SolicitudesGarantia.Any(s => s.FacturaDetalle.IdFactura == id)
+                    || _context.GarantiasCliente.Any(g => g.FacturaDetalle.IdFactura == id
+                        && _context.OrdenesServicio.Any(o => o.IdGarantiaCliente == g.IdGarantiaCliente))), cancellationToken);
 
         public Task<int> GarantiaDiasGuardadaAsync(int id, CancellationToken cancellationToken) =>
             _dbSet.AsNoTracking().Where(f => f.IdFactura == id).Select(f => f.GarantiaDias).SingleAsync(cancellationToken);

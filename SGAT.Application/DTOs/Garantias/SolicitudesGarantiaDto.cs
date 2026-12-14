@@ -4,14 +4,33 @@ using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Application.DTOs.Garantias;
 
-public sealed record RegistrarSolicitudGarantiaDto
+public abstract record RecepcionGarantiaDto
 {
     public Guid Operacion { get; init; }
-    [Range(1, int.MaxValue)] public int IdGarantiaCliente { get; init; }
     [Range(1, int.MaxValue)] public int? IdEquipo { get; init; }
     [Required, StringLength(1000)] public string FallaReportada { get; init; } = string.Empty;
     [Required, StringLength(500)] public string EstadoFisico { get; init; } = string.Empty;
     [StringLength(500)] public string? Accesorios { get; init; }
+}
+
+public sealed record RegistrarSolicitudGarantiaDto : RecepcionGarantiaDto
+{
+    [Range(1, int.MaxValue)] public int IdGarantiaCliente { get; init; }
+}
+
+// Lo facturado no tiene una garantía registrada: se recibe para evaluarlo.
+public sealed record RegistrarSolicitudSinGarantiaDto : RecepcionGarantiaDto
+{
+    [Range(1, int.MaxValue)] public int IdFactura { get; init; }
+    [Range(1, int.MaxValue)] public int IdFacturaDetalle { get; init; }
+}
+
+// La entrega y los días solo se piden si SGAT no los tiene.
+public sealed record ReconocerGarantiaDto : CambioVersionadoGarantiaDto
+{
+    public DateTime? FechaEntrega { get; init; }
+    [Range(1, 3650)] public int? GarantiaDias { get; init; }
+    [Required, StringLength(255)] public string Sustento { get; init; } = string.Empty;
 }
 
 public sealed record AsignarTecnicoGarantiaDto : CambioVersionadoGarantiaDto
@@ -51,7 +70,7 @@ public sealed record SolicitudGarantiaResumenDto
 {
     public int IdSolicitudGarantia { get; init; }
     public string Codigo { get; init; } = string.Empty;
-    public int IdGarantiaCliente { get; init; }
+    public int? IdGarantiaCliente { get; init; }
     public string Cliente { get; init; } = string.Empty;
     public string Concepto { get; init; } = string.Empty;
     public string? Equipo { get; init; }
@@ -70,6 +89,7 @@ public sealed record SolicitudGarantiaDetalleDto
     public int? IdOrdenServicio { get; init; }
     public string? CodigoOrden { get; init; }
     public int IdFactura { get; init; }
+    public int IdFacturaDetalle { get; init; }
     public string NumeroFactura { get; init; } = string.Empty;
     public string TipoFacturado { get; init; } = string.Empty;
     public int? IdLoteProducto { get; init; }

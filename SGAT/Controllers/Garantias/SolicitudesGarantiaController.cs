@@ -29,7 +29,8 @@ public sealed class SolicitudesGarantiaController(ConsultaGarantiasService consu
         var reemplazos = ficha.Solicitud is { IdLoteProducto: int lote, Resumen: { Decision: CoberturaGarantiaEnum.APROBADA, FechaEntrega: null } }
             ? await consulta.UnidadesParaReponerAsync(lote, ct, EstadoLoteProductoEnum.DISPONIBLE) : [];
         return View(new DetalleSolicitudViewModel(ficha, await consulta.TecnicosAsync(ct), reemplazos,
-            ficha.Solicitud.IdLoteProducto is int cubierta ? await consulta.LoteAsync(cubierta, ct) : null, await consulta.SustitucionAsync(id, ct)));
+            ficha.Solicitud.IdLoteProducto is int cubierta ? await consulta.LoteAsync(cubierta, ct) : null, await consulta.SustitucionAsync(id, ct),
+            await consulta.LineaPorReconocerAsync(ficha.Solicitud, ct)));
     }
 
     [HttpGet]
@@ -43,6 +44,23 @@ public sealed class SolicitudesGarantiaController(ConsultaGarantiasService consu
     public Task<IActionResult> Create([FromForm] RegistrarSolicitudGarantiaDto dto, CancellationToken ct)
         => GuardarAsync(async () => RedirectToAction(nameof(Details), new { id = await gestion.RegistrarSolicitudAsync(dto, ct) }),
             () => RedirectToAction("Details", "GarantiasClientes", new { id = dto.IdGarantiaCliente }));
+
+    // Lo facturado que no tiene garantía registrada. El id es el de la factura.
+    [HttpGet]
+    public async Task<IActionResult> SinGarantia(int id, CancellationToken ct)
+    {
+        var lineas = await consulta.LineasFacturaAsync(id, ct);
+        return lineas.Count == 0 ? NotFound() : View(lineas);
+    }
+
+    [HttpPost]
+    public Task<IActionResult> RecibirSinGarantia([FromForm] RegistrarSolicitudSinGarantiaDto dto, CancellationToken ct)
+        => GuardarAsync(async () => RedirectToAction(nameof(Details), new { id = await gestion.RegistrarSolicitudSinGarantiaAsync(dto, ct) }),
+            () => RedirectToAction(nameof(SinGarantia), new { id = dto.IdFactura }));
+
+    [HttpPost]
+    public Task<IActionResult> Reconocer([FromRoute] int id, [FromForm] ReconocerGarantiaDto dto, CancellationToken ct)
+        => CambiarAsync(id, () => gestion.ReconocerGarantiaAsync(id, dto, ct));
 
     [HttpPost]
     public Task<IActionResult> Asignar([FromRoute] int id, [FromForm] AsignarTecnicoGarantiaDto dto, CancellationToken ct)

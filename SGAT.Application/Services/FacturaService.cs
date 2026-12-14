@@ -77,6 +77,7 @@ public sealed class FacturaService(
         if (TieneUnidades(factura))
             throw new InvalidOperationException("Una factura con productos del inventario no se edita. Anúlala y registra otra.");
         if (TieneGarantias(factura)) throw new InvalidOperationException(GarantiaIniciada);
+        await ExigirSinReclamacionesAsync(id);
         // Factus la eliminaría antes de saber si hay unidades, y quedaría viva solo en SGAT.
         if (factura.ReferenciaFactus is not null && VendeProductos(dto))
             throw new InvalidOperationException("No se agregan productos a una factura electrónica ya enviada. Anúlala y registra otra.");
@@ -162,10 +163,8 @@ public sealed class FacturaService(
             {
                 // Otra vez, ya con los bloqueos: pudo llegar una reclamación mientras respondía Factus.
                 if (TieneGarantias(factura))
-                {
                     await Vinculos.TomarGarantiasAsync(Garantias(factura).Select(g => g.IdGarantiaCliente));
-                    await ExigirSinReclamacionesAsync(id);
-                }
+                await ExigirSinReclamacionesAsync(id);
                 if (TieneUnidades(factura)) await Ventas.LiberarAsync(factura, idUsuario, default);
                 await facturas.PersistirAsync(factura, default);
             });
@@ -175,7 +174,7 @@ public sealed class FacturaService(
     private async Task ExigirSinReclamacionesAsync(int id)
     {
         if (await facturas.TieneReclamacionesAsync(id, default))
-            throw new InvalidOperationException("La garantía de esta factura ya tiene una reclamación. No se puede anular.");
+            throw new InvalidOperationException("Esta factura ya tiene una reclamación de garantía. No se puede cambiar, anular ni eliminar.");
     }
 
     // Una factura que Factus rechazó nunca se creó allá. Solo se da por inexistente si su lista también lo confirma.
@@ -199,6 +198,7 @@ public sealed class FacturaService(
         if (TieneUnidades(factura))
             throw new InvalidOperationException("Una factura con productos del inventario no se elimina. Anúlala.");
         if (TieneGarantias(factura)) throw new InvalidOperationException(GarantiaIniciada);
+        await ExigirSinReclamacionesAsync(id);
         if (await facturas.TieneUltimoNumeroAsync(factura.NumeroFactura))
             throw new InvalidOperationException("Es la última factura: eliminarla liberaría su número. Anúlala.");
         if (factura.IdOrdenServicio is int idOrden) await Vinculos.ExigirAbiertaAsync(idOrden, default);
@@ -210,6 +210,7 @@ public sealed class FacturaService(
         }
         await RetirarDeOrdenAsync(factura, idUsuario, $"Factura {factura.NumeroFactura} eliminada.", async () =>
         {
+            await ExigirSinReclamacionesAsync(id);
             facturas.RetirarDetalles(factura);
             facturas.Delete(factura);
             await facturas.SaveChangesAsync();
@@ -226,6 +227,7 @@ public sealed class FacturaService(
             throw new InvalidOperationException("Una factura anulada no se vincula a una orden.");
         if (factura.IdOrdenServicio.HasValue)
             throw new InvalidOperationException("La factura ya está vinculada a una orden.");
+        await ExigirSinReclamacionesAsync(id);
         factura.IdOrdenServicio = idOrden;
         foreach (var pago in factura.PagosCartera) pago.IdOrdenServicio = idOrden;
         await GuardarConOrdenAsync(factura, idUsuario, () => $"Factura {factura.NumeroFactura} vinculada a la orden.");
@@ -239,10 +241,12 @@ public sealed class FacturaService(
         var factura = await ObtenerEditableAsync(id);
         if (!FaltaGarantia(factura))
             throw new InvalidOperationException(GarantiaDefinida);
+        await ExigirSinReclamacionesAsync(id);
         factura.GarantiaDias = dias;
         await RetirarDeOrdenAsync(factura, idUsuario, $"Factura {factura.NumeroFactura}: garantía de {dias} días.",
             async () =>
             {
+                await ExigirSinReclamacionesAsync(id);
                 if (await facturas.GarantiaDiasGuardadaAsync(id, default) > 0) throw new InvalidOperationException(GarantiaDefinida);
                 await facturas.PersistirAsync(factura, default);
             });
@@ -260,7 +264,12 @@ public sealed class FacturaService(
 
     private Task GuardarConOrdenAsync(Factura factura, string usuario, Func<string> nota, CrearFacturaDto? venta = null)
     {
-        Func<Task> persistir = () => NumerarYPersistirAsync(factura);
+        Func<Task> persistir = async () =>
+        {
+            // Editar reemplaza las líneas, y vincular una orden entregada crea garantías: con una reclamación no se puede.
+            if (factura.IdFactura != 0) await ExigirSinReclamacionesAsync(factura.IdFactura);
+            await NumerarYPersistirAsync(factura);
+        };
         Func<Task> guardar = venta is not null && VendeProductos(venta)
             ? () => Ventas.ReservarAsync(factura, new(venta.Operacion, usuario, Elegidas(venta)), persistir, default)
             : persistir;

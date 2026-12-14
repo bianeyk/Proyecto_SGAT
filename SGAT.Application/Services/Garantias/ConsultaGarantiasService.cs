@@ -59,14 +59,24 @@ public sealed class ConsultaGarantiasService(
 
     private async Task<FichaSolicitudDto?> FichaAsync(int id, CancellationToken ct)
     {
-        if (await garantias.ObtenerSolicitudAsync(id, ct) is not { } solicitud
-            || await garantias.ObtenerClienteAsync(solicitud.Resumen.IdGarantiaCliente, ct) is not { } cobertura)
+        if (await garantias.ObtenerSolicitudAsync(id, ct) is not { } solicitud)
             return null;
-        var suspensiones = await garantias.ConsultarSuspensionesAsync(solicitud.Resumen.IdGarantiaCliente, ct);
-        return new(solicitud, await garantias.ConsultarEventosAsync(id, ct),
-            VigenciaCliente(cobertura.Garantia, suspensiones, solicitud.Resumen.FechaRecepcion),
+        return new(solicitud, await garantias.ConsultarEventosAsync(id, ct), await VigenciaAlRecibirAsync(solicitud.Resumen, ct),
             solicitud.IdOrdenServicio is int orden ? await garantias.ConsultarAvanceOrdenAsync(orden, ct) : null);
     }
+
+    private async Task<VigenciaGarantiaDto> VigenciaAlRecibirAsync(SolicitudGarantiaResumenDto solicitud, CancellationToken ct)
+        => solicitud.IdGarantiaCliente is int id && await garantias.ObtenerClienteAsync(id, ct) is { } cobertura
+            ? VigenciaCliente(cobertura.Garantia, await garantias.ConsultarSuspensionesAsync(id, ct), solicitud.FechaRecepcion)
+            : new("Sin garantía registrada", null);
+
+    public Task<IReadOnlyList<LineaFacturadaDto>> LineasFacturaAsync(int idFactura, CancellationToken ct)
+        => ConsultarAsync(() => garantias.ConsultarLineasFacturaAsync(idFactura, ct));
+
+    // Lo que falta para reconocer la garantía de una solicitud. Null si ya la tiene o ya se decidió.
+    public async Task<LineaFacturadaDto?> LineaPorReconocerAsync(SolicitudGarantiaDetalleDto solicitud, CancellationToken ct)
+        => solicitud.Resumen is { IdGarantiaCliente: null, Decision: CoberturaGarantiaEnum.PENDIENTE }
+            ? (await LineasFacturaAsync(solicitud.IdFactura, ct)).SingleOrDefault(l => l.IdFacturaDetalle == solicitud.IdFacturaDetalle) : null;
 
     public Task<PagedResult<LoteGarantiasDto>> LotesAsync(FiltroLotesGarantiasDto filtro, CancellationToken ct)
         => ConsultarAsync(() => inventario.BuscarLotesAsync(filtro, ct));

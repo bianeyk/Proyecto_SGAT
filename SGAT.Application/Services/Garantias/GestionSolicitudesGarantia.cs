@@ -32,21 +32,29 @@ public sealed partial class GestionGarantiasService
                 "La cobertura ya tiene una reclamación abierta.");
             var idEquipo = await ResolverEquipoAsync(detalle, dto.IdEquipo, ct);
             var solicitud = ConstruirSolicitud(dto, idEquipo is int id ? Existente(await cambios.CargarEquipoAsync(id, ct)) : null);
-            await SituarEquipoAsync(solicitud, EstadosServicioSistema.Recibido, ct);
-            cambios.Agregar(solicitud);
-            return await GuardarAltaAsync(() => solicitud.IdSolicitudGarantia, TablaSolicitudes, clave, new
-            {
-                Evento = "Recepción", Detalle = $"Falla: {solicitud.FallaReportada}. Estado físico: {solicitud.EstadoFisico}. " +
-                    $"Accesorios: {solicitud.Accesorios ?? "ninguno"}.",
-                HuellaSolicitud = huella, solicitud.Codigo, solicitud.IdGarantiaCliente, solicitud.IdEquipo
-            }, ct);
+            solicitud.IdFacturaDetalle = detalle.Garantia.IdFacturaDetalle;
+            solicitud.IdGarantiaCliente = dto.IdGarantiaCliente;
+            return await GuardarRecepcionAsync(solicitud, clave, huella, ct);
         }, ct);
     }
 
-    private SolicitudGarantia ConstruirSolicitud(RegistrarSolicitudGarantiaDto dto, Equipo? equipo) => new()
+    private async Task<int> GuardarRecepcionAsync(SolicitudGarantia solicitud, string clave, string huella, CancellationToken ct)
+    {
+        await SituarEquipoAsync(solicitud, EstadosServicioSistema.Recibido, ct);
+        cambios.Agregar(solicitud);
+        return await GuardarAltaAsync(() => solicitud.IdSolicitudGarantia, TablaSolicitudes, clave, new
+        {
+            Evento = solicitud.IdGarantiaCliente is null ? "Recepción sin garantía registrada" : "Recepción",
+            Detalle = $"Falla: {solicitud.FallaReportada}. Estado físico: {solicitud.EstadoFisico}. " +
+                $"Accesorios: {solicitud.Accesorios ?? "ninguno"}.",
+            HuellaSolicitud = huella, solicitud.Codigo, solicitud.IdFacturaDetalle, solicitud.IdGarantiaCliente, solicitud.IdEquipo
+        }, ct);
+    }
+
+    private SolicitudGarantia ConstruirSolicitud(RecepcionGarantiaDto dto, Equipo? equipo) => new()
     {
         Codigo = $"SG-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))}",
-        IdGarantiaCliente = dto.IdGarantiaCliente, IdEquipo = equipo?.IdEquipo, Equipo = equipo,
+        IdEquipo = equipo?.IdEquipo, Equipo = equipo,
         FallaReportada = dto.FallaReportada.Trim(), EstadoFisico = dto.EstadoFisico.Trim(),
         Accesorios = string.IsNullOrWhiteSpace(dto.Accesorios) ? null : dto.Accesorios.Trim(),
         IdUsuarioRecibe = Actor, FechaRecepcion = AhoraColombia()
@@ -63,9 +71,14 @@ public sealed partial class GestionGarantiasService
         // Servicio, o producto instalado durante un servicio: se recibe el equipo completo.
         Exigir(detalle.TipoFacturado is "SERVICIO" or "PRODUCTO" && detalle.IdOrdenServicioFacturada.HasValue,
             "No se pudo verificar la orden del servicio facturado.");
-        var original = await cambios.ObtenerEquipoOriginalAsync(detalle.IdOrdenServicioFacturada.GetValueOrDefault(), ct);
+        return await EquipoDeOrdenAsync(detalle.IdOrdenServicioFacturada.GetValueOrDefault(), detalle.Garantia.IdCliente, idEquipo, ct);
+    }
+
+    private async Task<int?> EquipoDeOrdenAsync(int idOrden, int idCliente, int? idEquipo, CancellationToken ct)
+    {
+        var original = await cambios.ObtenerEquipoOriginalAsync(idOrden, ct);
         Exigir(original.HasValue && (idEquipo is null || original == idEquipo)
-            && await cambios.EquipoCorrespondeAsync(original.GetValueOrDefault(), detalle.Garantia.IdCliente, ct),
+            && await cambios.EquipoCorrespondeAsync(original.GetValueOrDefault(), idCliente, ct),
             "El equipo debe corresponder a la orden original y al cliente de la factura.");
         return original;
     }
@@ -145,6 +158,8 @@ public sealed partial class GestionGarantiasService
         {
             Exigir(solicitud.Decision == CoberturaGarantiaEnum.PENDIENTE, "La cobertura ya fue decidida.");
             var aprobar = dto.Aprobar == true;
+            Exigir(!aprobar || solicitud.IdGarantiaCliente.HasValue,
+                "No tiene una garantía registrada. Para aprobarla, el Administrador debe reconocerla primero.");
             var fueraDePlazo = await VigenciaVencidaAlRecibirAsync(solicitud, ct);
             Exigir(!aprobar || fueraDePlazo is null, $"La cobertura no se puede aprobar. Vigencia al recibir: {fueraDePlazo}.");
             // Fuera de plazo se puede rechazar sin evaluación técnica. En los demás casos decide sobre el diagnóstico.
@@ -161,8 +176,9 @@ public sealed partial class GestionGarantiasService
     // Devuelve la vigencia encontrada si la unidad se recibió fuera de cobertura.
     private async Task<string?> VigenciaVencidaAlRecibirAsync(SolicitudGarantia solicitud, CancellationToken ct)
     {
-        var garantia = Existente(await consultas.ObtenerClienteAsync(solicitud.IdGarantiaCliente, ct)).Garantia;
-        var suspensiones = await consultas.ConsultarSuspensionesAsync(solicitud.IdGarantiaCliente, ct);
+        if (solicitud.IdGarantiaCliente is not int idGarantia) return null;
+        var garantia = Existente(await consultas.ObtenerClienteAsync(idGarantia, ct)).Garantia;
+        var suspensiones = await consultas.ConsultarSuspensionesAsync(idGarantia, ct);
         var recibida = solicitud.FechaRecepcion;
         var vigencia = ConsultaGarantiasService.VigenciaCliente(garantia, suspensiones, recibida);
         return vigencia.Vence is DateTime vence && recibida >= garantia.FechaInicio && recibida <= vence ? null : vigencia.Estado;
@@ -282,8 +298,8 @@ public sealed partial class GestionGarantiasService
             if (await BuscarReintentoAsync(clave, huella, ct) is int existente)
                 return existente;
             var solicitud = await CargarSolicitudVersionadaAsync(id, dto.Version, ct);
-            var anterior = Existente(await cambios.CargarClienteAsync(solicitud.IdGarantiaCliente, ct));
             Exigir(solicitud.Decision == CoberturaGarantiaEnum.APROBADA && solicitud.FechaEntrega is null, "La solicitud no autoriza el reemplazo.");
+            var anterior = Existente(await cambios.CargarClienteAsync(solicitud.IdGarantiaCliente.GetValueOrDefault(), ct));
             var vinculos = await cambios.ConsultarVinculosAsync(id, ct);
             Exigir(vinculos.OrdenEntregada, "Registra primero la entrega de la orden vinculada.");
             Exigir(vinculos.UltimoDestino != DestinoFisicoGarantiaProveedorEnum.DEVOLUCION_CLIENTE,

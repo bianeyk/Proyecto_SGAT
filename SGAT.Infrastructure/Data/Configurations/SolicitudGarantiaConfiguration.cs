@@ -33,11 +33,17 @@ namespace SGAT.Infrastructure.Data.Configurations
             // Una sola reclamación abierta por cobertura; las cerradas se conservan.
             builder.HasIndex(s => s.IdGarantiaCliente);
             builder.HasIndex(s => s.IdGarantiaCliente, "UX_SolicitudesGarantia_CoberturaAbierta")
-                .IsUnique().HasFilter("[Estado] <> 'CERRADA'");
+                .IsUnique().HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NOT NULL");
+            // Y una sola abierta por línea facturada mientras no tenga garantía.
+            builder.HasIndex(s => s.IdFacturaDetalle);
+            builder.HasIndex(s => s.IdFacturaDetalle, "UX_SolicitudesGarantia_LineaSinGarantia")
+                .IsUnique().HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NULL");
             builder.HasIndex(s => s.IdOrdenServicio).IsUnique()
                 .HasFilter("[IdOrdenServicio] IS NOT NULL");
             builder.HasIndex(s => new { s.IdTecnico, s.Estado });
 
+            builder.HasOne(s => s.FacturaDetalle).WithMany()
+                .HasForeignKey(s => s.IdFacturaDetalle).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(s => s.GarantiaCliente).WithMany()
                 .HasForeignKey(s => s.IdGarantiaCliente).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(s => s.Equipo).WithMany()
@@ -59,6 +65,8 @@ namespace SGAT.Infrastructure.Data.Configurations
                     "[Estado] IN ('RECIBIDA','EN_EVALUACION','EN_GESTION','LISTA_ENTREGA','CERRADA')");
                 t.HasCheckConstraint("CK_SolicitudGarantia_Decision",
                     "[Decision] IN ('PENDIENTE','APROBADA','RECHAZADA')");
+                t.HasCheckConstraint("CK_SolicitudGarantia_AprobadaConGarantia",
+                    "[Decision] <> 'APROBADA' OR [IdGarantiaCliente] IS NOT NULL");
                 t.HasCheckConstraint("CK_SolicitudGarantia_DatosDecision",
                     "[Decision] = 'PENDIENTE' OR ([MotivoDecision] IS NOT NULL " +
                     "AND [IdUsuarioDecision] IS NOT NULL AND [FechaDecision] IS NOT NULL)");

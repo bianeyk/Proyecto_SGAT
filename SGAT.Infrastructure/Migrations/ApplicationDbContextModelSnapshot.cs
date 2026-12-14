@@ -2139,7 +2139,10 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<int?>("IdEquipo")
                         .HasColumnType("int");
 
-                    b.Property<int>("IdGarantiaCliente")
+                    b.Property<int>("IdFacturaDetalle")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdGarantiaCliente")
                         .HasColumnType("int");
 
                     b.Property<int?>("IdOrdenServicio")
@@ -2187,6 +2190,8 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.HasIndex("IdEquipo");
 
+                    b.HasIndex("IdFacturaDetalle");
+
                     b.HasIndex("IdGarantiaCliente");
 
                     b.HasIndex("IdOrdenServicio")
@@ -2203,10 +2208,16 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.HasIndex(new[] { "IdGarantiaCliente" }, "UX_SolicitudesGarantia_CoberturaAbierta")
                         .IsUnique()
-                        .HasFilter("[Estado] <> 'CERRADA'");
+                        .HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NOT NULL");
+
+                    b.HasIndex(new[] { "IdFacturaDetalle" }, "UX_SolicitudesGarantia_LineaSinGarantia")
+                        .IsUnique()
+                        .HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NULL");
 
                     b.ToTable("SolicitudesGarantia", t =>
                         {
+                            t.HasCheckConstraint("CK_SolicitudGarantia_AprobadaConGarantia", "[Decision] <> 'APROBADA' OR [IdGarantiaCliente] IS NOT NULL");
+
                             t.HasCheckConstraint("CK_SolicitudGarantia_Cierre", "[Estado] <> 'CERRADA' OR ([Decision] <> 'PENDIENTE' AND [FechaEntrega] IS NOT NULL AND [FechaCierre] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_SolicitudGarantia_Costos", "[CostoManoObraInterna] >= 0 AND [CostoServicioExterno] >= 0 AND [OtrosCostos] >= 0");
@@ -2972,11 +2983,16 @@ namespace SGAT.Infrastructure.Migrations
                         .HasForeignKey("IdEquipo")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("SGAT.Domain.Entities.FacturaDetalle", "FacturaDetalle")
+                        .WithMany()
+                        .HasForeignKey("IdFacturaDetalle")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("SGAT.Domain.Entities.GarantiaCliente", "GarantiaCliente")
                         .WithMany()
                         .HasForeignKey("IdGarantiaCliente")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("SGAT.Domain.Entities.OrdenServicio", "OrdenServicio")
                         .WithMany()
@@ -3005,6 +3021,8 @@ namespace SGAT.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Equipo");
+
+                    b.Navigation("FacturaDetalle");
 
                     b.Navigation("GarantiaCliente");
 

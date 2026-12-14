@@ -1,0 +1,50 @@
+@model IReadOnlyList<SGAT.Application.DTOs.Garantias.LineaFacturadaDto>
+@{
+    var factura = Model[0];
+    ViewData["Title"] = "Recibir sin garantía registrada";
+}
+<a asp-controller="Facturas" asp-action="Details" asp-route-id="@factura.IdFactura" class="btn btn-outline-secondary mb-3">Volver a la factura</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<p>Factura @factura.NumeroFactura · @factura.Cliente</p>
+<p class="text-body-secondary">Úsalo cuando el cliente reclama algo que no tiene su garantía en SGAT. Recibir no significa aprobar: se evalúa, y el Administrador reconoce la garantía si hay con qué sustentarla.</p>
+@foreach (var linea in Model)
+{
+    var n = linea.IdFacturaDetalle;
+    <section class="card card-body mb-3">
+        <h2 class="h5">@linea.Descripcion @(linea.Serial is null ? "" : $"· Serial {linea.Serial}")</h2>
+        @if (linea.IdSolicitudAbierta is int abierta)
+        {
+            <p class="mb-0">@linea.Impedimento <a asp-action="Details" asp-route-id="@abierta">Ver la solicitud</a></p>
+        }
+        else if (linea.Impedimento is not null)
+        {
+            <p class="mb-0 text-body-secondary">@linea.Impedimento</p>
+        }
+        else
+        {
+            <p class="small text-body-secondary">@(linea.IdOrden is null
+                ? linea.Tipo == "PRODUCTO" ? "Recibe el producto vendido." : "Recibe lo que se atendió. Esta factura no dice de qué equipo es."
+                : $"Recibe el equipo completo de la orden {linea.CodigoOrden}: {linea.Equipo}.")</p>
+            @if (linea.FechaEntrega is null)
+            {
+                <p class="alert alert-info">SGAT no tiene la fecha de entrega. Para aprobarla, el Administrador debe indicarla con su sustento.</p>
+            }
+            <details>
+                <summary class="fw-semibold">Recibir</summary>
+                <form asp-action="RecibirSinGarantia" asp-route-id="" method="post" class="mt-3">
+                    <input name="Operacion" type="hidden" value="@Guid.NewGuid()" />
+                    <input name="IdFactura" type="hidden" value="@linea.IdFactura" />
+                    <input name="IdFacturaDetalle" type="hidden" value="@n" />
+                    <label for="falla@(n)" class="form-label">Falla reportada</label>
+                    <textarea class="form-control mb-3" id="falla@(n)" name="FallaReportada" maxlength="1000" required></textarea>
+                    <label for="fisico@(n)" class="form-label">Estado físico</label>
+                    <input class="form-control mb-3" id="fisico@(n)" name="EstadoFisico" maxlength="500" required />
+                    <label for="accesorios@(n)" class="form-label">Accesorios que entrega</label>
+                    <input class="form-control mb-3" id="accesorios@(n)" name="Accesorios" maxlength="500" />
+                    <button class="btn btn-primary">Registrar solicitud</button>
+                </form>
+            </details>
+        }
+    </section>
+}

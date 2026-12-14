@@ -124,6 +124,7 @@
         <a asp-controller="PagosFactura" asp-action="Index" asp-route-id="@Model.IdFactura" class="btn btn-primary">
             @(Model.Estado == "PENDIENTE" ? "Registrar pago" : "Ver pagos")
         </a>
+        <a asp-controller="SolicitudesGarantia" asp-action="SinGarantia" asp-route-id="@Model.IdFactura" class="btn btn-outline-secondary">Reclamo sin garantía registrada</a>
     }
     @if (Model.FacturaElectronicaEstado == "VALIDADA" && !string.IsNullOrWhiteSpace(Model.NumeroFacturaFactus))
     {
