@@ -27,6 +27,16 @@ public sealed class EquipoService(IEquipoRepository repository) : IEquipoService
     public Task<PagedResult<EquipoListadoDto>> ListarAsync(string? termino, int pagina, CancellationToken ct) =>
         repository.ListarAsync(NormalizarBusqueda(termino), Math.Clamp(pagina, 1, 1000), ct);
 
+    public Task<PagedResult<EquipoListadoDto>> ListarAsync(
+        string? termino, bool? activo, string? estadoServicio, int pagina, CancellationToken ct)
+    {
+        var estado = string.IsNullOrWhiteSpace(estadoServicio) ? null : estadoServicio.Trim().ToUpperInvariant();
+        if (estado is not null && estado is not ("RECIBIDO" or "DIAGNOSTICO" or "BODEGA" or
+            "EN_REPARACION" or "LISTO" or "ENTREGADO" or "CANCELADO"))
+            throw new ArgumentException("El estado del servicio no es válido.");
+        return repository.ListarAsync(NormalizarBusqueda(termino), activo, estado, Math.Clamp(pagina, 1, 1000), ct);
+    }
+
     public Task<EquipoDetalleDto?> HojaDeVidaAsync(int id, int pagina, CancellationToken ct) =>
         repository.HojaDeVidaAsync(id, Math.Clamp(pagina, 1, 1000), ct);
 

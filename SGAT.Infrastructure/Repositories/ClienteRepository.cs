@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.DTOs.Paginacion;
+using SGAT.Application.DTOs.Cliente;
 using SGAT.Domain.Entities;
 using SGAT.Infrastructure.Data;
 
@@ -35,15 +36,22 @@ namespace SGAT.Infrastructure.Repositories
             }
         }
 
-        public async Task<PagedResult<Cliente>> GetPageAsync(
-            string? termino, int pagina, int tamanoPagina)
+        public Task<PagedResult<Cliente>> GetPageAsync(string? termino, int pagina, int tamanoPagina) =>
+            GetPageAsync(new FiltroClientesDto { Termino = termino, Pagina = pagina, TamanoPagina = tamanoPagina }, default);
+
+        public async Task<PagedResult<Cliente>> GetPageAsync(FiltroClientesDto filtro, CancellationToken cancellationToken)
         {
+            var termino = filtro.Termino;
             // Se limitan ambos valores para evitar consultas excesivamente grandes
             // o desbordamientos al calcular el desplazamiento.
-            pagina = Math.Clamp(pagina, 1, 10_000);
-            tamanoPagina = Math.Clamp(tamanoPagina, 1, 100);
+            var pagina = Math.Clamp(filtro.Pagina, 1, 10_000);
+            var tamanoPagina = Math.Clamp(filtro.TamanoPagina, 1, 100);
 
             var query = _dbSet.AsNoTracking().AsQueryable();
+            if (filtro.EsColaborador.HasValue)
+                query = query.Where(c => c.EsColaborador == filtro.EsColaborador.Value);
+            if (filtro.Activo.HasValue)
+                query = query.Where(c => c.Activo == filtro.Activo.Value);
             if (!string.IsNullOrWhiteSpace(termino))
             {
                 termino = termino.Trim();
@@ -68,7 +76,7 @@ namespace SGAT.Infrastructure.Repositories
                     Total = g.Count(),
                     Activos = g.Count(c => c.Activo)
                 })
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(cancellationToken);
 
             var total = resumen?.Total ?? 0;
             var activos = resumen?.Activos ?? 0;
@@ -77,7 +85,7 @@ namespace SGAT.Infrastructure.Repositories
                 .ThenBy(c => c.IdCliente)
                 .Skip((pagina - 1) * tamanoPagina)
                 .Take(tamanoPagina)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             return new PagedResult<Cliente>
             {
