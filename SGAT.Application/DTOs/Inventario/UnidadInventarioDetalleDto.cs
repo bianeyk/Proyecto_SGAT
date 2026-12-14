@@ -18,7 +18,9 @@ public enum OrigenIngreso
 {
     Recuperacion,
     Retoma,
-    Desarme
+    Desarme,
+    // La que entrega el proveedor a cambio de una unidad reclamada.
+    Reposicion
 }
 
 public sealed record UnidadInventarioDetalleDto
@@ -41,7 +43,6 @@ public sealed record UnidadInventarioDetalleDto
     public bool ReclamoAbierto { get; init; }
     // El proveedor ya respondió y todavía la tiene. No es una baja hasta que se registre su destino.
     public bool RetenidaPorProveedor { get; init; }
-    public bool FueAlProveedor => Movimientos.Any(m => m.Tipo == TipoMovimientoEnum.SALIDA_GARANTIA_PROVEEDOR);
     // Su compra se anuló: la unidad nunca entró de verdad y no puede volver.
     public bool CompraAnulada { get; init; }
     public RevisionUnidadDto? Revision { get; init; }
@@ -57,7 +58,7 @@ public sealed record UnidadInventarioDetalleDto
 public sealed record RevisionUnidadDto(DateTime Fecha, string Usuario, string? Motivo, Guid? Operacion, int? UltimoMovimiento);
 
 // Operacion identifica el formulario: enviarlo dos veces no repite el cambio.
-public sealed record CambiarUnidadDto(int IdLoteProducto, AccionUnidad Accion, string Motivo, string Version, Guid Operacion);
+public sealed record CambiarUnidadDto(int IdLoteProducto, AccionUnidad Accion, string Motivo, string Version, Guid Operacion, bool EsAdministrador = false);
 
 // Cero solo si se confirma: un costo desconocido no es un costo cero.
 public sealed record IngresoPropioDto(

@@ -19,16 +19,18 @@ public static class DestinosProveedor
             _ => []
         };
 
-    // Cuenta lo que ya llegó, no lo que el proveedor prometió en su respuesta.
-    public static bool Compensada(TipoResolucionGarantiaProveedorEnum? respuesta, int? idUnidadNueva, decimal? valorRecuperado) =>
-        respuesta switch
+    // Cuenta lo que ya llegó, no lo que el proveedor prometió, y solo si cubre el costo de la unidad.
+    // Un costo de cero es un costo desconocido: no hay con qué comparar y decide el Administrador.
+    public static bool Compensada(
+        TipoResolucionGarantiaProveedorEnum? respuesta, decimal? costoUnidadNueva, decimal? valorRecuperado, decimal? costo) =>
+        costo > 0 && respuesta switch
         {
-            TipoResolucionGarantiaProveedorEnum.CAMBIO_FISICO => idUnidadNueva.HasValue,
-            TipoResolucionGarantiaProveedorEnum.NOTA_CREDITO or TipoResolucionGarantiaProveedorEnum.DEVOLUCION_DINERO => valorRecuperado > 0,
+            TipoResolucionGarantiaProveedorEnum.CAMBIO_FISICO => costoUnidadNueva >= costo,
+            TipoResolucionGarantiaProveedorEnum.NOTA_CREDITO or TipoResolucionGarantiaProveedorEnum.DEVOLUCION_DINERO => valorRecuperado >= costo,
             _ => false
         };
 
-    // Que el proveedor se la quede sin dar nada a cambio es, para el negocio, una baja definitiva.
+    // Que el proveedor se la quede sin compensar su costo es, para el negocio, una baja definitiva.
     public static bool EsBaja(DestinoFisicoGarantiaProveedorEnum? destino, bool compensada) =>
         destino == DestinoFisicoGarantiaProveedorEnum.BAJA_DEFINITIVA
         || (destino == DestinoFisicoGarantiaProveedorEnum.RETENCION_PROVEEDOR && !compensada);

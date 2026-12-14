@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SGAT.Application.DTOs.Garantias;
 using SGAT.Application.DTOs.Paginacion;
 using SGAT.Application.Interfaces.Repositories;
+using SGAT.Application.Services.Inventario;
 using SGAT.Domain.Entities;
 using SGAT.Infrastructure.Data;
 using SGAT.SGAT.Domain.Enums;
@@ -124,6 +125,7 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
                   let ingreso = context.MovimientosInventario.Where(m => m.IdLoteProducto == unidad.IdLoteProducto)
                       .OrderBy(m => m.IdMovimientoInventario).FirstOrDefault()
                   where ingreso != null && ingreso.Tipo == TipoMovimientoEnum.INGRESO_PROPIO
+                      && ingreso.Observacion!.StartsWith(UnidadesInventarioService.TextoReposicion)
                       && context.MovimientosInventario.Any(m => m.IdGarantiaProveedor == idReclamo
                           && m.Tipo == TipoMovimientoEnum.SALIDA_GARANTIA_PROVEEDOR
                           && m.IdMovimientoInventario < ingreso.IdMovimientoInventario)
@@ -241,7 +243,7 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
             g.Garantia, g.Origen.IdGarantiaClienteAnterior, g.Origen.IdOrdenServicioOrigen,
             g.Origen.FacturaDetalle.OrdenServicioDetalle != null
                 ? g.Origen.FacturaDetalle.OrdenServicioDetalle.IdOrdenServicio : g.Origen.FacturaDetalle.Factura.IdOrdenServicio,
-            g.Origen.Observaciones, g.Origen.FacturaDetalle.Tipo));
+            g.Origen.Observaciones, g.Origen.IdLoteProducto != null ? "PRODUCTO" : g.Origen.FacturaDetalle.Tipo));
 
     private static IQueryable<ProyeccionCliente> ProyectarClienteConOrigen(IQueryable<GarantiaCliente> consulta)
         => consulta.Select(g => new ProyeccionCliente
@@ -249,7 +251,8 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
             Origen = g,
             Garantia = new GarantiaClienteResumenDto(g.IdGarantiaCliente,
                 g.FacturaDetalle.Factura.IdCliente, g.FacturaDetalle.IdFactura, g.IdFacturaDetalle,
-                g.FacturaDetalle.Descripcion,
+                g.LoteProducto != null && g.FacturaDetalle.IdLoteProducto != g.IdLoteProducto
+                    ? g.LoteProducto.Producto.Nombre : g.FacturaDetalle.Descripcion,
                 g.IdLoteProducto ?? (g.IdGarantiaClienteAnterior == null ? g.FacturaDetalle.IdLoteProducto : null),
                 g.LoteProducto != null ? g.LoteProducto.Serial :
                     g.IdGarantiaClienteAnterior == null && g.FacturaDetalle.LoteProducto != null

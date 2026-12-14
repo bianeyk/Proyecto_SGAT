@@ -34,13 +34,10 @@ public sealed record PaginacionGarantiasViewModel(int Pagina, int Total, Diction
 
 public sealed record ListadoGarantiasViewModel<T>(FiltroGarantiasViewModel Filtro, PagedResult<T> Resultado);
 public sealed record DetalleProveedorViewModel(GarantiaProveedorDetalleDto Detalle, VigenciaGarantiaDto Vigencia,
-    bool EsEnvioAgrupado, IReadOnlyList<DestinoFisicoGarantiaProveedorEnum> Destinos, PropiedadLoteProductoEnum? Propiedad,
+    bool EsEnvioAgrupado, IReadOnlyList<DestinoFisicoGarantiaProveedorEnum> Destinos, PropiedadLoteProductoEnum? Propiedad, bool Compensada,
     IReadOnlyList<EventoGarantiaDto> Eventos, IReadOnlyList<LoteGarantiasDto> Reemplazos)
 {
-    public bool Compensada => DestinosProveedor.Compensada(
-        Detalle.TipoResolucion, Detalle.IdLoteProductoReemplazo, Detalle.Costos.ValorRecuperado);
-
-    public bool PorRecuperar => !Compensada && Detalle.Costos.ValorRecuperado is null or 0 && Detalle.TipoResolucion is
+    public bool PorRecuperar => Detalle.IdLoteProductoReemplazo is null && Detalle.Costos.ValorRecuperado is null or 0 && Detalle.TipoResolucion is
         TipoResolucionGarantiaProveedorEnum.CAMBIO_FISICO or TipoResolucionGarantiaProveedorEnum.NOTA_CREDITO
         or TipoResolucionGarantiaProveedorEnum.DEVOLUCION_DINERO;
 

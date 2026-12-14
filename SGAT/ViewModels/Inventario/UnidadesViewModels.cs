@@ -50,6 +50,7 @@ public static class TextoUnidad
         OrigenIngreso.Recuperacion => "Recuperación: pieza propia que se rescató",
         OrigenIngreso.Retoma => "Retoma: se recibió de un cliente como parte de pago",
         OrigenIngreso.Desarme => "Desarme: se sacó de un equipo del negocio",
+        OrigenIngreso.Reposicion => "Reposición: la entregó el proveedor por una garantía",
         _ => origen.ToString()
     };
 

@@ -8,7 +8,7 @@
     var serial = Model.Serial ?? $"sin serial {Model.IdLoteProducto}";
     ViewData["Title"] = $"Unidad {serial}";
     var acciones = AccionesUnidad.Permitidas(Model)
-        .Where(a => User.IsInRole(RolesSistema.Administrador) ? a != AccionUnidad.SolicitarBaja : !AccionesUnidad.SoloAdministrador(a, Model)).ToList();
+        .Where(a => User.IsInRole(RolesSistema.Administrador) ? a != AccionUnidad.SolicitarBaja : !AccionesUnidad.SoloAdministrador(a)).ToList();
     var version = Convert.ToBase64String(Model.Version);
 }
 

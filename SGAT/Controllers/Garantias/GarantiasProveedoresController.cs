@@ -33,6 +33,7 @@ public sealed class GarantiasProveedoresController(ConsultaGarantiasService cons
             && (await consulta.ProveedoresAsync(new(ReferenciaEnvio: referencia, Pagina: new(1, 1)), ct)).TotalCount > 1;
         var porRecibir = ficha.TipoResolucion == TipoResolucionGarantiaProveedorEnum.CAMBIO_FISICO && ficha.IdLoteProductoReemplazo is null;
         return View(new DetalleProveedorViewModel(ficha, vigencia, agrupado, await consulta.DestinosAsync(ficha, ct), lote?.Propiedad,
+            await consulta.CompensadaAsync(ficha, ct),
             await consulta.EventosProveedorAsync(id, ct),
             porRecibir || ficha.Reclamo.Estado is EstadoGarantiaProveedorEnum.ENVIADO or EstadoGarantiaProveedorEnum.EN_PROCESO
                 ? await consulta.UnidadesNuevasAsync(id, ct)

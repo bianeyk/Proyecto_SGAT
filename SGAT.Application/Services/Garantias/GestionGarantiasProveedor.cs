@@ -205,7 +205,7 @@ public sealed partial class GestionGarantiasService
 
     private async Task ValidarUnidadNuevaAsync(GarantiaProveedor reclamo, int idLote, CancellationToken ct)
         => Exigir((await consultas.UnidadesNuevasDelReclamoAsync(reclamo.IdGarantiaProveedor, ct)).Contains(idLote),
-            "Elige la unidad que entregó el proveedor. El Administrador la ingresa en Existencias después del envío, y solo sirve para un reclamo.");
+            "Elige la unidad que entregó el proveedor. El Administrador la ingresa en Existencias como reposición, después del envío, y solo sirve para un reclamo.");
 
     // La respuesta dice qué prometió el proveedor. Esto, lo que ya llegó, una sola vez y de una sola clase (RF-GPR-10).
     public Task RegistrarRecuperacionAsync(int id, RegistrarRecuperacionProveedorDto dto, CancellationToken ct = default)
@@ -328,7 +328,9 @@ public sealed partial class GestionGarantiasService
     {
         var destino = dto.DestinoFisico.GetValueOrDefault();
         var unidad = Existente(await inventario.ObtenerLoteAsync(reclamo.IdLoteProducto, ct));
-        var compensada = DestinosProveedor.Compensada(reclamo.TipoResolucion, reclamo.IdLoteProductoReemplazo, reclamo.ValorRecuperado);
+        var nueva = reclamo.IdLoteProductoReemplazo is int id ? await inventario.ObtenerLoteAsync(id, ct) : null;
+        var compensada = DestinosProveedor.Compensada(
+            reclamo.TipoResolucion, nueva?.CostoUnitario, reclamo.ValorRecuperado, unidad.CostoUnitario);
         ExigirDestino(reclamo, destino, unidad, compensada);
         Exigir(!DestinosProveedor.EsBaja(destino, compensada) || !string.IsNullOrWhiteSpace(dto.Motivo), "Escribe el motivo de la baja.");
         if (destino == DestinoFisicoGarantiaProveedorEnum.RETORNO_LOCAL)
@@ -341,7 +343,7 @@ public sealed partial class GestionGarantiasService
         var (movimiento, motivo) = destino switch
         {
             DestinoFisicoGarantiaProveedorEnum.RETENCION_PROVEEDOR => (OperacionInventario.DejarAlProveedor,
-                compensada ? "El proveedor se queda con la unidad y la compensó" : "El proveedor se queda con la unidad sin compensarla"),
+                compensada ? "El proveedor se queda con la unidad y la compensó" : "El proveedor se queda con la unidad sin compensar su costo"),
             DestinoFisicoGarantiaProveedorEnum.BAJA_DEFINITIVA => (OperacionInventario.DescartarDeGarantia, "Baja al volver del proveedor"),
             _ => (await cambios.SalioEnOrdenAsync(reclamo.IdLoteProducto, ct)
                 ? OperacionInventario.DevolverUsada : OperacionInventario.DevolverVendida, "Vuelve al cliente")
@@ -356,7 +358,7 @@ public sealed partial class GestionGarantiasService
         Exigir(unidad.Propiedad == PropiedadLoteProductoEnum.DEL_LOCAL || destino == DestinoFisicoGarantiaProveedorEnum.DEVOLUCION_CLIENTE,
             "La unidad todavía es del cliente: no se da de baja ni se queda en el negocio. Entrégale su reemplazo y registra en la garantía que la unidad pasa a ser del negocio.");
         Exigir(contexto.EsAdministrador || !DestinosProveedor.EsBaja(destino, compensada),
-            "Es una baja definitiva y la confirma el Administrador. Puedes solicitarla desde la página de la unidad.");
+            "Es una baja definitiva, o lo recibido no cubre el costo de la unidad. La confirma el Administrador. Puedes solicitarla desde la página de la unidad.");
         Exigir(DestinosProveedor.Permitidos(reclamo.FechaRecepcion.HasValue, unidad.Propiedad, compensada, contexto.EsAdministrador).Contains(destino),
             "Ese destino no corresponde a la situación de la unidad. Recarga la página.");
     }

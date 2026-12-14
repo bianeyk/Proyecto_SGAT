@@ -29,14 +29,11 @@ public sealed class UnidadesController(IUnidadesInventarioService unidades, IExi
         if (!ModelState.IsValid || vm.Accion is not { } accion)
             return Volver(id, ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)
                 .FirstOrDefault(m => m.Length > 0) ?? "Los datos enviados no son válidos.");
-        if (!User.IsInRole(RolesSistema.Administrador))
-        {
-            if (await unidades.ObtenerAsync(id, HttpContext.RequestAborted) is not { } unidad) return NotFound();
-            if (AccionesUnidad.SoloAdministrador(accion, unidad)) return Forbid();
-        }
+        var esAdministrador = User.IsInRole(RolesSistema.Administrador);
+        if (AccionesUnidad.SoloAdministrador(accion) && !esAdministrador) return Forbid();
         try
         {
-            await unidades.CambiarAsync(new(id, accion, vm.Motivo, vm.Version, vm.Operacion), Usuario, HttpContext.RequestAborted);
+            await unidades.CambiarAsync(new(id, accion, vm.Motivo, vm.Version, vm.Operacion, esAdministrador), Usuario, HttpContext.RequestAborted);
             TempData["Success"] = $"Cambio registrado: {accion.Texto().Titulo}.";
             return RedirectToAction(nameof(Details), new { id });
         }

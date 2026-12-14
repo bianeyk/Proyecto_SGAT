@@ -123,7 +123,7 @@
                         <option value="@unidad.IdLoteProducto">@unidad.Texto()</option>
                     }
                 </select>
-                <p class="form-text">Antes, el Administrador la ingresa en <a asp-controller="Existencias" asp-action="Details" asp-route-id="@r.IdProducto">Existencias</a>.</p>
+                <p class="form-text">Antes, el Administrador la ingresa en <a asp-controller="Existencias" asp-action="Details" asp-route-id="@r.IdProducto">Existencias</a> con origen Reposición.</p>
             }
             else
             {
@@ -149,7 +149,7 @@
         }
         else if (Model.Destinos.Count == 0)
         {
-            <span>Si se la queda sin dar nada a cambio, es una baja y la confirma el Administrador. <a asp-controller="Unidades" asp-action="Details" asp-route-id="@r.IdLoteProducto">Solicítala desde la unidad</a>.</span>
+            <span>Si se la queda, cierras tú el reclamo cuando lo recibido cubra el costo de la unidad. Si no lo cubre, o el costo no se conoce, es una baja y la confirma el Administrador. <a asp-controller="Unidades" asp-action="Details" asp-route-id="@r.IdLoteProducto">Solicítala desde la unidad</a>.</span>
         }
     </div>
 }
@@ -174,7 +174,7 @@
                 <input id="motivoDestino" name="Motivo" maxlength="180" class="form-control mb-2" />
                 @if (g.FechaRecepcion is null)
                 {
-                    <p class="form-text">El proveedor no ha entregado nada a cambio: confirmarlo es una baja definitiva.</p>
+                    <p class="form-text">Lo recibido no cubre el costo de la unidad, o el costo no se conoce: confirmarlo es una baja definitiva.</p>
                 }
             }
             <label for="fechaDestino" class="form-label">Fecha y hora efectiva</label>

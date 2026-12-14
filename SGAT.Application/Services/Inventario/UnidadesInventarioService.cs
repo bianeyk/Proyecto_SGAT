@@ -15,6 +15,8 @@ public sealed class UnidadesInventarioService(
     ITransactionManager transacciones, IAppLockManager bloqueos, IFechaServidorService fechaServidor) : IUnidadesInventarioService
 {
     public const string RegistroRevision = "Revisión de unidad", RegistroSolicitudBaja = "Solicitud de baja de unidad";
+    // Con este texto empieza el movimiento de ingreso: Garantías lo busca para aceptar una unidad nueva.
+    public const string TextoReposicion = "Reposición del proveedor";
     private const int MaximoMotivo = 180;
 
     public Task<UnidadInventarioDetalleDto?> ObtenerAsync(int id, CancellationToken cancellationToken) =>
@@ -23,6 +25,8 @@ public sealed class UnidadesInventarioService(
     public async Task CambiarAsync(CambiarUnidadDto dto, string idUsuario, CancellationToken cancellationToken)
     {
         var motivo = Validar(dto.Operacion, idUsuario, dto.Motivo);
+        if (AccionesUnidad.SoloAdministrador(dto.Accion) && !dto.EsAdministrador)
+            throw new InvalidOperationException("Ese cambio lo registra solo el Administrador. Puedes solicitar la baja.");
         await using var transaccion = await transacciones.BeginTransactionAsync();
         // El mismo bloqueo que usa Garantías para esta unidad. Va antes que el del producto, que toma el escritor.
         await bloqueos.TomarAsync($"garantias:lote:{dto.IdLoteProducto}");
@@ -113,6 +117,7 @@ public sealed class UnidadesInventarioService(
         OrigenIngreso.Recuperacion => "Recuperación",
         OrigenIngreso.Retoma => "Retoma",
         OrigenIngreso.Desarme => "Desarme",
+        OrigenIngreso.Reposicion => TextoReposicion,
         _ => throw new ArgumentException("Selecciona de dónde viene la unidad.")
     };
 

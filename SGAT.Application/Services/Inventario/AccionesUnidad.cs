@@ -6,13 +6,9 @@ namespace SGAT.Application.Services.Inventario;
 // Qué se puede hacer con una unidad. Lo usan el servicio, que decide, y la pantalla, que ofrece los botones.
 public static class AccionesUnidad
 {
-    // Los ajustes corrigen el inventario. El Gerente decide sobre defectos, pero no ajusta.
-    // La recibida por una garantía, o la que pasó por el proveedor, la descarta solo el Administrador: el Gerente lo solicita.
-    public static bool SoloAdministrador(AccionUnidad accion, UnidadInventarioDetalleDto unidad) =>
-        accion is AccionUnidad.AjustarSalida or AccionUnidad.Reincorporar
-        || (accion == AccionUnidad.DarDeBaja && BajaAutorizada(unidad));
-
-    private static bool BajaAutorizada(UnidadInventarioDetalleDto unidad) => unidad.Sustitucion is not null || unidad.FueAlProveedor;
+    // El Gerente reporta defectos y solicita la baja. Darla de baja o ajustar el inventario es del Administrador.
+    public static bool SoloAdministrador(AccionUnidad accion) =>
+        accion is AccionUnidad.DarDeBaja or AccionUnidad.AjustarSalida or AccionUnidad.Reincorporar;
 
     public static IReadOnlyList<AccionUnidad> Permitidas(UnidadInventarioDetalleDto unidad)
     {
@@ -28,7 +24,7 @@ public static class AccionesUnidad
             EstadoLoteProductoEnum.BAJA when !unidad.CompraAnulada && unidad.Custodia == CustodiaLoteProductoEnum.FUERA_DE_CUSTODIA => [AccionUnidad.Reincorporar],
             _ => []
         };
-        if (BajaAutorizada(unidad) && unidad.BajaSolicitada is null && acciones.Contains(AccionUnidad.DarDeBaja))
+        if (unidad.BajaSolicitada is null && acciones.Contains(AccionUnidad.DarDeBaja))
             acciones = [.. acciones, AccionUnidad.SolicitarBaja];
         // Con un reclamo abierto al proveedor, el destino de la unidad lo decide el reclamo.
         return unidad.ReclamoAbierto
