@@ -82,7 +82,7 @@ internal static class OrigenesReclamacion
             .Select(o => new OrdenOrigenDto(o.IdOrdenServicio, o.Codigo, o.Equipo!.Cliente.Nombre,
                 o.Equipo.Marca.Nombre + " " + o.Equipo.Modelo + " / " + o.Equipo.Serial, o.FechaEntrega)).ToListAsync(cancellationToken);
 
-    // El saldo también sirve para ubicar la venta: en SGAT una deuda es el saldo de su factura.
+    // El saldo también sirve para ubicar la venta.
     internal static async Task<IReadOnlyList<FacturaOrigenDto>> FacturasAsync(
         ApplicationDbContext context, string texto, CancellationToken cancellationToken)
         => await context.Facturas.AsNoTracking().Where(f => f.Estado != EstadoFacturaEnum.ANULADA
@@ -107,8 +107,20 @@ internal static class OrigenesReclamacion
 
     internal static async Task<IReadOnlyList<DeudaGarantiaDto>> DeudaAsync(
         ApplicationDbContext context, int? idFactura, int? idOrden, CancellationToken cancellationToken)
-        => await context.Facturas.AsNoTracking().Where(f => f.Estado != EstadoFacturaEnum.ANULADA && (f.IdFactura == idFactura
+    {
+        var facturas = await context.Facturas.AsNoTracking().Where(f => f.Estado != EstadoFacturaEnum.ANULADA && (f.IdFactura == idFactura
                 || (idOrden != null && (f.IdOrdenServicio == idOrden || f.Detalles.Any(d => d.OrdenServicioDetalle!.IdOrdenServicio == idOrden)))))
             .OrderBy(f => f.IdFactura)
-            .Select(f => new DeudaGarantiaDto(f.IdFactura, f.NumeroFactura, f.SaldoPendiente, f.FechaVencimiento)).ToListAsync(cancellationToken);
+            .Select(f => new DeudaGarantiaDto(f.IdFactura, f.NumeroFactura, f.SaldoPendiente,
+                f.OrdenServicio!.FechaVencimientoCredito ?? f.FechaVencimiento)).ToListAsync(cancellationToken);
+        if (facturas.Count > 0 || idOrden is null) return facturas;
+        // Sin factura, la deuda es lo que falta por pagar de la orden.
+        return await context.OrdenesServicio.AsNoTracking()
+            .Where(o => o.IdOrdenServicio == idOrden && o.CostoTotal > 0 && o.IdGarantiaCliente == null
+                && o.IdEstadoServicio != EstadosServicioSistema.Cancelado
+                && !context.SolicitudesGarantia.Any(s => s.IdOrdenServicio == idOrden && s.Decision == CoberturaGarantiaEnum.APROBADA))
+            .Select(o => new DeudaGarantiaDto(null, o.Codigo,
+                o.CostoTotal - (o.PagosCartera.Where(p => p.IdFactura == null).Sum(p => (decimal?)p.Abono) ?? 0),
+                o.FechaVencimientoCredito)).ToListAsync(cancellationToken);
+    }
 }

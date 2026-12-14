@@ -68,7 +68,7 @@ namespace SGAT.Infrastructure.Data.Configurations
                 t.HasCheckConstraint("CK_Factura_Estado", "[Estado] IN ('PENDIENTE','PAGADA','ANULADA')");
                 t.HasCheckConstraint(
                     "CK_Factura_MetodoPago",
-                    "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA','OTRO')");
+                    "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA','TARJETA_DEBITO','TARJETA_CREDITO','OTRO')");
             });
         }
     }

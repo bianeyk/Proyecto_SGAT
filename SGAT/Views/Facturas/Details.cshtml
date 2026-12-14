@@ -39,6 +39,10 @@
         <dt class="col-sm-3">Subtotal</dt><dd class="col-sm-9">@Model.Subtotal.Pesos()</dd>
         <dt class="col-sm-3">Total</dt><dd class="col-sm-9">@Model.Total.Pesos()</dd>
         <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@Model.SaldoPendiente.Pesos() @(Model is { SaldoPendiente: > 0, FechaVencimiento: DateTime vence } ? $"· vence {vence:dd/MM/yyyy}" : "")</dd>
+        @if (Model.AbonoSinRegistro > 0)
+        {
+            <dt class="col-sm-3">Abono al facturar</dt><dd class="col-sm-9">@Model.AbonoSinRegistro.Pesos(), sin registro individual</dd>
+        }
         <dt class="col-sm-3">Estado Factus</dt><dd class="col-sm-9">@(Model.FacturaElectronicaEstado ?? "No solicitada")</dd>
         <dt class="col-sm-3">Número Factus / CUFE</dt><dd class="col-sm-9">@Model.NumeroFacturaFactus / @Model.CufeFactus</dd>
     </dl>

@@ -18,8 +18,18 @@ namespace SGAT.Domain.Entities
 
         public string? Diagnostico { get; set; }
 
+        // Valor final acordado con el cliente, con los impuestos que correspondan.
+        // El estimado está en el diagnóstico, y los costos internos en las unidades y en la atención de garantía.
         public decimal CostoTotal { get; set; } = 0;
+        // Sin uso: lo pagado se suma de PagosCartera.
         public decimal Abono { get; set; } = 0;
+
+        // Crédito autorizado. ValorCredito es el saldo de ese día: la deuda actual se calcula con los pagos.
+        public decimal? ValorCredito { get; set; }
+        public DateTime? FechaVencimientoCredito { get; set; }
+        public DateTime? FechaAutorizacionCredito { get; set; }
+        public string? IdUsuarioAutorizaCredito { get; set; }
+        public string? ObservacionesCredito { get; set; }
 
         // Garantía general del servicio. Los repuestos tienen cada uno la suya.
         public int? GarantiaDias { get; set; }
@@ -63,6 +73,8 @@ namespace SGAT.Domain.Entities
         public ApplicationUser? UsuarioDecisionCobertura { get; set; }
 
         public ApplicationUser UsuarioCrea { get; set; } = null!;
+
+        public ApplicationUser? UsuarioAutorizaCredito { get; set; }
 
         public DiagnosticoTecnico? DiagnosticoTecnico { get; set; }
 

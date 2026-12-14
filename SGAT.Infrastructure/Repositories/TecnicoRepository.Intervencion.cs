@@ -16,7 +16,7 @@ public partial class TecnicoRepository
                     && a.RegistroId == ordenId && a.Observacion == "Reasignación de técnico"),
                 o.DetallesProducto.Any() || _context.MovimientosInventario.Any(m => m.IdOrdenServicio == ordenId),
                 o.Detalles.Any(),
-                o.Abono != 0 || o.PagosCartera.Any() || _context.Facturas.Any(f => f.Estado != EstadoFacturaEnum.ANULADA
+                o.Abono != 0 || o.ValorCredito != null || o.PagosCartera.Any() || _context.Facturas.Any(f => f.Estado != EstadoFacturaEnum.ANULADA
                     && (f.IdOrdenServicio == ordenId || f.Detalles.Any(d =>
                         d.OrdenServicioDetalle != null && d.OrdenServicioDetalle.IdOrdenServicio == ordenId))),
                 _context.SolicitudesGarantia.Any(s => s.IdOrdenServicio == ordenId && s.FechaCierre == null),

@@ -1,3 +1,4 @@
+using SGAT.Application.DTOs;
 using SGAT.Application.DTOs.Factura;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
@@ -13,16 +14,20 @@ public sealed class VinculoOrdenFactura(
     public Task<IReadOnlyList<OrdenFacturableDto>> FacturablesAsync(CancellationToken cancellationToken) =>
         ordenes.ConsultarFacturablesAsync(cancellationToken);
 
-    public async Task ComprobarAsync(int idOrden, int idCliente, int idFactura, CancellationToken cancellationToken)
+    public async Task ComprobarAsync(int idOrden, FacturaLeidaDto leida, CancellationToken cancellationToken)
     {
         var orden = await ObtenerAsync(idOrden, cancellationToken);
-        if (Impedimento(orden, idCliente, idFactura) is { } impedimento)
+        if ((Impedimento(orden, leida.IdCliente, leida.IdFactura) ?? Diferencia(orden, leida)) is { } impedimento)
             throw new InvalidOperationException(impedimento);
     }
 
+    public async Task<DateTime?> VencimientoAsync(int idOrden, CancellationToken cancellationToken) =>
+        (await ObtenerAsync(idOrden, cancellationToken)).VenceCredito;
+
     public async Task ExigirAbiertaAsync(int idOrden, CancellationToken cancellationToken)
     {
-        if ((await ObtenerAsync(idOrden, cancellationToken)).Cerrada)
+        // Con crédito, al anular la factura la deuda vuelve a la orden, aunque esté cerrada.
+        if (await ObtenerAsync(idOrden, cancellationToken) is { Cerrada: true, VenceCredito: null })
             throw new InvalidOperationException(
                 "La orden de esta factura ya tiene su cierre administrativo. La factura no se puede cambiar.");
     }
@@ -43,7 +48,7 @@ public sealed class VinculoOrdenFactura(
             await coberturas.VincularFacturaAsync(idOrden, cancellationToken);
         }, async () =>
         {
-            await ComprobarAsync(idOrden, leida.IdCliente, leida.IdFactura, cancellationToken);
+            await ComprobarAsync(idOrden, leida, cancellationToken);
             await ComprobarFacturaAsync(leida, idOrden, cancellationToken);
         }, cancellationToken);
 
@@ -91,6 +96,17 @@ public sealed class VinculoOrdenFactura(
         await ordenes.ConsultarSituacionAsync(idOrden, cancellationToken)
             ?? throw new ArgumentException("Selecciona una orden de servicio válida.");
 
+    // El valor de la orden ya incluye impuestos. Si no coincide, se detiene: no se ajusta la orden ni se crea otra deuda.
+    private static string? Diferencia(SituacionOrdenFacturaDto orden, FacturaLeidaDto leida)
+    {
+        if (orden.Cerrada && leida.ConProductos)
+            return $"La orden {orden.Codigo} ya está cerrada. Lo que se instaló va como servicio; otro producto se vende en una factura aparte.";
+        if (leida.Total == orden.Valor) return null;
+        var diferencia = Math.Abs(leida.Total - orden.Valor).Pesos();
+        return $"La factura suma {leida.Total.Pesos()} y el valor final de la orden {orden.Codigo} es {orden.Valor.Pesos()}, con impuestos incluidos. "
+            + $"La factura tiene {diferencia} {(leida.Total > orden.Valor ? "de más" : "de menos")}. Corrige los precios antes de guardar.";
+    }
+
     private static string? Impedimento(SituacionOrdenFacturaDto orden, int idCliente, int idFactura)
     {
         if (orden.EsGarantia || orden.IdCliente is null)
@@ -101,8 +117,6 @@ public sealed class VinculoOrdenFactura(
             return $"La orden {orden.Codigo} está cancelada. Su cobro todavía no está definido.";
         if (!EstadoAtencion.TieneResultado(orden.Progreso))
             return $"La orden {orden.Codigo} no tiene resultado técnico. Se factura cuando el técnico lo registre.";
-        if (orden.Cerrada)
-            return $"La orden {orden.Codigo} ya tiene su cierre administrativo.";
         if (orden.CubiertaPorGarantia)
             return $"La orden {orden.Codigo} está cubierta por una garantía aprobada.";
         return orden.IdFacturaVigente is int vigente && vigente != idFactura

@@ -413,12 +413,9 @@ namespace SGAT.Application.Services
                 diagnostico.CostoManoDeObra =
                     dto.CostoManoDeObra;
 
-                // En una reevaluación se conserva hasta el nuevo resultado.
-                if (!await EstaEnReevaluacionAsync(orden, cancellationToken))
-                {
-                    diagnostico.CostoTotalEstimado =
-                        dto.CostoManoDeObra;
-                }
+                // El valor final anterior está en la orden: el estimado sigue al diagnóstico.
+                diagnostico.CostoTotalEstimado =
+                    dto.CostoManoDeObra;
             }
 
             orden.Diagnostico = dto.DiagnosticoDetallado;
@@ -572,9 +569,7 @@ namespace SGAT.Application.Services
 
             if (!EsGarantia(orden))
             {
-                diagnostico.CostoTotalEstimado =
-                    dto.CostoFinal;
-
+                // El estimado del diagnóstico se conserva: este es el valor final que paga el cliente.
                 orden.CostoTotal =
                     dto.CostoFinal;
             }

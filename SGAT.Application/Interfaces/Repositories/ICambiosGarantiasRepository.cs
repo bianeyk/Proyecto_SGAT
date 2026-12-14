@@ -25,6 +25,8 @@ public interface ICambiosGarantiasRepository
     Task<bool> EquipoSinOtraAtencionAsync(int idEquipo, int idSolicitud, CancellationToken cancellationToken = default);
     Task<OrdenServicio?> BuscarOrdenAsync(string codigo, CancellationToken cancellationToken = default);
     Task<bool> OrdenVinculadaAsync(int idOrden, CancellationToken cancellationToken = default);
+    // Factura vigente, pagos o crédito.
+    Task<bool> OrdenConCobrosAsync(int idOrden, CancellationToken cancellationToken = default);
     Task<VinculosSolicitudDto> ConsultarVinculosAsync(int idSolicitud, CancellationToken cancellationToken = default);
     // Las unidades de esos reclamos. Sirve para bloquearlas antes de leerlos.
     Task<IReadOnlyList<int>> UnidadesDeReclamosAsync(IReadOnlyCollection<int> reclamos, CancellationToken cancellationToken = default);

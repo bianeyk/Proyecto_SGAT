@@ -84,13 +84,12 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
         }
         if (!factura.AdmiteEdicion)
         {
-            TempData["Error"] = "Solo se edita una factura pendiente, sin pagos y sin entregar. Anúlala y registra otra.";
+            TempData["Error"] = "Solo se edita una factura pendiente, sin pagos y sin entregar.";
             return RedirectToAction(nameof(Details), new { id });
         }
         var vm = new FacturaFormularioViewModel
         {
-            // Lo abonado al crearla no queda como pago: se propone de nuevo para no perderlo.
-            AbonoInicial = factura.Total - factura.SaldoPendiente, GarantiaDias = factura.GarantiaDias > 0 ? factura.GarantiaDias : null,
+            GarantiaDias = factura.GarantiaDias > 0 ? factura.GarantiaDias : null,
             FechaVencimiento = factura.FechaVencimiento?.ToString("yyyy-MM-dd"),
             IdFactura = id, IdCliente = factura.IdCliente, IdOrdenServicio = factura.IdOrdenServicio, MetodoPago = factura.MetodoPago,
             FechaFactura = factura.FechaFactura,

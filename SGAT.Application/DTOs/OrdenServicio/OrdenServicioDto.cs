@@ -40,7 +40,11 @@ namespace SGAT.Application.DTOs.OrdenServicio
         public decimal CostoTotal { get; set; } 
         // La orden se está reevaluando: el costo es el del resultado anterior.
         public bool CostoPorConfirmar { get; set; }
-        public decimal Abono { get; set; } 
+        // Se calculan con los pagos. Solo los ven el Administrador y el Gerente.
+        public decimal Saldo { get; set; }
+        public decimal Pagado { get; set; }
+        public bool ConCredito { get; set; }
+        public DateTime? VenceCredito { get; set; }
         public DateTime FechaIngreso { get; set; } 
         public DateTime? FechaPrometida { get; set; } 
         public string? Diagnostico { get; set; } 

@@ -1,3 +1,4 @@
+using SGAT.Application.DTOs;
 using SGAT.Application.DTOs.OrdenServicio;
 using SGAT.Domain.Entities;
 using SGAT.Domain.Enums;
@@ -10,13 +11,16 @@ public sealed partial class OrdenServicioService
     private static bool SinCobro(decimal costo, DatosCierreOrdenDto datos) =>
         costo <= 0 && !datos.CubiertaPorGarantia && datos.Facturas.Count == 0;
 
-    // Con cobro, la factura va antes de la entrega y es la obligación del cliente, aunque la pague después.
+    // Con cobro, la entrega exige el pago completo o un crédito autorizado. La factura puede venir después.
     // Sin cobro no se inventa ninguna: si había algo que cobrar, queda quién lo autorizó y por qué.
     private async Task<string?> ExigirCobroAsync(OrdenServicio orden, DatosCierreOrdenDto datos, string? motivo)
     {
-        if (datos.CubiertaPorGarantia || datos.Facturas.Count > 0) return null;
-        if (orden.CostoTotal > 0)
-            throw new InvalidOperationException("La orden tiene costo y falta su factura. Regístrala antes de entregar el equipo.");
+        if (datos.CubiertaPorGarantia) return null;
+        var saldo = datos.Saldo(orden.CostoTotal);
+        if (saldo > 0 && !datos.ConCredito)
+            throw new InvalidOperationException(
+                $"El cliente debe {saldo.Pesos()}. Registra el pago o autoriza el crédito antes de entregar el equipo.");
+        if (datos.Facturas.Count > 0 || orden.CostoTotal > 0) return null;
         if (!await repository.TieneCobrablesAsync(orden.IdOrdenServicio, default)) return null;
         return Texto(motivo, 500) ?? throw new ArgumentException(
             "El costo de la orden es cero y hay servicios o repuestos con precio, o no quedó registrado qué servicio se hizo. Escribe el motivo para entregarla sin cobro.");

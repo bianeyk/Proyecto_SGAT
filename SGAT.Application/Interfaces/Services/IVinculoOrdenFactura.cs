@@ -6,7 +6,9 @@ namespace SGAT.Application.Interfaces.Services;
 public interface IVinculoOrdenFactura
 {
     Task<IReadOnlyList<OrdenFacturableDto>> FacturablesAsync(CancellationToken cancellationToken);
-    Task ComprobarAsync(int idOrden, int idCliente, int idFactura, CancellationToken cancellationToken);
+    Task ComprobarAsync(int idOrden, FacturaLeidaDto leida, CancellationToken cancellationToken);
+    // El vencimiento del crédito de la orden, si tiene.
+    Task<DateTime?> VencimientoAsync(int idOrden, CancellationToken cancellationToken);
     Task ExigirAbiertaAsync(int idOrden, CancellationToken cancellationToken);
 
     // Comprueba y guarda en la misma transacción, con el bloqueo que comparten Órdenes, Taller y Garantías.
@@ -23,7 +25,7 @@ public interface IVinculoOrdenFactura
     // El mismo bloqueo que toma Garantías al recibir una reclamación de cada cobertura.
     Task TomarGarantiasAsync(IEnumerable<int> garantias);
 
-    // Para anular o eliminar: solo exige que la orden no esté cerrada.
+    // Para anular o eliminar: la orden no puede estar cerrada, salvo que su crédito respalde la deuda.
     Task RetirarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,
         Func<Task> guardar, CancellationToken cancellationToken);
 }

@@ -119,7 +119,7 @@
                 @if (Model.CostosVisibles)
                 {
                     <div class="col-6 col-md-4">
-                        <dt>Costo total</dt>
+                        <dt>Valor final, con impuestos</dt>
                         <dd class="fw-semibold">
                             $ @Model.CostoTotal.Cifra()
                             @if (Model.CostoPorConfirmar)
@@ -127,10 +127,6 @@
                                 <span class="badge text-bg-warning">Por confirmar</span>
                             }
                         </dd>
-                    </div>
-                    <div class="col-6 col-md-4">
-                        <dt>Abono</dt>
-                        <dd>$ @Model.Abono.Cifra()</dd>
                     </div>
                 }
                 <div class="col-12">
@@ -315,9 +311,34 @@
                 @if (Model.FechaCierre.HasValue && Model.CostoTotal < totalRepuestos)
                 {
                     <p class="alert alert-warning small py-2 mt-2 mb-0">
-                        El costo de la orden (@Model.CostoTotal.Pesos()) es menor que sus repuestos. Si no la cubre una garantía, revísalo antes de facturar o entregar.
+                        El valor final de la orden (@Model.CostoTotal.Pesos()) es menor que sus repuestos. Si no la cubre una garantía, revísalo antes de facturar o entregar.
                     </p>
                 }
+            </div>
+        </div>
+    }
+
+    @if (!esOrdenGarantia && Model.CostoTotal > 0 && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
+    {
+        <div class="sg-detail-panel mb-4" id="cobro">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Cobro</h2>
+                        <p class="sg-panel-subtitle">Para entregar el equipo, la orden debe estar pagada o tener un crédito autorizado.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 p-sm-4">
+                <p class="mb-2">
+                    Pagado @Model.Pagado.Pesos() · <strong>Saldo @Model.Saldo.Pesos()</strong>
+                    @if (Model.ConCredito)
+                    {
+                        <span>· Crédito autorizado, vence el @Model.VenceCredito?.ToString("dd/MM/yyyy")</span>
+                    }
+                </p>
+                <a asp-controller="Cartera" asp-action="Orden" asp-route-id="@Model.IdOrdenServicio" class="btn btn-outline-primary">@(Model.Saldo > 0 ? "Pagos y crédito" : "Ver pagos")</a>
             </div>
         </div>
     }
@@ -346,10 +367,10 @@
                             <a asp-controller="PagosFactura" asp-action="Index" asp-route-id="@factura.IdFactura" class="btn btn-sm btn-outline-primary ms-2">@(factura.Saldo > 0 ? "Registrar pago" : "Ver pagos")</a>
                         }
                     </p>
-                    @if (factura.Vigente && factura.Subtotal != Model.CostoTotal)
+                    @if (factura.Vigente && factura.Total != Model.CostoTotal)
                     {
                         <p class="alert alert-warning small py-2">
-                            El subtotal facturado (@factura.Subtotal.Pesos()) no coincide con el costo de la orden (@Model.CostoTotal.Pesos()). Revísalo.
+                            El total facturado (@factura.Total.Pesos()) no coincide con el valor final de la orden (@Model.CostoTotal.Pesos()). Revísalo.
                         </p>
                     }
                 }

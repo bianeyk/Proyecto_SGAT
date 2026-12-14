@@ -27,7 +27,8 @@ public partial class OrdenServicioRepository
             : o.GarantiaCliente == null ? "Garantía de producto" : o.GarantiaCliente.FacturaDetalle!.Descripcion,
         Estado = o.EstadoServicio.Nombre,
         Prioridad = o.Prioridad.ToString(),
-        CostoTotal = o.CostoTotal, Abono = o.Abono, FechaIngreso = o.FechaIngreso,
+        CostoTotal = o.CostoTotal, FechaIngreso = o.FechaIngreso,
+        ConCredito = o.ValorCredito != null, VenceCredito = o.FechaVencimientoCredito,
         FechaPrometida = o.FechaPrometida, FechaCierre = o.FechaCierre, FechaEntrega = o.FechaEntrega,
         FechaCierreAdministrativo = o.FechaCierreAdministrativo,
         GarantiaDias = o.GarantiaDias, Diagnostico = o.Diagnostico, Observaciones = o.Observaciones,
@@ -101,7 +102,7 @@ public partial class OrdenServicioRepository
 
     public Task<bool> TieneMovimientosAsync(int id, CancellationToken cancellationToken) =>
         _dbSet.AnyAsync(o => o.IdOrdenServicio == id && (o.Facturas.Any() ||
-            o.PagosCartera.Any() || o.Abono != 0 || o.DetallesProducto.Any(d =>
+            o.PagosCartera.Any() || o.Abono != 0 || o.ValorCredito != null || o.DetallesProducto.Any(d =>
                 d.Estado != EstadoOrdenServicioProductoEnum.CANCELADO
                 && d.Estado != EstadoOrdenServicioProductoEnum.DEVUELTO)), cancellationToken);
 
@@ -131,7 +132,13 @@ public partial class OrdenServicioRepository
             .Select(f => new FacturaCierreDto(f.NumeroFactura, f.SaldoPendiente,
                 f.Estado == EstadoFacturaEnum.PAGADA && f.SaldoPendiente == 0))
             .ToListAsync(cancellationToken);
-        return new(reservas, garantia, facturas);
+        var cobro = await _dbSet.AsNoTracking().Where(o => o.IdOrdenServicio == id)
+            .Select(o => new
+            {
+                Pagado = o.PagosCartera.Where(p => p.IdFactura == null).Sum(p => (decimal?)p.Abono) ?? 0,
+                ConCredito = o.ValorCredito != null
+            }).SingleAsync(cancellationToken);
+        return new(reservas, garantia, facturas, cobro.Pagado, cobro.ConCredito);
     }
 
     public Task<bool> TieneCobrablesAsync(int id, CancellationToken cancellationToken) =>

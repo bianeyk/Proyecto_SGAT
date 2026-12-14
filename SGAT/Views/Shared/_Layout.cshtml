@@ -91,6 +91,13 @@
                                         <i class="bi bi-receipt me-1" aria-hidden="true"></i> Facturas
                                     </a>
                                 </li>
+                                <li class="nav-item">
+                                    <a class="nav-link @(controlador == "Cartera" ? "active fw-semibold text-primary" : "text-dark")"
+                                       aria-current="@(controlador == "Cartera" ? "page" : null)"
+                                       asp-area="" asp-controller="Cartera" asp-action="Index">
+                                        <i class="bi bi-wallet2 me-1" aria-hidden="true"></i> Cartera
+                                    </a>
+                                </li>
                             }
                             <li class="nav-item">
                                 <a class="nav-link @(controlador == "Clientes" ? "active fw-semibold text-primary" : "text-dark")"

@@ -70,6 +70,11 @@ public sealed class CambiosGarantiasRepository(ApplicationDbContext context) : I
     public Task<bool> OrdenVinculadaAsync(int idOrden, CancellationToken cancellationToken = default)
         => context.SolicitudesGarantia.AsNoTracking().AnyAsync(s => s.IdOrdenServicio == idOrden, cancellationToken);
 
+    public Task<bool> OrdenConCobrosAsync(int idOrden, CancellationToken cancellationToken = default)
+        => context.OrdenesServicio.AsNoTracking().AnyAsync(o => o.IdOrdenServicio == idOrden
+            && (o.ValorCredito != null || o.PagosCartera.Any()
+                || o.Facturas.Any(f => f.Estado != EstadoFacturaEnum.ANULADA)), cancellationToken);
+
     public Task<VinculosSolicitudDto> ConsultarVinculosAsync(int idSolicitud, CancellationToken cancellationToken = default)
         => context.SolicitudesGarantia.AsNoTracking().Where(s => s.IdSolicitudGarantia == idSolicitud)
             .Select(s => new VinculosSolicitudDto(

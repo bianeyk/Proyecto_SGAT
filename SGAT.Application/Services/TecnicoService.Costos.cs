@@ -26,7 +26,7 @@ public partial class TecnicoService
         var cambia = dto.CostoFinal != anterior;
         if (cambia && await TieneCobrosAsync(orden, cancellationToken))
             throw new InvalidOperationException(
-                "La orden tiene una factura vigente o pagos. Solo puedes confirmar el costo anterior.");
+                "La orden tiene una factura vigente, pagos o un crédito. Solo puedes confirmar el costo anterior.");
         if (!cambia && !dto.CostoConfirmado)
             throw new InvalidOperationException("Confirma el costo anterior o escribe el nuevo valor.");
 

@@ -16,6 +16,8 @@ namespace SGAT.Application.DTOs.Factura
         public DateTime? FechaVencimiento { get; set; }
         public bool AdmiteEdicion { get; set; }
         public bool TienePagos { get; set; }
+        // Facturas anteriores: lo que bajó el saldo sin quedar como pago.
+        public decimal AbonoSinRegistro { get; set; }
         public bool TieneUnidades { get; set; }
         public bool TieneGarantias { get; set; }
         public bool FaltaGarantia { get; set; }

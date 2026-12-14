@@ -45,6 +45,11 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.Property(o => o.CostoManoObraInterna).HasPrecision(18, 2);
             builder.Property(o => o.CostoServicioExterno).HasPrecision(18, 2);
             builder.Property(o => o.OtrosCostosGarantia).HasPrecision(18, 2);
+            builder.Property(o => o.ValorCredito).HasPrecision(18, 2);
+            builder.Property(o => o.FechaVencimientoCredito).HasColumnType("date");
+            builder.Property(o => o.FechaAutorizacionCredito).HasColumnType("datetime2");
+            builder.Property(o => o.IdUsuarioAutorizaCredito).HasMaxLength(450);
+            builder.Property(o => o.ObservacionesCredito).HasMaxLength(500);
             builder.Property(o => o.Version).IsRowVersion();
 
             // Una sola orden sin cierre administrativo por equipo.
@@ -72,6 +77,8 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasForeignKey(o => o.IdGarantiaCliente).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(o => o.UsuarioDecisionCobertura).WithMany()
                 .HasForeignKey(o => o.IdUsuarioDecisionCobertura).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(o => o.UsuarioAutorizaCredito).WithMany()
+                .HasForeignKey(o => o.IdUsuarioAutorizaCredito).OnDelete(DeleteBehavior.NoAction);
 
             builder.ToTable(t =>
             {
@@ -88,6 +95,12 @@ namespace SGAT.Infrastructure.Data.Configurations
                 t.HasCheckConstraint("CK_OrdenServicio_CierreAdministrativo",
                     "[FechaCierreAdministrativo] IS NULL OR ([FechaEntrega] IS NOT NULL " +
                     "AND [FechaCierreAdministrativo] >= [FechaEntrega])");
+                t.HasCheckConstraint("CK_OrdenServicio_Credito",
+                    "([ValorCredito] IS NULL AND [FechaVencimientoCredito] IS NULL AND [FechaAutorizacionCredito] IS NULL " +
+                    "AND [IdUsuarioAutorizaCredito] IS NULL AND [ObservacionesCredito] IS NULL) " +
+                    "OR ([ValorCredito] > 0 AND [ValorCredito] IS NOT NULL AND [FechaVencimientoCredito] IS NOT NULL " +
+                    "AND [FechaAutorizacionCredito] IS NOT NULL AND [IdUsuarioAutorizaCredito] IS NOT NULL " +
+                    "AND [FechaVencimientoCredito] >= CONVERT(date, [FechaAutorizacionCredito]))");
                 t.HasCheckConstraint("CK_OrdenServicio_CostosGarantia",
                     "[CostoManoObraInterna] >= 0 AND [CostoServicioExterno] >= 0 AND [OtrosCostosGarantia] >= 0");
             });

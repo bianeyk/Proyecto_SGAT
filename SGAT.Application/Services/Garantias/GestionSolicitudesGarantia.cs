@@ -215,6 +215,9 @@ public sealed partial class GestionGarantiasService
                 "La orden debe ser del mismo equipo, estar activa y haberse abierto después de recibir la garantía.");
             // La orden tiene su propio responsable en el Taller, que puede ser otro técnico.
             Exigir(!await cambios.OrdenVinculadaAsync(orden!.IdOrdenServicio, ct), "La orden ya atiende otra garantía.");
+            // La garantía deja la orden sin cobro: no puede borrar una deuda ni dinero ya recibido.
+            Exigir(!await cambios.OrdenConCobrosAsync(orden.IdOrdenServicio, ct),
+                "La orden ya tiene factura, pagos o crédito. La garantía se atiende en otra orden.");
             solicitud.IdOrdenServicio = orden.IdOrdenServicio;
             Anotar(solicitud, "Orden vinculada", $"La intervención se hace en la orden {orden.Codigo}.");
         }, ct);

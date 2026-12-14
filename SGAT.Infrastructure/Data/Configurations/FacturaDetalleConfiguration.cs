@@ -17,7 +17,8 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.Property(d => d.Descripcion).HasMaxLength(255).IsRequired();
             builder.Property(d => d.Cantidad).HasColumnType("int").HasDefaultValue(1);
             builder.Property(d => d.PrecioUnitario).HasColumnType("decimal(18,2)");
-            builder.Property(d => d.TarifaImpuesto).HasColumnType("decimal(5,2)").HasDefaultValue(19m);
+            // Sin centinela, una tarifa de 0 % se guardaría con el 19 de la columna.
+            builder.Property(d => d.TarifaImpuesto).HasColumnType("decimal(5,2)").HasDefaultValue(19m).HasSentinel(-1m);
 
             builder.Property(d => d.Subtotal)
                 .HasColumnType("decimal(18,2)")

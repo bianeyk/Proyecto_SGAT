@@ -59,7 +59,8 @@ public sealed record ClienteReclamanteDto(int IdCliente, string Nombre, IReadOnl
 public sealed record EquipoReclamanteDto(int IdEquipo, string Nombre);
 
 // Solo informa: deber una factura no quita, aplaza ni rechaza la garantía.
-public sealed record DeudaGarantiaDto(int IdFactura, string Numero, decimal Saldo, DateTime? FechaVencimiento)
+// IdFactura null: la orden todavía no tiene factura y Numero es su código.
+public sealed record DeudaGarantiaDto(int? IdFactura, string Numero, decimal Saldo, DateTime? FechaVencimiento)
 {
     public int DiasMora { get; init; }
 }

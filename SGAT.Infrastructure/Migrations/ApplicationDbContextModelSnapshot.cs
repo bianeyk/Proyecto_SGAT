@@ -914,7 +914,7 @@ namespace SGAT.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_Factura_Iva", "[Iva] >= 0");
 
-                            t.HasCheckConstraint("CK_Factura_MetodoPago", "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA','OTRO')");
+                            t.HasCheckConstraint("CK_Factura_MetodoPago", "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA','TARJETA_DEBITO','TARJETA_CREDITO','OTRO')");
 
                             t.HasCheckConstraint("CK_Factura_SaldoPendiente", "[SaldoPendiente] >= 0");
 
@@ -1590,6 +1590,9 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<DateTime?>("FechaAutorizacionCredito")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("FechaCierre")
                         .HasColumnType("datetime2");
 
@@ -1616,6 +1619,9 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<DateTime?>("FechaPrometida")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("FechaVencimientoCredito")
+                        .HasColumnType("date");
+
                     b.Property<int?>("GarantiaDias")
                         .HasColumnType("int");
 
@@ -1627,6 +1633,10 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.Property<int?>("IdGarantiaCliente")
                         .HasColumnType("int");
+
+                    b.Property<string>("IdUsuarioAutorizaCredito")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("IdUsuarioCrea")
                         .IsRequired()
@@ -1644,6 +1654,10 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<string>("Observaciones")
                         .HasColumnType("varchar(max)");
 
+                    b.Property<string>("ObservacionesCredito")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<decimal?>("OtrosCostosGarantia")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -1658,6 +1672,10 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<string>("TipoAtencion")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("ValorCredito")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<byte[]>("Version")
                         .IsConcurrencyToken()
@@ -1676,6 +1694,8 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.HasIndex("IdGarantiaCliente");
 
+                    b.HasIndex("IdUsuarioAutorizaCredito");
+
                     b.HasIndex("IdUsuarioCrea");
 
                     b.HasIndex("IdUsuarioDecisionCobertura");
@@ -1691,6 +1711,8 @@ namespace SGAT.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_OrdenServicio_Cobertura", "[CoberturaGarantia] IN ('PENDIENTE','APROBADA','RECHAZADA')");
 
                             t.HasCheckConstraint("CK_OrdenServicio_CostosGarantia", "[CostoManoObraInterna] >= 0 AND [CostoServicioExterno] >= 0 AND [OtrosCostosGarantia] >= 0");
+
+                            t.HasCheckConstraint("CK_OrdenServicio_Credito", "([ValorCredito] IS NULL AND [FechaVencimientoCredito] IS NULL AND [FechaAutorizacionCredito] IS NULL AND [IdUsuarioAutorizaCredito] IS NULL AND [ObservacionesCredito] IS NULL) OR ([ValorCredito] > 0 AND [ValorCredito] IS NOT NULL AND [FechaVencimientoCredito] IS NOT NULL AND [FechaAutorizacionCredito] IS NOT NULL AND [IdUsuarioAutorizaCredito] IS NOT NULL AND [FechaVencimientoCredito] >= CONVERT(date, [FechaAutorizacionCredito]))");
 
                             t.HasCheckConstraint("CK_OrdenServicio_Equipo", "[IdEquipo] IS NOT NULL OR ([TipoAtencion] IS NOT NULL AND [TipoAtencion] = 'GARANTIA_PRODUCTO')");
 
@@ -1830,11 +1852,15 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<int>("IdCliente")
                         .HasColumnType("int");
 
-                    b.Property<int>("IdFactura")
+                    b.Property<int?>("IdFactura")
                         .HasColumnType("int");
 
                     b.Property<int?>("IdOrdenServicio")
                         .HasColumnType("int");
+
+                    b.Property<string>("IdUsuario")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("MetodoPago")
                         .IsRequired()
@@ -1857,11 +1883,15 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.HasIndex("IdOrdenServicio");
 
+                    b.HasIndex("IdUsuario");
+
                     b.ToTable("PagosCartera", t =>
                         {
                             t.HasCheckConstraint("CK_PagoCartera_Abono", "[Abono] > 0");
 
-                            t.HasCheckConstraint("CK_PagoCartera_MetodoPago", "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','OTRO')");
+                            t.HasCheckConstraint("CK_PagoCartera_MetodoPago", "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA_DEBITO','TARJETA_CREDITO','OTRO')");
+
+                            t.HasCheckConstraint("CK_PagoCartera_Origen", "[IdFactura] IS NOT NULL OR ([IdOrdenServicio] IS NOT NULL AND [IdUsuario] IS NOT NULL)");
                         });
                 });
 
@@ -2911,6 +2941,11 @@ namespace SGAT.Infrastructure.Migrations
                         .HasForeignKey("IdGarantiaCliente")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioAutorizaCredito")
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioAutorizaCredito")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioCrea")
                         .WithMany("OrdenesCreadas")
                         .HasForeignKey("IdUsuarioCrea")
@@ -2927,6 +2962,8 @@ namespace SGAT.Infrastructure.Migrations
                     b.Navigation("EstadoServicio");
 
                     b.Navigation("GarantiaCliente");
+
+                    b.Navigation("UsuarioAutorizaCredito");
 
                     b.Navigation("UsuarioCrea");
 
@@ -2996,12 +3033,16 @@ namespace SGAT.Infrastructure.Migrations
                     b.HasOne("SGAT.Domain.Entities.Factura", "Factura")
                         .WithMany("PagosCartera")
                         .HasForeignKey("IdFactura")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("SGAT.Domain.Entities.OrdenServicio", "OrdenServicio")
                         .WithMany("PagosCartera")
                         .HasForeignKey("IdOrdenServicio")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("IdUsuario")
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Cliente");
@@ -3009,6 +3050,8 @@ namespace SGAT.Infrastructure.Migrations
                     b.Navigation("Factura");
 
                     b.Navigation("OrdenServicio");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.Producto", b =>

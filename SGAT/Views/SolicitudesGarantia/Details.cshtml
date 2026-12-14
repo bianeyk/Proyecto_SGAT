@@ -34,13 +34,13 @@
     @foreach (var deuda in Model.Deuda)
     {
         <p class="mb-1">
-            Factura @deuda.Numero: @(deuda.Saldo <= 0 ? "pagada" : $"debe {deuda.Saldo.Pesos()}, "
+            @(deuda.IdFactura is null ? "Orden" : "Factura") @deuda.Numero: @(deuda.Saldo <= 0 ? "pagada" : $"debe {deuda.Saldo.Pesos()}, "
                 + (deuda.FechaVencimiento is DateTime vence ? $"vence {vence:dd/MM/yyyy}" : "sin vencimiento registrado") + (deuda.DiasMora > 0 ? $", {deuda.DiasMora} días de mora" : ""))
         </p>
     }
     @if (Model.Deuda.Count == 0)
     {
-        <p class="mb-1">No tiene una factura vigente en SGAT.</p>
+        <p class="mb-1">No tiene una factura ni un valor por cobrar en SGAT.</p>
     }
     <p class="small text-body-secondary mb-0">Es solo informativo. La deuda no cambia la garantía ni su decisión, y la garantía no cambia la deuda.</p>
 </section>

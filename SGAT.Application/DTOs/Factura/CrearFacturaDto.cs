@@ -14,7 +14,10 @@ namespace SGAT.Application.DTOs.Factura
         public string? Observaciones { get; set; }
         public int GarantiaDias { get; set; } = 0;
         public DateTime FechaFactura { get; set; } = DateTime.Today;
+        // Lo recibido al facturar. Queda como pago, con el medio local de la factura.
         public decimal AbonoInicial { get; set; }
+        public string? ReferenciaPago { get; set; }
+        public string? ObservacionPago { get; set; }
         public bool FacturaElectronica { get; set; }
         public string CodigoDocumentoCliente { get; set; } = "13";
         public string CodigoOrganizacionLegal { get; set; } = "2";

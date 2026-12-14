@@ -1,0 +1,27 @@
+@model IReadOnlyList<SGAT.Application.DTOs.Factura.PagoFacturaDto>
+<h2 class="h5">Pagos registrados</h2>
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Todavía no hay pagos.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Fecha</th><th>Valor</th><th>Medio</th><th>Referencia</th><th>Observación</th><th>Registrado</th></tr></thead>
+            <tbody>
+            @foreach (var p in Model)
+            {
+                <tr>
+                    <td>@p.Fecha.ToString("dd/MM/yyyy")</td>
+                    <td class="text-nowrap">@p.Abono.Pesos()</td>
+                    <td>@SGAT.Application.Services.Cartera.ReglasPago.Texto(p.Metodo)</td>
+                    <td class="text-break">@(p.Referencia ?? "Sin referencia")</td>
+                    <td class="text-break">@p.Observacion</td>
+                    <td>@(p.RegistradoPor ?? "Sin responsable"), @p.FechaRegistro.ToString("dd/MM/yyyy HH:mm")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

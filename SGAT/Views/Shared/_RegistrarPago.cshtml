@@ -1,0 +1,42 @@
+@model SGAT.Web.ViewModels.Factura.PagoFormularioViewModel
+@using SGAT.Application.Services.Cartera
+@{ string Numero(decimal valor) => valor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); }
+<input type="hidden" name="SaldoVisto" value="@Numero(Model.SaldoVisto)" />
+<div class="row g-3">
+    <div class="col-md-3">
+        <label for="Abono" class="form-label">Valor</label>
+        <input name="Abono" id="Abono" type="number" step="0.01" min="0.01" max="@Numero(Model.Saldo)" required
+               value="@Numero(Model.Abono)" class="form-control" />
+        <span asp-validation-for="Abono" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label for="Fecha" class="form-label">Fecha del pago</label>
+        <input name="Fecha" id="Fecha" type="date" class="form-control" required value="@Model.Fecha.ToString("yyyy-MM-dd")"
+               min="@Model.Desde.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+        <span asp-validation-for="Fecha" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label for="Metodo" class="form-label">Medio de pago</label>
+        <select name="Metodo" id="Metodo" class="form-select" required>
+            <option value="">Selecciona</option>
+            @foreach (var metodo in ReglasPago.Metodos)
+            {
+                <option value="@metodo" selected="@(metodo.ToString() == Model.Metodo)">@ReglasPago.Texto(metodo.ToString())</option>
+            }
+        </select>
+        <span asp-validation-for="Metodo" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label for="Referencia" class="form-label">Referencia</label>
+        <input name="Referencia" id="Referencia" class="form-control" maxlength="100" value="@Model.Referencia" aria-describedby="ayudaReferencia" />
+        <small id="ayudaReferencia" class="form-text">Obligatoria en transferencias. En tarjetas, el número del comprobante, nunca el de la tarjeta.</small>
+        <span asp-validation-for="Referencia" class="text-danger"></span>
+    </div>
+    <div class="col-12">
+        <label for="Observacion" class="form-label">Observación</label>
+        <input name="Observacion" id="Observacion" class="form-control" maxlength="255" value="@Model.Observacion" aria-describedby="ayudaObservacion" />
+        <small id="ayudaObservacion" class="form-text">Obligatoria si el medio es Otro.</small>
+        <span asp-validation-for="Observacion" class="text-danger"></span>
+    </div>
+</div>
+<button type="submit" class="btn btn-primary mt-3">Registrar pago</button>

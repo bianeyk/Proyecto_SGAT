@@ -29,6 +29,13 @@ public sealed class PagoFormularioViewModel
     [BindNever]
     public PagosFacturaDto? Factura { get; set; }
 
-    public RegistrarPagoDto ADto(int idFactura) =>
-        new(idFactura, Abono, Fecha, Metodo, Referencia, Observacion, SaldoVisto);
+    [BindNever]
+    public decimal Saldo { get; set; }
+
+    [BindNever]
+    public DateTime Desde { get; set; }
+
+    // Id de la factura o de la orden que se paga.
+    public RegistrarPagoDto ADto(int id) =>
+        new(id, Abono, Fecha, Metodo, Referencia, Observacion, SaldoVisto);
 }

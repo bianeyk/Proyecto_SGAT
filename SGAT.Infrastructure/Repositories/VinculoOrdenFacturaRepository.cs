@@ -15,7 +15,7 @@ public sealed class VinculoOrdenFacturaRepository(ApplicationDbContext context) 
     public async Task<IReadOnlyList<OrdenFacturableDto>> ConsultarFacturablesAsync(CancellationToken cancellationToken) =>
         await context.OrdenesServicio.AsNoTracking()
             .Where(o => o.IdGarantiaCliente == null && o.Equipo != null && o.Equipo.Cliente.Activo
-                && o.IdEstadoServicio != EstadosServicioSistema.Cancelado && o.FechaCierreAdministrativo == null
+                && o.IdEstadoServicio != EstadosServicioSistema.Cancelado && o.CostoTotal > 0
                 && (o.EstadoOrden == EstadoOrden.Finalizado || o.EstadoOrden == EstadoOrden.NoReparable)
                 && !context.Facturas.Any(f => f.Estado != EstadoFacturaEnum.ANULADA
                     && (f.IdOrdenServicio == o.IdOrdenServicio || f.Detalles.Any(d => d.OrdenServicioDetalle != null
@@ -24,7 +24,8 @@ public sealed class VinculoOrdenFacturaRepository(ApplicationDbContext context) 
                     && s.Decision == CoberturaGarantiaEnum.APROBADA))
             .OrderByDescending(o => o.IdOrdenServicio)
             .Select(o => new OrdenFacturableDto(o.IdOrdenServicio, o.Codigo, o.Equipo!.IdCliente,
-                o.Equipo.Marca.Nombre + " " + o.Equipo.Modelo, o.CostoTotal))
+                o.Equipo.Marca.Nombre + " " + o.Equipo.Modelo, o.CostoTotal,
+                o.PagosCartera.Where(p => p.IdFactura == null).Sum(p => (decimal?)p.Abono) ?? 0, o.FechaVencimientoCredito))
             .ToListAsync(cancellationToken);
 
     public Task<SituacionOrdenFacturaDto?> ConsultarSituacionAsync(int idOrden, CancellationToken cancellationToken) =>
@@ -37,7 +38,8 @@ public sealed class VinculoOrdenFacturaRepository(ApplicationDbContext context) 
                 context.Facturas.DeOrden(idOrden).Vigentes()
                     .OrderBy(f => f.IdFactura).Select(f => (int?)f.IdFactura).FirstOrDefault(),
                 context.Facturas.DeOrden(idOrden).Vigentes()
-                    .OrderBy(f => f.IdFactura).Select(f => f.NumeroFactura).FirstOrDefault(), o.FechaEntrega))
+                    .OrderBy(f => f.IdFactura).Select(f => f.NumeroFactura).FirstOrDefault(), o.FechaEntrega,
+                o.CostoTotal, o.FechaVencimientoCredito))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<FacturaGuardadaDto?> ConsultarFacturaAsync(int idFactura, CancellationToken cancellationToken) =>

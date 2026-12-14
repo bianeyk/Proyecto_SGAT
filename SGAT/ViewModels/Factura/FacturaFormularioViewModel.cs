@@ -36,7 +36,9 @@ public sealed class FacturaFormularioViewModel
     // Solo para servicios sin orden. Los productos llevan la suya en su línea y las órdenes la definen ellas.
     [Range(1, PlazosGarantiaOptions.Maximo, ErrorMessage = "La garantía debe estar entre {1} y {2} días.")]
     public int? GarantiaDias { get; set; }
-    [Range(0, double.MaxValue)] public decimal AbonoInicial { get; set; }
+    [Range(0, double.MaxValue), Display(Name = "Recibido ahora")] public decimal AbonoInicial { get; set; }
+    [StringLength(100), Display(Name = "Referencia del pago")] public string? ReferenciaPago { get; set; }
+    [StringLength(255), Display(Name = "Observación del pago")] public string? ObservacionPago { get; set; }
     public bool FacturaElectronica { get; set; }
     [Required] public string CodigoDocumentoCliente { get; set; } = "13";
     [Required] public string CodigoOrganizacionLegal { get; set; } = "2";
@@ -56,7 +58,7 @@ public sealed class FacturaFormularioViewModel
     public CrearFacturaDto ADto() => new()
     {
         Operacion = Operacion, IdCliente = IdCliente, IdOrdenServicio = IdOrdenServicio, FechaFactura = FechaFactura, MetodoPago = MetodoPago, Observaciones = Observaciones,
-        GarantiaDias = GarantiaDias ?? 0, AbonoInicial = AbonoInicial, FacturaElectronica = FacturaElectronica,
+        GarantiaDias = GarantiaDias ?? 0, AbonoInicial = AbonoInicial, ReferenciaPago = ReferenciaPago, ObservacionPago = ObservacionPago, FacturaElectronica = FacturaElectronica,
         CodigoDocumentoCliente = CodigoDocumentoCliente, CodigoOrganizacionLegal = CodigoOrganizacionLegal,
         CodigoTributoCliente = CodigoTributoCliente, CodigoMunicipioCliente = CodigoMunicipioCliente,
         ResponsabilidadesCliente = ResponsabilidadesCliente, RazonSocialCliente = RazonSocialCliente,

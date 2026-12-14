@@ -1,0 +1,14 @@
+@model SGAT.Web.ViewModels.Cartera.VencimientoViewModel
+@* Va dentro del formulario de quien lo usa: una orden o una factura. *@
+<input type="hidden" name="VencimientoVisto" value="@Model.VencimientoVisto?.ToString("yyyy-MM-dd")" />
+<div class="row g-3 align-items-end">
+    <div class="col-md-3">
+        <label for="nuevoVencimiento" class="form-label">Nuevo vencimiento</label>
+        <input name="Vencimiento" id="nuevoVencimiento" type="date" class="form-control" required min="@Model.Desde.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-md-6">
+        <label for="motivoVencimiento" class="form-label">Motivo del cambio</label>
+        <input name="Motivo" id="motivoVencimiento" class="form-control" maxlength="500" required />
+    </div>
+    <div class="col-md-3"><button type="submit" class="btn btn-outline-primary">Cambiar vencimiento</button></div>
+</div>

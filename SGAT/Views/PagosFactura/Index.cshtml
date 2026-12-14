@@ -3,7 +3,6 @@
 @{
     var f = Model.Factura!;
     ViewData["Title"] = $"Pagos de la factura {f.Numero}";
-    string Numero(decimal valor) => valor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 }
 <div class="container py-4">
     @if (TempData["Success"] is not null)
@@ -32,10 +31,30 @@
         <dt class="col-sm-3">Total de la factura</dt><dd class="col-sm-9">@f.Total.Pesos()</dd>
         @if (f.AbonoInicial > 0)
         {
-            <dt class="col-sm-3">Abono al facturar</dt><dd class="col-sm-9">@f.AbonoInicial.Pesos()</dd>
+            <dt class="col-sm-3">Abono al facturar</dt>
+            <dd class="col-sm-9">@f.AbonoInicial.Pesos() <span class="small text-muted">sin registro individual de fecha ni responsable</span></dd>
         }
         <dt class="col-sm-3">Pagos registrados</dt><dd class="col-sm-9">@f.Pagos.Sum(p => p.Abono).Pesos()</dd>
         <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9 fw-bold">@f.Saldo.Pesos()</dd>
+        @if (f.Saldo > 0)
+        {
+            <dt class="col-sm-3">Vencimiento</dt>
+            <dd class="col-sm-9">
+                @(f.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "Sin fecha")
+                @if (f.DiasMora > 0)
+                {
+                    <span class="text-danger fw-semibold">· @f.DiasMora días de mora</span>
+                }
+                @if (f.IdOrdenServicio is int deOrden)
+                {
+                    <a asp-controller="Cartera" asp-action="Orden" asp-route-id="@deOrden" class="ms-2">Ver el crédito de la orden</a>
+                }
+            </dd>
+        }
+        @if (f.Liquidada is DateTime fin)
+        {
+            <dt class="col-sm-3">Pagada el</dt><dd class="col-sm-9">@fin.ToString("dd/MM/yyyy")</dd>
+        }
     </dl>
 
     <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
@@ -50,45 +69,7 @@
         }
         <form asp-action="Registrar" asp-route-id="@f.IdFactura" method="post" class="mb-4" id="formPago"
               data-confirmacion="¿Confirmas registrar este pago? Después no se puede editar ni eliminar.">
-            <input type="hidden" name="SaldoVisto" value="@Numero(Model.SaldoVisto)" />
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label asp-for="Abono" class="form-label"></label>
-                    <input name="Abono" id="Abono" type="number" step="0.01" min="0.01" max="@Numero(f.Saldo)" required
-                           value="@Numero(Model.Abono)" class="form-control" />
-                    <span asp-validation-for="Abono" class="text-danger"></span>
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="Fecha" class="form-label"></label>
-                    <input asp-for="Fecha" type="date" class="form-control" required
-                           min="@f.FechaFactura.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
-                    <span asp-validation-for="Fecha" class="text-danger"></span>
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="Metodo" class="form-label"></label>
-                    <select asp-for="Metodo" class="form-select" required>
-                        <option value="">Selecciona</option>
-                        @foreach (var metodo in SGAT.Application.Services.PagosFacturaService.Metodos)
-                        {
-                            <option value="@metodo">@metodo</option>
-                        }
-                    </select>
-                    <span asp-validation-for="Metodo" class="text-danger"></span>
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="Referencia" class="form-label"></label>
-                    <input asp-for="Referencia" class="form-control" maxlength="100" aria-describedby="ayudaReferencia" />
-                    <small id="ayudaReferencia" class="form-text">Obligatoria en transferencias.</small>
-                    <span asp-validation-for="Referencia" class="text-danger"></span>
-                </div>
-                <div class="col-12">
-                    <label asp-for="Observacion" class="form-label"></label>
-                    <input asp-for="Observacion" class="form-control" maxlength="255" aria-describedby="ayudaObservacion" />
-                    <small id="ayudaObservacion" class="form-text">Obligatoria si el medio es OTRO.</small>
-                    <span asp-validation-for="Observacion" class="text-danger"></span>
-                </div>
-            </div>
-            <button type="submit" class="btn btn-primary mt-3">Registrar pago</button>
+            <partial name="_RegistrarPago" model="Model" />
         </form>
     }
     else if (f.Estado == EstadoFacturaEnum.PAGADA && f.IdOrdenServicio is not null)
@@ -96,32 +77,15 @@
         <p class="alert alert-info">La factura está pagada. Si el equipo ya se entregó, cierra la orden desde su página.</p>
     }
 
-    <h2 class="h5">Pagos registrados</h2>
-    @if (f.Pagos.Count == 0)
+    @if (f.AdmiteCambiarVencimiento)
     {
-        <p class="text-muted">Todavía no hay pagos.</p>
+        <h2 class="h5">Cambiar el vencimiento</h2>
+        <form asp-action="CambiarVencimiento" asp-route-id="@f.IdFactura" method="post" class="mb-4" id="formVencimiento">
+            <partial name="_CambiarVencimiento" model="new SGAT.Web.ViewModels.Cartera.VencimientoViewModel { VencimientoVisto = f.FechaVencimiento, Desde = f.FechaFactura }" />
+        </form>
     }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table align-middle">
-                <thead><tr><th>Fecha</th><th>Valor</th><th>Medio</th><th>Referencia</th><th>Observación</th><th>Registrado</th></tr></thead>
-                <tbody>
-                @foreach (var p in f.Pagos)
-                {
-                    <tr>
-                        <td>@p.Fecha.ToString("dd/MM/yyyy")</td>
-                        <td class="text-nowrap">@p.Abono.Pesos()</td>
-                        <td>@p.Metodo</td>
-                        <td class="text-break">@(p.Referencia ?? "Sin referencia")</td>
-                        <td class="text-break">@p.Observacion</td>
-                        <td>@(p.RegistradoPor ?? "Sin responsable"), @p.FechaRegistro.ToString("dd/MM/yyyy HH:mm")</td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
-    }
+    <partial name="_PagosRegistrados" model="f.Pagos" />
+    <partial name="_EventosCartera" model="f.Eventos" />
     <a asp-controller="Facturas" asp-action="Details" asp-route-id="@f.IdFactura" class="btn btn-secondary">Volver a la factura</a>
 </div>
 @section Scripts {

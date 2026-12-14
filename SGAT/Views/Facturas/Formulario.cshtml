@@ -30,15 +30,25 @@
                         @foreach (var o in Model.Ordenes)
                         {
                             <option value="@o.IdOrdenServicio" data-cliente="@o.IdCliente" data-codigo="@o.Codigo"
-                                    data-costo="@o.CostoTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">@o.Codigo · @o.Equipo · @o.CostoTotal.Pesos()</option>
+                                    data-costo="@o.CostoTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                    data-pagado="@o.Pagado.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" data-vence="@o.VenceCredito?.ToString("yyyy-MM-dd")">@o.Codigo · @o.Equipo · @o.CostoTotal.Pesos()</option>
                         }
                     </select>
-                    <small id="ayudaOrden" class="form-text">Si cobras una orden, selecciónala: sin ese dato la orden no se puede cerrar.</small>
+                    <small id="ayudaOrden" class="form-text">Si cobras una orden, selecciónala. El total debe ser igual a su valor final, que ya incluye impuestos.</small>
                 }
             </div>
             <div class="col-md-3"><label asp-for="FechaFactura" class="form-label">Fecha de factura</label><input asp-for="FechaFactura" class="form-control" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" /><span asp-validation-for="FechaFactura" class="text-danger"></span></div>
             <div class="col-md-2"><label asp-for="MetodoPago" class="form-label">Medio de pago local</label>
-                <select asp-for="MetodoPago" class="form-select"><option>EFECTIVO</option><option>TRANSFERENCIA</option><option>TARJETA</option><option>OTRO</option></select></div>
+                <select asp-for="MetodoPago" class="form-select">
+                    @foreach (var metodo in SGAT.Application.Services.Cartera.ReglasPago.Metodos)
+                    {
+                        <option value="@metodo">@SGAT.Application.Services.Cartera.ReglasPago.Texto(metodo.ToString())</option>
+                    }
+                    @if (Model.MetodoPago == "TARJETA")
+                    {
+                        <option value="TARJETA">Tarjeta</option>
+                    }
+                </select></div>
             <div class="col-md-4" id="garantiaServicios"><label asp-for="GarantiaDias" class="form-label">Garantía de los servicios (días)</label><input asp-for="GarantiaDias" class="form-control" min="@Plazos.Minimo(null)" aria-describedby="ayudaGarantia" /><small id="ayudaGarantia" class="form-text">Mínimo autorizado: @Plazos.Minimo(null). Cada producto lleva la suya en el detalle.</small><span asp-validation-for="GarantiaDias" class="text-danger"></span></div>
             <p class="col-md-4 small text-muted mb-0 align-self-end d-none" id="garantiaOrden">La garantía del servicio está en la orden. La factura solo la muestra.</p>
         </div>
@@ -62,6 +72,17 @@
                 <div class="col-md-1"><input name="Detalles[@i].Cantidad" value="@Model.Detalles[i].Cantidad" type="number" min="1" class="form-control cantidad" placeholder="Cant." required /></div>
                 <div class="col-md-2"><input name="Detalles[@i].PrecioUnitario" value="@Model.Detalles[i].PrecioUnitario" type="number" min="0" step=".01" class="form-control precio" placeholder="Precio unitario" required /></div>
                 <div class="col-md-1"><button type="button" class="btn btn-outline-danger quitar">×</button></div>
+                <div class="col-md-3 d-none linea-iva">
+                    <label class="form-label small mb-1">IVA de esta línea
+                        <select name="Detalles[@i].TarifaImpuesto" class="form-select form-select-sm iva">
+                            <option value="">Selecciona</option>
+                            @foreach (var tarifa in new[] { 0m, 5m, 19m })
+                            {
+                                <option value="@tarifa" selected="@(Model.FacturaElectronica && Model.Detalles[i].TarifaImpuesto == tarifa)">@tarifa %</option>
+                            }
+                        </select>
+                    </label>
+                </div>
                 <div class="col-12 d-none unidades">
                     <label class="form-label small mb-1">Unidades que entregas (opcional). Si no eliges, SGAT toma las más antiguas.
                         <select name="Detalles[@i].Unidades" multiple size="4" class="form-select form-select-sm"></select>
@@ -82,16 +103,29 @@
         <div class="row justify-content-end mt-3">
             <div class="col-md-4">
                 <div class="d-flex justify-content-between"><span>Subtotal</span><strong id="subtotal-vista">$0.00</strong></div>
+                <div class="d-flex justify-content-between d-none" id="iva-fila"><span>IVA</span><strong id="iva-vista">$0.00</strong></div>
                 <div class="d-flex justify-content-between fs-5 border-top pt-2"><span>Total</span><strong id="total-vista">$0.00</strong></div>
+                <p class="small mb-0" id="diferencia-orden" role="status"></p>
             </div>
         </div>
         <div class="row g-3 mt-2">
-            <div class="col-md-3"><label asp-for="AbonoInicial" class="form-label">Abono inicial</label><input asp-for="AbonoInicial" class="form-control" type="number" min="0" step=".01" /></div>
-            <div class="col-md-3"><label asp-for="FechaVencimiento" class="form-label"></label><input asp-for="FechaVencimiento" type="date" class="form-control" aria-describedby="ayudaVencimiento" /><small id="ayudaVencimiento" class="form-text">Si el cliente queda debiendo. No cambia su garantía.</small></div>
+            @if (!editar)
+            {
+                <div class="col-md-3">
+                    <label asp-for="AbonoInicial" class="form-label"></label>
+                    <input asp-for="AbonoInicial" class="form-control" type="number" min="0" step=".01" aria-describedby="ayudaAbono" />
+                    <small id="ayudaAbono" class="form-text">Queda como pago, con la fecha de la factura y el medio elegido.</small>
+                    <button type="button" class="btn btn-sm btn-link p-0" id="pago-completo">Recibí el total</button>
+                </div>
+                <div class="col-md-3"><label asp-for="ReferenciaPago" class="form-label"></label><input asp-for="ReferenciaPago" class="form-control" maxlength="100" aria-describedby="ayudaReferenciaPago" /><small id="ayudaReferenciaPago" class="form-text">Obligatoria en transferencias. En tarjetas, el número del comprobante, nunca el de la tarjeta.</small><span asp-validation-for="ReferenciaPago" class="text-danger"></span></div>
+                <div class="col-md-3"><label asp-for="ObservacionPago" class="form-label"></label><input asp-for="ObservacionPago" class="form-control" maxlength="255" /><span asp-validation-for="ObservacionPago" class="text-danger"></span></div>
+            }
+            <div class="col-md-3"><label asp-for="FechaVencimiento" class="form-label"></label><input asp-for="FechaVencimiento" type="date" class="form-control" aria-describedby="ayudaVencimiento" /><small id="ayudaVencimiento" class="form-text">Obligatorio si la venta queda con saldo. En una orden se usa el de su crédito.</small></div>
             <div class="col-md-6"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control"></textarea></div>
         </div>
         <hr />
-        <div class="form-check form-switch mb-3"><input asp-for="FacturaElectronica" class="form-check-input" /><label asp-for="FacturaElectronica" class="form-check-label">¿Desea factura electrónica DIAN?</label></div>
+        <div class="form-check form-switch mb-3"><input asp-for="FacturaElectronica" class="form-check-input" /><label asp-for="FacturaElectronica" class="form-check-label">¿Desea factura electrónica DIAN?</label>
+            <div class="form-text">Revisa bien los datos. Una factura con pagos no se puede corregir ni anular, aunque la DIAN la rechace.</div></div>
         <div class="modal fade" id="datos-factus-modal" tabindex="-1" aria-labelledby="datos-factus-titulo" aria-hidden="true">
           <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
@@ -154,5 +188,6 @@
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/factura-formulario.js" asp-append-version="true"></script>
     <script src="~/js/factura-orden.js" asp-append-version="true"></script>
+    <script src="~/js/factura-pagos.js" asp-append-version="true"></script>
     <script src="~/js/factura-productos.js" asp-append-version="true"></script>
 }

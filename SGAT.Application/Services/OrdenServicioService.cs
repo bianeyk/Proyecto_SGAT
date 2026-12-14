@@ -49,6 +49,9 @@ public sealed partial class OrdenServicioService(
         var datos = await repository.DatosCierreAsync(id, cancellationToken);
         orden.CubiertaPorGarantia = datos.CubiertaPorGarantia;
         orden.AdmiteFactura = AdmiteFactura(orden);
+        var vigentes = orden.Facturas.Where(f => f.Vigente).ToList();
+        orden.Saldo = datos.Saldo(orden.IdEstadoServicio == EstadosServicioSistema.Cancelado ? 0 : orden.CostoTotal);
+        orden.Pagado = vigentes.Count > 0 ? vigentes.Sum(f => f.Total - f.Saldo) : datos.PagadoSinFactura;
         orden.ExigeMotivoSinCobro = orden.AdmiteEdicion && SinCobro(orden.CostoTotal, datos)
             && await repository.TieneCobrablesAsync(id, cancellationToken);
         if (orden.FechaEntrega.HasValue)
@@ -64,7 +67,7 @@ public sealed partial class OrdenServicioService(
     }
 
     private static bool AdmiteFactura(OrdenServicioDto orden) =>
-        orden is { CostoTotal: > 0, FechaCierreAdministrativo: null }
+        orden.CostoTotal > 0
         && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado
         && EstadoAtencion.TieneResultado(orden.EstadoOrden) && !orden.Facturas.Any(f => f.Vigente)
         && !orden.CubiertaPorGarantia;
@@ -82,6 +85,10 @@ public sealed partial class OrdenServicioService(
         orden.ExigeMotivoSinCobro = false;
         orden.EntregaSinCobro = null;
         orden.AdmiteFactura = false;
+        orden.Saldo = 0;
+        orden.Pagado = 0;
+        orden.ConCredito = false;
+        orden.VenceCredito = null;
         if (orden.PendientesCierre.Count > 0)
             orden.PendientesCierre = ["Quedan obligaciones por resolver. Las revisa el Administrador o el Gerente."];
         if (orden.IdTecnico == idTecnico) return orden;
@@ -89,7 +96,6 @@ public sealed partial class OrdenServicioService(
         orden.AdmiteEdicion = false;
         orden.CostoTotal = 0;
         orden.CostoPorConfirmar = false;
-        orden.Abono = 0;
         orden.Historial = orden.Historial
             .Select(h => h with { Comentario = CostoEnHistorial.Quitar(h.Comentario) }).ToList();
         return orden;
@@ -209,7 +215,7 @@ public sealed partial class OrdenServicioService(
             ? await repository.DatosCierreAsync(id, default) : null;
         var motivoSinCobro = datos is null ? null : await ExigirCobroAsync(orden, datos, dto.MotivoSinCobro);
         if (dto.IdEstadoServicio == EstadosServicioSistema.Cancelado && await repository.TieneMovimientosAsync(id, default))
-            throw new InvalidOperationException("No se puede cancelar una orden con facturas, pagos o repuestos. Los repuestos los libera antes el técnico responsable; si la orden ya tiene resultado, primero la reevalúa.");
+            throw new InvalidOperationException("No se puede cancelar una orden con facturas, pagos, crédito o repuestos. Los repuestos los libera antes el técnico responsable; si la orden ya tiene resultado, primero la reevalúa.");
         // Antes de cambiar la orden, porque el inventario guarda sus propios cambios.
         if (entrega) await repuestos.EntregarAsync(orden, idUsuario, default);
         var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
@@ -225,7 +231,7 @@ public sealed partial class OrdenServicioService(
             comentario ?? $"Cambio a {destino}.", ahoraServidor);
         if (motivoSinCobro is not null) ConfirmarSinCobro(orden, motivoSinCobro, idUsuario, ahoraServidor);
         if (orden.FechaEntrega.HasValue && (await PendientesCierreAsync(orden)).Count == 0)
-            AplicarCierre(orden, idUsuario, ahoraServidor);
+            await AplicarCierreAsync(orden, idUsuario, ahoraServidor);
         await repository.PersistirAsync(orden, default);
         await transaction.CommitAsync();
         return true;
@@ -242,7 +248,7 @@ public sealed partial class OrdenServicioService(
         var pendientes = await PendientesCierreAsync(orden);
         if (pendientes.Count > 0)
             throw new InvalidOperationException("No se puede cerrar. " + string.Join(" ", pendientes));
-        AplicarCierre(orden, idUsuario, await fechaServidor.ObtenerFechaHoraActualAsync());
+        await AplicarCierreAsync(orden, idUsuario, await fechaServidor.ObtenerFechaHoraActualAsync());
         await repository.PersistirAsync(orden, default);
         await transaction.CommitAsync();
     }
@@ -297,11 +303,15 @@ public sealed partial class OrdenServicioService(
             orden.IdEstadoServicio == EstadosServicioSistema.Cancelado, orden.EstadoOrden, orden.CostoTotal,
             await repository.DatosCierreAsync(orden.IdOrdenServicio, default));
 
-    private static void AplicarCierre(OrdenServicio orden, string usuario, DateTime ahoraServidor)
+    // Cerrar no toca la deuda: con crédito, sigue en Cartera hasta que el cliente pague.
+    private async Task AplicarCierreAsync(OrdenServicio orden, string usuario, DateTime ahoraServidor)
     {
+        var debe = orden.ValorCredito.HasValue
+            && (await repository.DatosCierreAsync(orden.IdOrdenServicio, default)).Saldo(orden.CostoTotal) > 0;
         orden.FechaCierreAdministrativo = ahoraServidor < orden.FechaEntrega ? orden.FechaEntrega : ahoraServidor;
         RegistrarHistorial(orden, orden.IdEstadoServicio, usuario,
-            "Cierre administrativo: no quedan obligaciones pendientes.", ahoraServidor);
+            debe ? "Cierre administrativo. El crédito autorizado sigue vigente."
+                : "Cierre administrativo: no quedan obligaciones pendientes.", ahoraServidor);
     }
 
     private async Task<OrdenServicio> ObtenerVersionadaAsync(int id, string version, CancellationToken cancellationToken)
