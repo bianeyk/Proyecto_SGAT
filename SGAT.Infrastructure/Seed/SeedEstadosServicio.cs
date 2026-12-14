@@ -18,7 +18,7 @@ public static class SeedEstadosServicio
                 (4, N'LISTO', N'El equipo está listo para entregar al cliente.'),
                 (5, N'ENTREGADO', N'El equipo fue entregado al cliente.'),
                 (6, N'CANCELADO', N'La orden fue cancelada y conserva su historial.'),
-                (7, N'BODEGA', N'La orden está en espera de repuestos.')
+                (7, N'BODEGA', N'El equipo está guardado en custodia, pendiente de entrega.')
             ) v(IdEstadoServicio, Nombre, Descripcion)
             WHERE NOT EXISTS (
                 SELECT 1 FROM dbo.EstadosServicio e

@@ -94,6 +94,9 @@
                             <dt>Condición</dt>
                             <dd><span class="sg-chip">@FormatearCondicion(Model.Condicion)</span></dd>
 
+                            <dt>Garantía</dt>
+                            <dd>@(Model.GarantiaDias is int dias ? $"{dias} días desde la entrega" : "La sugerida para su condición")</dd>
+
                             <dt>Descripción</dt>
                             <dd class="text-break">
                                 @if (string.IsNullOrWhiteSpace(Model.Descripcion))
@@ -123,14 +126,14 @@
 
                         <div class="sg-price-card">
                             <p class="sg-price-label">Precio de venta</p>
-                            <p class="sg-price-value">@Model.PrecioVenta.ToString("C")</p>
+                            <p class="sg-price-value">@Model.PrecioVenta.Pesos()</p>
                         </div>
 
                         @if (Model.PrecioDescuento.HasValue)
                         {
                             <div class="sg-price-card">
                                 <p class="sg-price-label">Precio con descuento</p>
-                                <p class="sg-price-value descuento">@Model.PrecioDescuento.Value.ToString("C")</p>
+                                <p class="sg-price-value descuento">@Model.PrecioDescuento.Value.Pesos()</p>
                             </div>
                         }
                     </div>
@@ -156,6 +159,8 @@
                                 <span class="sg-stock-val">@Model.StockMinimo</span>
                             </div>
                         </div>
+
+                        <p class="mt-2 mb-0"><a asp-controller="Existencias" asp-action="Details" asp-route-id="@Model.IdProducto">Ver unidades y movimientos</a></p>
 
                         @if (Model.StockBajo)
                         {

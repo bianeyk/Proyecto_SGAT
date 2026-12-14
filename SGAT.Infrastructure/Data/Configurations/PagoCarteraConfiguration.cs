@@ -20,9 +20,12 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.Property(p => p.Observacion).HasMaxLength(255);
             builder.Property(p => p.CreatedAt).HasDefaultValueSql("GETDATE()");
 
+            builder.Property(p => p.IdUsuario).HasMaxLength(450);
+
             builder.HasOne(p => p.Factura)
                 .WithMany(f => f.PagosCartera)
                 .HasForeignKey(p => p.IdFactura)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.NoAction);
 
             builder.HasOne(p => p.Cliente)
@@ -35,12 +38,21 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasForeignKey(p => p.IdOrdenServicio)
                 .OnDelete(DeleteBehavior.NoAction);
 
+            builder.HasOne(p => p.Usuario)
+                .WithMany()
+                .HasForeignKey(p => p.IdUsuario)
+                .OnDelete(DeleteBehavior.NoAction);
+
             builder.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_PagoCartera_Abono", "[Abono] > 0");
                 t.HasCheckConstraint(
                     "CK_PagoCartera_MetodoPago",
-                    "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','OTRO')");
+                    "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA_DEBITO','TARJETA_CREDITO','OTRO')");
+                // Ningún pago queda suelto: sin factura, dice a qué orden corresponde y quién lo recibió.
+                t.HasCheckConstraint(
+                    "CK_PagoCartera_Origen",
+                    "[IdFactura] IS NOT NULL OR ([IdOrdenServicio] IS NOT NULL AND [IdUsuario] IS NOT NULL)");
             });
         }
     }

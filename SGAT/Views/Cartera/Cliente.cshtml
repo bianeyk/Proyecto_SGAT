@@ -1,0 +1,136 @@
+@model SGAT.Application.DTOs.Cartera.CarteraClienteDto
+@{ ViewData["Title"] = $"Cuenta de {Model.Cliente}"; }
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <h1 class="sg-titulo text-break">Cuenta de @Model.Cliente</h1>
+    <p class="sg-sub">Los pagos se registran en cada orden o factura. El total solo las suma.</p>
+    <dl class="row g-3 my-2" id="totales">
+        <div class="col-6 col-md-2"><dt>Deuda total</dt><dd class="fs-5 fw-semibold">@Model.Deuda.Pesos()</dd></div>
+        <div class="col-6 col-md-2"><dt>Por órdenes</dt><dd>@Model.PorOrdenes.Pesos()</dd></div>
+        <div class="col-6 col-md-2"><dt>Por ventas directas</dt><dd>@Model.PorVentas.Pesos()</dd></div>
+        <div class="col-6 col-md-2"><dt>En mora</dt><dd class="@(Model.EnMora > 0 ? "text-danger fw-semibold" : "")">@Model.EnMora.Pesos()</dd></div>
+        <div class="col-6 col-md-2"><dt>Total pagado</dt><dd>@Model.Pagado.Pesos()</dd></div>
+        @if (Model.PorEntregar > 0)
+        {
+            <div class="col-6 col-md-2"><dt>Por cobrar al entregar</dt><dd>@Model.PorEntregar.Pesos()</dd></div>
+        }
+    </dl>
+
+    <h2 class="h5 mt-3">Operaciones</h2>
+    <div class="sg-panel">
+        @if (Model.Operaciones.Count == 0)
+        {
+            <p class="p-3 mb-0">Este cliente no tiene órdenes con valor ni facturas.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="sg-tabla">
+                    <thead><tr><th>Operación</th><th>Fecha</th><th class="text-end">Total</th><th class="text-end">Pagado</th><th class="text-end">Saldo</th><th>Vencimiento</th><th>Estado</th><th>Acciones</th></tr></thead>
+                    <tbody>
+                    @foreach (var o in Model.Operaciones)
+                    {
+                        <tr>
+                            <td>
+                                @if (o.EsOrden)
+                                {
+                                    <a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@o.IdOrdenServicio">Orden @(o.CodigoOrden ?? o.IdOrdenServicio.ToString())</a>
+                                }
+                                else
+                                {
+                                    <span>Venta directa</span>
+                                }
+                                @if (o.IdFactura is int idFactura)
+                                {
+                                    <div class="small"><a asp-controller="Facturas" asp-action="Details" asp-route-id="@idFactura">Factura @o.NumeroFactura</a></div>
+                                }
+                                else
+                                {
+                                    <div class="small text-muted">Sin factura</div>
+                                }
+                            </td>
+                            <td>@o.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td class="text-end text-nowrap">@o.Total.Pesos()</td>
+                            <td class="text-end text-nowrap">
+                                @o.Pagado.Pesos()
+                                @if (o.SinRegistro > 0)
+                                {
+                                    <div class="small text-muted">@o.SinRegistro.Pesos() sin registro individual</div>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap fw-semibold">@o.Saldo.Pesos()</td>
+                            <td>@(o.Saldo == 0 ? "" : o.Vencimiento?.ToString("dd/MM/yyyy") ?? "Sin fecha")</td>
+                            <td>
+                                @if (o.Saldo == 0)
+                                {
+                                    <span>@(o.Liquidada is DateTime fin ? $"Pagada el {fin:dd/MM/yyyy}" : "Pagada")</span>
+                                }
+                                else if (!o.Exigible)
+                                {
+                                    <span>Por cobrar al entregar</span>
+                                }
+                                else if (o.DiasMora > 0)
+                                {
+                                    <span class="text-danger fw-semibold">@o.DiasMora días de mora</span>
+                                }
+                                else
+                                {
+                                    <span>Al día</span>
+                                }
+                            </td>
+                            <td>
+                                @if (o.IdFactura is int factura)
+                                {
+                                    <a asp-controller="PagosFactura" asp-action="Index" asp-route-id="@factura" class="btn btn-sm btn-outline-primary">@(o.Saldo > 0 ? "Registrar pago" : "Ver pagos")</a>
+                                }
+                                else
+                                {
+                                    <a asp-action="Orden" asp-route-id="@o.IdOrdenServicio" class="btn btn-sm btn-outline-primary">@(o.Saldo > 0 ? "Registrar pago" : "Ver pagos")</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <h2 class="h5 mt-4">Historial de pagos</h2>
+    <div class="sg-panel">
+        @if (Model.Pagos.Count == 0)
+        {
+            <p class="p-3 mb-0">Todavía no hay pagos.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="sg-tabla">
+                    <thead><tr><th>Fecha</th><th class="text-end">Valor</th><th>Medio</th><th>Referencia</th><th>Aplicado a</th><th>Registrado</th></tr></thead>
+                    <tbody>
+                    @foreach (var p in Model.Pagos)
+                    {
+                        <tr>
+                            <td>@p.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td class="text-end text-nowrap">@p.Abono.Pesos()</td>
+                            <td>@SGAT.Application.Services.Cartera.ReglasPago.Texto(p.Metodo)</td>
+                            <td class="text-break">
+                                @(p.Referencia ?? "Sin referencia")
+                                @if (p.Observacion is not null)
+                                {
+                                    <div class="small text-muted">@p.Observacion</div>
+                                }
+                            </td>
+                            <td>@(p.CodigoOrden is null ? "" : $"Orden {p.CodigoOrden}") @(p.NumeroFactura is null ? "" : $"Factura {p.NumeroFactura}")</td>
+                            <td>@(p.RegistradoPor ?? "Sin responsable"), @p.FechaRegistro.ToString("dd/MM/yyyy HH:mm")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary mt-3">Volver a Cartera</a>
+</div>

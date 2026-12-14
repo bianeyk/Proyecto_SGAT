@@ -53,6 +53,7 @@ namespace SGAT.Infrastructure.Data
         public DbSet<Proveedor> Proveedores => Set<Proveedor>();
         public DbSet<RolePermiso> RolePermisos => Set<RolePermiso>();
         public DbSet<Servicio> Servicios => Set<Servicio>();
+        public DbSet<SolicitudGarantia> SolicitudesGarantia => Set<SolicitudGarantia>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -60,6 +61,12 @@ namespace SGAT.Infrastructure.Data
 
             // Aplica TODAS las IEntityTypeConfiguration<> del assembly (Identity + negocio)
             builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+            // La asignación posterior reservará el prefijo SGAT- para valores de esta secuencia.
+            builder.HasSequence<long>("SerialLoteProducto", "dbo")
+                .StartsAt(1)
+                .IncrementsBy(1)
+                .IsCyclic(false);
         }
 
     }

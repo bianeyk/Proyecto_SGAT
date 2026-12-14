@@ -37,10 +37,6 @@ namespace SGAT.Infrastructure.Migrations
                 """);
 
             migrationBuilder.DropColumn(
-                name: "EstadoOrden",
-                table: "OrdenesServicio");
-
-            migrationBuilder.DropColumn(
                 name: "IdEstadoServicio",
                 table: "OrdenesServicio");
 
@@ -78,13 +74,6 @@ namespace SGAT.Infrastructure.Migrations
                 type: "int",
                 nullable: false,
                 defaultValue: 1);
-
-            migrationBuilder.AddColumn<int>(
-                name: "EstadoOrden",
-                table: "OrdenesServicio",
-                type: "int",
-                nullable: false,
-                defaultValue: 0);
 
             migrationBuilder.CreateIndex(
                 name: "IX_OrdenesServicio_IdEstadoServicio",

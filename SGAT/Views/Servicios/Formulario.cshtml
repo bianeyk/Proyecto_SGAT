@@ -1,0 +1,80 @@
+@model SGAT.Web.ViewModels.Servicio.ServicioViewModel
+@inject SGAT.Application.Interfaces.Services.IPoliticaGarantia Plazos
+@{
+    var editando = Model.IdServicio > 0;
+    ViewData["Title"] = editando ? "Editar servicio" : "Nuevo servicio";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/sg-forms.css" asp-append-version="true" />
+}
+
+<div class="mt-3 mb-5">
+    <nav class="sg-breadcrumb" aria-label="Ruta de navegación">
+        <a asp-action="Index"><i class="bi bi-wrench me-1" aria-hidden="true"></i>Servicios</a>
+        <span class="sep"><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+        <span>@ViewData["Title"]</span>
+    </nav>
+
+    <div class="sg-form-panel">
+        <div class="sg-panel-header">
+            <div class="sg-panel-header-left">
+                <div class="sg-panel-icon"><i class="bi bi-wrench" aria-hidden="true"></i></div>
+                <div>
+                    <h1 class="sg-panel-title">@ViewData["Title"]</h1>
+                    <p class="sg-panel-subtitle">Cambiarlo no modifica las órdenes que ya lo tienen.</p>
+                </div>
+            </div>
+        </div>
+
+        <form asp-action="@(editando ? "Edit" : "Create")" asp-route-id="@(editando ? Model.IdServicio : (int?)null)" method="post" novalidate>
+            <input asp-for="IdServicio" type="hidden" />
+            <div class="sg-form-body">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger sg-validation-summary" role="alert"></div>
+                <div class="sg-section">
+                    <div class="sg-form-group">
+                        <label asp-for="Nombre" class="sg-label">Nombre <span class="sg-req">*</span></label>
+                        <input asp-for="Nombre" class="form-control" maxlength="100" placeholder="Ej. Cambio de pantalla" />
+                        <span asp-validation-for="Nombre" class="text-danger small d-block"></span>
+                    </div>
+                    <div class="sg-form-group">
+                        <label asp-for="Descripcion" class="sg-label"></label>
+                        <textarea asp-for="Descripcion" class="form-control" maxlength="255" rows="2"></textarea>
+                        <span asp-validation-for="Descripcion" class="text-danger small d-block"></span>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="PrecioBase" class="sg-label"></label>
+                            <input asp-for="PrecioBase" class="form-control" type="number" step="0.01" min="0" aria-describedby="ayudaPrecio" />
+                            <span asp-validation-for="PrecioBase" class="text-danger small d-block"></span>
+                            <span class="sg-hint" id="ayudaPrecio">Opcional. El cobro lo define el resultado de la orden.</span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="GarantiaDias" class="sg-label"></label>
+                            <input asp-for="GarantiaDias" class="form-control" type="number" step="1" min="@Plazos.Minimo(null)" max="3650" aria-describedby="ayudaGarantia" />
+                            <span asp-validation-for="GarantiaDias" class="text-danger small d-block"></span>
+                            <span class="sg-hint" id="ayudaGarantia">Vacío usa la sugerida, @Plazos.Sugerido(null) días. El mínimo autorizado es @Plazos.Minimo(null).</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="sg-section">
+                    <div class="sg-toggle-wrap">
+                        <input asp-for="Activo" class="form-check-input sg-switch" type="checkbox" role="switch" />
+                        <label asp-for="Activo" class="sg-toggle-info">
+                            <strong>Servicio activo</strong>
+                            <span>Solo los activos se pueden agregar a una orden.</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="sg-form-footer">
+                <button type="submit" class="btn sg-btn-primary"><i class="bi bi-save" aria-hidden="true"></i> Guardar</button>
+                <a asp-action="Index" class="sg-btn-secondary"><i class="bi bi-x" aria-hidden="true"></i> Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

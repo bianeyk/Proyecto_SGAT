@@ -22,6 +22,8 @@ namespace SGAT.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence("SerialLoteProducto", "dbo");
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.Property<int>("Id")
@@ -558,6 +560,10 @@ namespace SGAT.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Causa")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<decimal>("CostoManoDeObra")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("decimal(18,2)")
@@ -587,6 +593,10 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.Property<int>("OrdenId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Recomendacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("RepuestosSugeridos")
                         .HasMaxLength(1000)
@@ -813,6 +823,9 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETDATE()");
 
+                    b.Property<DateTime?>("FechaVencimiento")
+                        .HasColumnType("date");
+
                     b.Property<int>("GarantiaDias")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -895,11 +908,13 @@ namespace SGAT.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_Factura_Estado", "[Estado] IN ('PENDIENTE','PAGADA','ANULADA')");
 
+                            t.HasCheckConstraint("CK_Factura_FechaVencimiento", "[FechaVencimiento] >= CONVERT(date, [FechaFactura])");
+
                             t.HasCheckConstraint("CK_Factura_GarantiaDias", "[GarantiaDias] >= 0");
 
                             t.HasCheckConstraint("CK_Factura_Iva", "[Iva] >= 0");
 
-                            t.HasCheckConstraint("CK_Factura_MetodoPago", "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA','OTRO')");
+                            t.HasCheckConstraint("CK_Factura_MetodoPago", "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA','TARJETA_DEBITO','TARJETA_CREDITO','OTRO')");
 
                             t.HasCheckConstraint("CK_Factura_SaldoPendiente", "[SaldoPendiente] >= 0");
 
@@ -926,6 +941,9 @@ namespace SGAT.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
+
+                    b.Property<int?>("GarantiaDias")
+                        .HasColumnType("int");
 
                     b.Property<int>("IdFactura")
                         .HasColumnType("int");
@@ -971,6 +989,8 @@ namespace SGAT.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_FacturaDetalle_Cantidad", "[Cantidad] > 0");
 
+                            t.HasCheckConstraint("CK_FacturaDetalle_GarantiaDias", "[GarantiaDias] BETWEEN 1 AND 3650");
+
                             t.HasCheckConstraint("CK_FacturaDetalle_PrecioUnitario", "[PrecioUnitario] >= 0");
 
                             t.HasCheckConstraint("CK_FacturaDetalle_Tipo", "[Tipo] IN ('PRODUCTO','SERVICIO')");
@@ -995,6 +1015,10 @@ namespace SGAT.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdGarantiaCliente"));
 
+                    b.Property<string>("Condicion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1015,7 +1039,22 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<int>("GarantiaDias")
                         .HasColumnType("int");
 
-                    b.Property<int>("IdFacturaDetalle")
+                    b.Property<int?>("IdFacturaDetalle")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdGarantiaClienteAnterior")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdLoteProducto")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdOrdenServicioOrigen")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdSolicitudOrigen")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("NumeroUnidad")
                         .HasColumnType("int");
 
                     b.Property<string>("Observaciones")
@@ -1026,9 +1065,43 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.HasIndex("IdFacturaDetalle");
 
+                    b.HasIndex("IdGarantiaClienteAnterior")
+                        .IsUnique()
+                        .HasFilter("[IdGarantiaClienteAnterior] IS NOT NULL");
+
+                    b.HasIndex("IdLoteProducto");
+
+                    b.HasIndex("IdOrdenServicioOrigen");
+
+                    b.HasIndex("IdSolicitudOrigen");
+
+                    b.HasIndex(new[] { "IdOrdenServicioOrigen" }, "UX_GarantiasCliente_ServicioOrden")
+                        .IsUnique()
+                        .HasFilter("[IdOrdenServicioOrigen] IS NOT NULL AND [IdLoteProducto] IS NULL AND [NumeroUnidad] IS NULL AND [IdGarantiaClienteAnterior] IS NULL AND [Estado] <> 'ANULADA'");
+
+                    b.HasIndex(new[] { "IdFacturaDetalle", "IdLoteProducto" }, "UX_GarantiasCliente_UnidadLote")
+                        .IsUnique()
+                        .HasFilter("[IdFacturaDetalle] IS NOT NULL AND [IdLoteProducto] IS NOT NULL AND [NumeroUnidad] IS NULL AND [IdGarantiaClienteAnterior] IS NULL");
+
+                    b.HasIndex(new[] { "IdFacturaDetalle", "NumeroUnidad" }, "UX_GarantiasCliente_UnidadNumero")
+                        .IsUnique()
+                        .HasFilter("[NumeroUnidad] IS NOT NULL AND [IdGarantiaClienteAnterior] IS NULL");
+
+                    b.HasIndex(new[] { "IdOrdenServicioOrigen", "IdLoteProducto" }, "UX_GarantiasCliente_UnidadOrden")
+                        .IsUnique()
+                        .HasFilter("[IdOrdenServicioOrigen] IS NOT NULL AND [IdLoteProducto] IS NOT NULL AND [IdGarantiaClienteAnterior] IS NULL AND [Estado] <> 'ANULADA'");
+
                     b.ToTable("GarantiasCliente", t =>
                         {
-                            t.HasCheckConstraint("CK_GarantiaCliente_Estado", "[Estado] IN ('ACTIVA','VENCIDA','ANULADA','PROCESO')");
+                            t.HasCheckConstraint("CK_GarantiaCliente_Anterior", "[IdGarantiaClienteAnterior] <> [IdGarantiaCliente]");
+
+                            t.HasCheckConstraint("CK_GarantiaCliente_Condicion", "[Condicion] IN ('NUEVO','USADO','REMANUFACTURADO')");
+
+                            t.HasCheckConstraint("CK_GarantiaCliente_Estado", "[Estado] IN ('ACTIVA','VENCIDA','ANULADA','PROCESO','SUSTITUIDA')");
+
+                            t.HasCheckConstraint("CK_GarantiaCliente_NumeroUnidad", "[NumeroUnidad] > 0");
+
+                            t.HasCheckConstraint("CK_GarantiaCliente_Origen", "[IdFacturaDetalle] IS NOT NULL OR [IdOrdenServicioOrigen] IS NOT NULL OR [IdSolicitudOrigen] IS NOT NULL");
                         });
                 });
 
@@ -1040,35 +1113,153 @@ namespace SGAT.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdGarantiaProveedor"));
 
+                    b.Property<int?>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("CostoEnvio")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("CostoRetorno")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("DestinoFisico")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
                     b.Property<string>("Estado")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTime?>("FechaCierre")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaDestinoEfectivo")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaDeteccion")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("FechaEnvio")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaRecepcion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaRegistro")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("FechaRespuesta")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("FechaUltimaModificacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("IdGarantiaCliente")
+                        .HasColumnType("int");
+
                     b.Property<int>("IdLoteProducto")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdLoteProductoReemplazo")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdOrdenServicio")
                         .HasColumnType("int");
 
                     b.Property<int>("IdProveedor")
                         .HasColumnType("int");
 
+                    b.Property<int?>("IdSolicitudGarantia")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IdUsuarioCierre")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("IdUsuarioEnvio")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("IdUsuarioRegistro")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("JustificacionDeteccionRetrospectiva")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("MotivoReclamo")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<string>("Observacion")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<string>("Origen")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("ReferenciaDocumentoCompensacion")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("ReferenciaEnvio")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TipoResolucion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("ValorRecuperado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.HasKey("IdGarantiaProveedor");
 
-                    b.HasIndex("IdLoteProducto");
+                    b.HasIndex("IdGarantiaCliente");
 
-                    b.HasIndex("IdProveedor");
+                    b.HasIndex("IdLoteProductoReemplazo");
+
+                    b.HasIndex("IdOrdenServicio");
+
+                    b.HasIndex("IdSolicitudGarantia");
+
+                    b.HasIndex("IdUsuarioCierre");
+
+                    b.HasIndex("IdUsuarioEnvio");
+
+                    b.HasIndex("IdUsuarioRegistro");
+
+                    b.HasIndex("IdProveedor", "ReferenciaEnvio");
+
+                    b.HasIndex(new[] { "IdLoteProducto" }, "IX_GarantiasProveedor_LoteAbierto")
+                        .IsUnique()
+                        .HasFilter("[Estado] IN ('PENDIENTE_ENVIO','ENVIADO','EN_PROCESO')");
 
                     b.ToTable("GarantiasProveedor", t =>
                         {
-                            t.HasCheckConstraint("CK_GarantiaProveedor_Estado", "[Estado] IN ('ENVIADO','EN_PROCESO','RESUELTO','RECHAZADO')");
+                            t.HasCheckConstraint("CK_GarantiaProveedor_Cantidad", "[Cantidad] = 1");
+
+                            t.HasCheckConstraint("CK_GarantiaProveedor_Costos", "[CostoEnvio] >= 0 AND [CostoRetorno] >= 0 AND [ValorRecuperado] >= 0");
+
+                            t.HasCheckConstraint("CK_GarantiaProveedor_DestinoFisico", "[DestinoFisico] IN ('RETORNO_LOCAL','DEVOLUCION_CLIENTE','RETENCION_PROVEEDOR','BAJA_DEFINITIVA')");
+
+                            t.HasCheckConstraint("CK_GarantiaProveedor_Estado", "[Estado] IN ('PENDIENTE_ENVIO','ENVIADO','EN_PROCESO','RESUELTO','RECHAZADO','ANULADA')");
+
+                            t.HasCheckConstraint("CK_GarantiaProveedor_LoteReemplazo", "[IdLoteProductoReemplazo] <> [IdLoteProducto]");
+
+                            t.HasCheckConstraint("CK_GarantiaProveedor_Origen", "[Origen] IN ('BODEGA','CLIENTE')");
+
+                            t.HasCheckConstraint("CK_GarantiaProveedor_TipoResolucion", "[TipoResolucion] IN ('CAMBIO_FISICO','REPARACION','NOTA_CREDITO','DEVOLUCION_DINERO','RECHAZO')");
                         });
                 });
 
@@ -1087,6 +1278,9 @@ namespace SGAT.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<int?>("EstadoOrden")
+                        .HasColumnType("int");
 
                     b.Property<int>("IdEstadoServicio")
                         .HasColumnType("int");
@@ -1127,10 +1321,23 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<decimal>("CostoUnitario")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<DateTime>("FechaFinGarantiaProveedor")
+                    b.Property<string>("Custodia")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<bool>("EsIndividualizado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Estado")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<DateTime?>("FechaFinGarantiaProveedor")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("datetime2")
-                        .HasComputedColumnSql("DATEADD(DAY, [GarantiaProveedorDias], [FechaIngreso])", false);
+                        .HasComputedColumnSql("CASE WHEN [IdCompraDetalle] IS NOT NULL AND [GarantiaProveedorDias] > 0 THEN DATEADD(DAY, [GarantiaProveedorDias], [FechaIngreso]) END", false);
 
                     b.Property<DateTime>("FechaIngreso")
                         .ValueGeneratedOnAdd()
@@ -1142,7 +1349,7 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
-                    b.Property<int>("IdCompraDetalle")
+                    b.Property<int?>("IdCompraDetalle")
                         .HasColumnType("int");
 
                     b.Property<int>("IdProducto")
@@ -1157,15 +1364,35 @@ namespace SGAT.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<string>("Propiedad")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
                     b.Property<string>("Serial")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("SerialFabricante")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.HasKey("IdLoteProducto");
 
                     b.HasIndex("IdCompraDetalle");
 
                     b.HasIndex("IdProducto");
+
+                    b.HasIndex("Serial")
+                        .IsUnique()
+                        .HasFilter("[Serial] IS NOT NULL");
+
+                    b.HasIndex("SerialFabricante");
 
                     b.ToTable("LotesProducto", t =>
                         {
@@ -1175,7 +1402,19 @@ namespace SGAT.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_LoteProducto_CostoUnitario", "[CostoUnitario] >= 0");
 
+                            t.HasCheckConstraint("CK_LoteProducto_Custodia", "[Custodia] IN ('LOCAL','CLIENTE','EN_TRANSITO','PROVEEDOR','FUERA_DE_CUSTODIA')");
+
+                            t.HasCheckConstraint("CK_LoteProducto_DisponibilidadIndividualizada", "[EsIndividualizado] = 0 OR ([Estado] = 'DISPONIBLE' AND [CantidadDisponible] = 1 AND [Propiedad] = 'DEL_LOCAL' AND [Custodia] = 'LOCAL') OR ([Estado] <> 'DISPONIBLE' AND [CantidadDisponible] = 0)");
+
+                            t.HasCheckConstraint("CK_LoteProducto_Estado", "[Estado] IN ('DISPONIBLE','RESERVADO','VENDIDO','CONSUMIDO','DEFECTUOSO','EN_GARANTIA_PROVEEDOR','EN_REVISION','BAJA')");
+
                             t.HasCheckConstraint("CK_LoteProducto_GarantiaProveedorDias", "[GarantiaProveedorDias] >= 0");
+
+                            t.HasCheckConstraint("CK_LoteProducto_GarantiaSinCompra", "[IdCompraDetalle] IS NOT NULL OR [GarantiaProveedorDias] = 0");
+
+                            t.HasCheckConstraint("CK_LoteProducto_Propiedad", "[Propiedad] IN ('DEL_LOCAL','DEL_CLIENTE')");
+
+                            t.HasCheckConstraint("CK_LoteProducto_UnidadIndividualizada", "[EsIndividualizado] = 0 OR ([Serial] IS NOT NULL AND LEN(LTRIM(RTRIM([Serial]))) > 0 AND [CantidadInicial] = 1 AND [CantidadDisponible] BETWEEN 0 AND 1 AND [Estado] IS NOT NULL AND [Propiedad] IS NOT NULL AND [Custodia] IS NOT NULL)");
                         });
                 });
 
@@ -1220,15 +1459,41 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<int>("Cantidad")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("CostoUnitarioAplicado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETDATE()");
 
+                    b.Property<int?>("IdFacturaDetalle")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdGarantiaProveedor")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdLoteProducto")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("IdOperacion")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("IdOrdenServicio")
+                        .HasColumnType("int");
+
                     b.Property<int>("IdProducto")
                         .HasColumnType("int");
 
                     b.Property<int?>("IdProveedor")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IdUsuario")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("NumeroLinea")
                         .HasColumnType("int");
 
                     b.Property<string>("Observacion")
@@ -1243,24 +1508,42 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.Property<string>("Tipo")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.HasKey("IdMovimientoInventario");
+
+                    b.HasIndex("IdFacturaDetalle");
+
+                    b.HasIndex("IdGarantiaProveedor");
+
+                    b.HasIndex("IdOrdenServicio");
 
                     b.HasIndex("IdProducto");
 
                     b.HasIndex("IdProveedor");
 
+                    b.HasIndex("IdUsuario");
+
+                    b.HasIndex("IdOperacion", "NumeroLinea")
+                        .IsUnique()
+                        .HasFilter("[IdOperacion] IS NOT NULL AND [NumeroLinea] IS NOT NULL");
+
+                    b.HasIndex("IdLoteProducto", "CreatedAt", "IdMovimientoInventario");
+
                     b.ToTable("MovimientosInventario", t =>
                         {
                             t.HasCheckConstraint("CK_MovimientoInventario_Cantidad", "[Cantidad] > 0");
+
+                            t.HasCheckConstraint("CK_MovimientoInventario_CostoUnitarioAplicado", "[CostoUnitarioAplicado] >= 0");
+
+                            t.HasCheckConstraint("CK_MovimientoInventario_Operacion", "([IdOperacion] IS NULL AND [NumeroLinea] IS NULL) OR ([IdOperacion] IS NOT NULL AND [NumeroLinea] IS NOT NULL AND [NumeroLinea] > 0)");
 
                             t.HasCheckConstraint("CK_MovimientoInventario_StockAnterior", "[StockAnterior] >= 0");
 
                             t.HasCheckConstraint("CK_MovimientoInventario_StockNuevo", "[StockNuevo] >= 0");
 
-                            t.HasCheckConstraint("CK_MovimientoInventario_Tipo", "[Tipo] IN ('COMPRA','VENTA','RESERVA','LIBERACION_RESERVA')");
+                            t.HasCheckConstraint("CK_MovimientoInventario_Tipo", "[Tipo] IN ('COMPRA','VENTA','RESERVA','LIBERACION_RESERVA','INGRESO_PROPIO','CONSUMO_SERVICIO','BLOQUEO_DEFECTO','SALIDA_GARANTIA_PROVEEDOR','ENTRADA_GARANTIA_PROVEEDOR','RECUPERACION_PRODUCTO','SALIDA_REEMPLAZO_CLIENTE','BAJA_PRODUCTO','DEVOLUCION_VENTA','AJUSTE_ENTRADA','AJUSTE_SALIDA')");
                         });
                 });
 
@@ -1277,10 +1560,22 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0m);
 
+                    b.Property<string>("CoberturaGarantia")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("Codigo")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal?>("CostoManoObraInterna")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("CostoServicioExterno")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("CostoTotal")
                         .ValueGeneratedOnAdd()
@@ -1290,7 +1585,27 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<string>("Diagnostico")
                         .HasColumnType("varchar(max)");
 
+                    b.Property<int>("EstadoOrden")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("FechaAutorizacionCredito")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("FechaCierre")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaCierreAdministrativo")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaDecisionCobertura")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaEntrega")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaFinSuspension")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("FechaIngreso")
@@ -1298,19 +1613,54 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETDATE()");
 
+                    b.Property<DateTime?>("FechaInicioSuspension")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("FechaPrometida")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("IdEquipo")
+                    b.Property<DateTime?>("FechaVencimientoCredito")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("GarantiaDias")
                         .HasColumnType("int");
+
+                    b.Property<int?>("IdEquipo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdEstadoServicio")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdGarantiaCliente")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IdUsuarioAutorizaCredito")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("IdUsuarioCrea")
                         .IsRequired()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("IdUsuarioDecisionCobertura")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("MotivoDecisionCobertura")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<string>("Observaciones")
                         .HasColumnType("varchar(max)");
+
+                    b.Property<string>("ObservacionesCredito")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal?>("OtrosCostosGarantia")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Prioridad")
                         .IsRequired()
@@ -1318,6 +1668,14 @@ namespace SGAT.Infrastructure.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)")
                         .HasDefaultValue("MEDIA");
+
+                    b.Property<string>("TipoAtencion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("ValorCredito")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<byte[]>("Version")
                         .IsConcurrencyToken()
@@ -1332,11 +1690,39 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.HasIndex("IdEquipo");
 
+                    b.HasIndex("IdEstadoServicio");
+
+                    b.HasIndex("IdGarantiaCliente");
+
+                    b.HasIndex("IdUsuarioAutorizaCredito");
+
                     b.HasIndex("IdUsuarioCrea");
+
+                    b.HasIndex("IdUsuarioDecisionCobertura");
+
+                    b.HasIndex(new[] { "IdEquipo" }, "UX_OrdenesServicio_EquipoActiva")
+                        .IsUnique()
+                        .HasFilter("[IdEquipo] IS NOT NULL AND [FechaCierreAdministrativo] IS NULL");
 
                     b.ToTable("OrdenesServicio", t =>
                         {
+                            t.HasCheckConstraint("CK_OrdenServicio_CierreAdministrativo", "[FechaCierreAdministrativo] IS NULL OR ([FechaEntrega] IS NOT NULL AND [FechaCierreAdministrativo] >= [FechaEntrega])");
+
+                            t.HasCheckConstraint("CK_OrdenServicio_Cobertura", "[CoberturaGarantia] IN ('PENDIENTE','APROBADA','RECHAZADA')");
+
+                            t.HasCheckConstraint("CK_OrdenServicio_CostosGarantia", "[CostoManoObraInterna] >= 0 AND [CostoServicioExterno] >= 0 AND [OtrosCostosGarantia] >= 0");
+
+                            t.HasCheckConstraint("CK_OrdenServicio_Credito", "([ValorCredito] IS NULL AND [FechaVencimientoCredito] IS NULL AND [FechaAutorizacionCredito] IS NULL AND [IdUsuarioAutorizaCredito] IS NULL AND [ObservacionesCredito] IS NULL) OR ([ValorCredito] > 0 AND [ValorCredito] IS NOT NULL AND [FechaVencimientoCredito] IS NOT NULL AND [FechaAutorizacionCredito] IS NOT NULL AND [IdUsuarioAutorizaCredito] IS NOT NULL AND [FechaVencimientoCredito] >= CONVERT(date, [FechaAutorizacionCredito]))");
+
+                            t.HasCheckConstraint("CK_OrdenServicio_Equipo", "[IdEquipo] IS NOT NULL OR ([TipoAtencion] IS NOT NULL AND [TipoAtencion] = 'GARANTIA_PRODUCTO')");
+
+                            t.HasCheckConstraint("CK_OrdenServicio_GarantiaDias", "[GarantiaDias] BETWEEN 1 AND 3650");
+
                             t.HasCheckConstraint("CK_OrdenServicio_Prioridad", "[Prioridad] IN ('BAJA','MEDIA','ALTA')");
+
+                            t.HasCheckConstraint("CK_OrdenServicio_Suspension", "[FechaFinSuspension] IS NULL OR ([FechaInicioSuspension] IS NOT NULL AND [FechaFinSuspension] >= [FechaInicioSuspension])");
+
+                            t.HasCheckConstraint("CK_OrdenServicio_TipoAtencion", "[TipoAtencion] IN ('SERVICIO_NORMAL','GARANTIA_PRODUCTO','GARANTIA_SERVICIO')");
                         });
                 });
 
@@ -1404,6 +1790,9 @@ namespace SGAT.Infrastructure.Migrations
                         .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("RESERVADO");
 
+                    b.Property<int?>("GarantiaDias")
+                        .HasColumnType("int");
+
                     b.Property<int>("IdLoteProducto")
                         .HasColumnType("int");
 
@@ -1433,7 +1822,9 @@ namespace SGAT.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_Cantidad", "[Cantidad] > 0");
 
-                            t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_Estado", "[Estado] IN ('RESERVADO','ENTREGADO','CANCELADO','DEVUELTO')");
+                            t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_Estado", "[Estado] IN ('RESERVADO','ENTREGADO','CANCELADO','DEVUELTO','INSTALADO')");
+
+                            t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_GarantiaDias", "[GarantiaDias] BETWEEN 1 AND 3650");
                         });
                 });
 
@@ -1461,11 +1852,15 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<int>("IdCliente")
                         .HasColumnType("int");
 
-                    b.Property<int>("IdFactura")
+                    b.Property<int?>("IdFactura")
                         .HasColumnType("int");
 
                     b.Property<int?>("IdOrdenServicio")
                         .HasColumnType("int");
+
+                    b.Property<string>("IdUsuario")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("MetodoPago")
                         .IsRequired()
@@ -1488,11 +1883,15 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.HasIndex("IdOrdenServicio");
 
+                    b.HasIndex("IdUsuario");
+
                     b.ToTable("PagosCartera", t =>
                         {
                             t.HasCheckConstraint("CK_PagoCartera_Abono", "[Abono] > 0");
 
-                            t.HasCheckConstraint("CK_PagoCartera_MetodoPago", "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','OTRO')");
+                            t.HasCheckConstraint("CK_PagoCartera_MetodoPago", "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA_DEBITO','TARJETA_CREDITO','OTRO')");
+
+                            t.HasCheckConstraint("CK_PagoCartera_Origen", "[IdFactura] IS NOT NULL OR ([IdOrdenServicio] IS NOT NULL AND [IdUsuario] IS NOT NULL)");
                         });
                 });
 
@@ -1551,6 +1950,9 @@ namespace SGAT.Infrastructure.Migrations
                     b.Property<string>("Descripcion")
                         .HasColumnType("varchar(max)");
 
+                    b.Property<int?>("GarantiaDias")
+                        .HasColumnType("int");
+
                     b.Property<int>("IdCategoriaProducto")
                         .HasColumnType("int");
 
@@ -1598,6 +2000,8 @@ namespace SGAT.Infrastructure.Migrations
                     b.ToTable("Productos", t =>
                         {
                             t.HasCheckConstraint("CK_Producto_Condicion", "[Condicion] IN ('NUEVO','USADO','REMANUFACTURADO')");
+
+                            t.HasCheckConstraint("CK_Producto_GarantiaDias", "[GarantiaDias] BETWEEN 1 AND 3650");
 
                             t.HasCheckConstraint("CK_Producto_PrecioDescuento", "[PrecioDescuento] >= 0");
 
@@ -1711,6 +2115,9 @@ namespace SGAT.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<int?>("GarantiaDias")
+                        .HasColumnType("int");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1721,7 +2128,212 @@ namespace SGAT.Infrastructure.Migrations
 
                     b.HasKey("IdServicio");
 
-                    b.ToTable("Servicios");
+                    b.ToTable("Servicios", t =>
+                        {
+                            t.HasCheckConstraint("CK_Servicio_GarantiaDias", "[GarantiaDias] BETWEEN 1 AND 3650");
+                        });
+                });
+
+            modelBuilder.Entity("SGAT.Domain.Entities.SolicitudGarantia", b =>
+                {
+                    b.Property<int>("IdSolicitudGarantia")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdSolicitudGarantia"));
+
+                    b.Property<string>("Accesorios")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Causa")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<decimal?>("CostoManoObraInterna")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("CostoServicioExterno")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<string>("EstadoFisico")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FallaReportada")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("FechaAsignacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaCierre")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaDecision")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaDiagnostico")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaEntrega")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaFinSuspension")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaInicioSuspension")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaRecepcion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Hallazgos")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("IdCliente")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdEquipo")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdFacturaDetalle")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdGarantiaCliente")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdOrdenServicio")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdOrdenServicioOrigen")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IdTecnico")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("IdUsuarioDecision")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("IdUsuarioDiagnostico")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("IdUsuarioRecibe")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("MotivoDecision")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<decimal?>("OtrosCostos")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Recomendacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ReferenciaSoporte")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("TipoSoporte")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("IdSolicitudGarantia");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("IdCliente");
+
+                    b.HasIndex("IdEquipo");
+
+                    b.HasIndex("IdFacturaDetalle");
+
+                    b.HasIndex("IdGarantiaCliente");
+
+                    b.HasIndex("IdOrdenServicio")
+                        .IsUnique()
+                        .HasFilter("[IdOrdenServicio] IS NOT NULL");
+
+                    b.HasIndex("IdOrdenServicioOrigen");
+
+                    b.HasIndex("IdUsuarioDecision");
+
+                    b.HasIndex("IdUsuarioDiagnostico");
+
+                    b.HasIndex("IdUsuarioRecibe");
+
+                    b.HasIndex("IdTecnico", "Estado");
+
+                    b.HasIndex(new[] { "IdGarantiaCliente" }, "UX_SolicitudesGarantia_CoberturaAbierta")
+                        .IsUnique()
+                        .HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NOT NULL");
+
+                    b.HasIndex(new[] { "IdFacturaDetalle" }, "UX_SolicitudesGarantia_LineaSinGarantia")
+                        .IsUnique()
+                        .HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NULL AND [IdFacturaDetalle] IS NOT NULL");
+
+                    b.HasIndex(new[] { "IdOrdenServicioOrigen" }, "UX_SolicitudesGarantia_OrdenSinGarantia")
+                        .IsUnique()
+                        .HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NULL AND [IdOrdenServicioOrigen] IS NOT NULL");
+
+                    b.ToTable("SolicitudesGarantia", t =>
+                        {
+                            t.HasCheckConstraint("CK_SolicitudGarantia_AprobadaConGarantia", "[Decision] <> 'APROBADA' OR [IdGarantiaCliente] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_SolicitudGarantia_Cierre", "[Estado] <> 'CERRADA' OR ([Decision] <> 'PENDIENTE' AND [FechaEntrega] IS NOT NULL AND [FechaCierre] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SolicitudGarantia_Costos", "[CostoManoObraInterna] >= 0 AND [CostoServicioExterno] >= 0 AND [OtrosCostos] >= 0");
+
+                            t.HasCheckConstraint("CK_SolicitudGarantia_DatosDecision", "[Decision] = 'PENDIENTE' OR ([MotivoDecision] IS NOT NULL AND [IdUsuarioDecision] IS NOT NULL AND [FechaDecision] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SolicitudGarantia_Decision", "[Decision] IN ('PENDIENTE','APROBADA','RECHAZADA')");
+
+                            t.HasCheckConstraint("CK_SolicitudGarantia_Estado", "[Estado] IN ('RECIBIDA','EN_EVALUACION','EN_GESTION','LISTA_ENTREGA','CERRADA')");
+
+                            t.HasCheckConstraint("CK_SolicitudGarantia_Origen", "[IdGarantiaCliente] IS NOT NULL OR [IdFacturaDetalle] IS NOT NULL OR [IdOrdenServicioOrigen] IS NOT NULL OR ([IdCliente] IS NOT NULL AND [TipoSoporte] IS NOT NULL AND [ReferenciaSoporte] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SolicitudGarantia_Suspension", "[FechaFinSuspension] IS NULL OR ([FechaInicioSuspension] IS NOT NULL AND [FechaFinSuspension] >= [FechaInicioSuspension])");
+
+                            t.HasCheckConstraint("CK_SolicitudGarantia_TipoSoporte", "[TipoSoporte] IN ('FACTURA','COMPROBANTE_PAGO','ACTA_ENTREGA','CONTRATO','OTRO_DOCUMENTO')");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -2112,19 +2724,61 @@ namespace SGAT.Infrastructure.Migrations
                     b.HasOne("SGAT.Domain.Entities.FacturaDetalle", "FacturaDetalle")
                         .WithMany("GarantiasCliente")
                         .HasForeignKey("IdFacturaDetalle")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.GarantiaCliente", "GarantiaClienteAnterior")
+                        .WithMany()
+                        .HasForeignKey("IdGarantiaClienteAnterior")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.LoteProducto", "LoteProducto")
+                        .WithMany()
+                        .HasForeignKey("IdLoteProducto")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.OrdenServicio", "OrdenServicioOrigen")
+                        .WithMany()
+                        .HasForeignKey("IdOrdenServicioOrigen")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.SolicitudGarantia", "SolicitudOrigen")
+                        .WithMany()
+                        .HasForeignKey("IdSolicitudOrigen")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("FacturaDetalle");
+
+                    b.Navigation("GarantiaClienteAnterior");
+
+                    b.Navigation("LoteProducto");
+
+                    b.Navigation("OrdenServicioOrigen");
+
+                    b.Navigation("SolicitudOrigen");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.GarantiaProveedor", b =>
                 {
+                    b.HasOne("SGAT.Domain.Entities.GarantiaCliente", "GarantiaCliente")
+                        .WithMany()
+                        .HasForeignKey("IdGarantiaCliente")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("SGAT.Domain.Entities.LoteProducto", "LoteProducto")
                         .WithMany("GarantiasProveedor")
                         .HasForeignKey("IdLoteProducto")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("SGAT.Domain.Entities.LoteProducto", "LoteProductoReemplazo")
+                        .WithMany()
+                        .HasForeignKey("IdLoteProductoReemplazo")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.OrdenServicio", "OrdenServicio")
+                        .WithMany()
+                        .HasForeignKey("IdOrdenServicio")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("SGAT.Domain.Entities.Proveedor", "Proveedor")
                         .WithMany("GarantiasProveedor")
@@ -2132,9 +2786,43 @@ namespace SGAT.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("SGAT.Domain.Entities.SolicitudGarantia", "SolicitudGarantia")
+                        .WithMany()
+                        .HasForeignKey("IdSolicitudGarantia")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioCierre")
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioCierre")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioEnvio")
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioEnvio")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioRegistro")
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioRegistro")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("GarantiaCliente");
+
                     b.Navigation("LoteProducto");
 
+                    b.Navigation("LoteProductoReemplazo");
+
+                    b.Navigation("OrdenServicio");
+
                     b.Navigation("Proveedor");
+
+                    b.Navigation("SolicitudGarantia");
+
+                    b.Navigation("UsuarioCierre");
+
+                    b.Navigation("UsuarioEnvio");
+
+                    b.Navigation("UsuarioRegistro");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.HistorialServicio", b =>
@@ -2169,8 +2857,7 @@ namespace SGAT.Infrastructure.Migrations
                     b.HasOne("SGAT.Domain.Entities.CompraDetalle", "CompraDetalle")
                         .WithMany("Lotes")
                         .HasForeignKey("IdCompraDetalle")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("SGAT.Domain.Entities.Producto", "Producto")
                         .WithMany("Lotes")
@@ -2185,6 +2872,26 @@ namespace SGAT.Infrastructure.Migrations
 
             modelBuilder.Entity("SGAT.Domain.Entities.MovimientoInventario", b =>
                 {
+                    b.HasOne("SGAT.Domain.Entities.FacturaDetalle", "FacturaDetalle")
+                        .WithMany()
+                        .HasForeignKey("IdFacturaDetalle")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.GarantiaProveedor", "GarantiaProveedor")
+                        .WithMany()
+                        .HasForeignKey("IdGarantiaProveedor")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.LoteProducto", "LoteProducto")
+                        .WithMany()
+                        .HasForeignKey("IdLoteProducto")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.OrdenServicio", "OrdenServicio")
+                        .WithMany()
+                        .HasForeignKey("IdOrdenServicio")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("SGAT.Domain.Entities.Producto", "Producto")
                         .WithMany("Movimientos")
                         .HasForeignKey("IdProducto")
@@ -2196,9 +2903,24 @@ namespace SGAT.Infrastructure.Migrations
                         .HasForeignKey("IdProveedor")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("FacturaDetalle");
+
+                    b.Navigation("GarantiaProveedor");
+
+                    b.Navigation("LoteProducto");
+
+                    b.Navigation("OrdenServicio");
+
                     b.Navigation("Producto");
 
                     b.Navigation("Proveedor");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.OrdenServicio", b =>
@@ -2206,8 +2928,23 @@ namespace SGAT.Infrastructure.Migrations
                     b.HasOne("SGAT.Domain.Entities.Equipo", "Equipo")
                         .WithMany("OrdenesServicio")
                         .HasForeignKey("IdEquipo")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.EstadoServicio", "EstadoServicio")
+                        .WithMany("OrdenesServicio")
+                        .HasForeignKey("IdEstadoServicio")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("SGAT.Domain.Entities.GarantiaCliente", "GarantiaCliente")
+                        .WithMany()
+                        .HasForeignKey("IdGarantiaCliente")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioAutorizaCredito")
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioAutorizaCredito")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioCrea")
                         .WithMany("OrdenesCreadas")
@@ -2215,9 +2952,22 @@ namespace SGAT.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioDecisionCobertura")
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioDecisionCobertura")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Equipo");
 
+                    b.Navigation("EstadoServicio");
+
+                    b.Navigation("GarantiaCliente");
+
+                    b.Navigation("UsuarioAutorizaCredito");
+
                     b.Navigation("UsuarioCrea");
+
+                    b.Navigation("UsuarioDecisionCobertura");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.OrdenServicioDetalle", b =>
@@ -2283,12 +3033,16 @@ namespace SGAT.Infrastructure.Migrations
                     b.HasOne("SGAT.Domain.Entities.Factura", "Factura")
                         .WithMany("PagosCartera")
                         .HasForeignKey("IdFactura")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("SGAT.Domain.Entities.OrdenServicio", "OrdenServicio")
                         .WithMany("PagosCartera")
                         .HasForeignKey("IdOrdenServicio")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("IdUsuario")
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Cliente");
@@ -2296,6 +3050,8 @@ namespace SGAT.Infrastructure.Migrations
                     b.Navigation("Factura");
 
                     b.Navigation("OrdenServicio");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.Producto", b =>
@@ -2334,6 +3090,80 @@ namespace SGAT.Infrastructure.Migrations
                     b.Navigation("Permiso");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("SGAT.Domain.Entities.SolicitudGarantia", b =>
+                {
+                    b.HasOne("SGAT.Domain.Entities.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("IdCliente")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.Equipo", "Equipo")
+                        .WithMany()
+                        .HasForeignKey("IdEquipo")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.FacturaDetalle", "FacturaDetalle")
+                        .WithMany()
+                        .HasForeignKey("IdFacturaDetalle")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.GarantiaCliente", "GarantiaCliente")
+                        .WithMany()
+                        .HasForeignKey("IdGarantiaCliente")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.OrdenServicio", "OrdenServicio")
+                        .WithMany()
+                        .HasForeignKey("IdOrdenServicio")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.OrdenServicio", "OrdenServicioOrigen")
+                        .WithMany()
+                        .HasForeignKey("IdOrdenServicioOrigen")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "Tecnico")
+                        .WithMany()
+                        .HasForeignKey("IdTecnico")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioDecision")
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioDecision")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioDiagnostico")
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioDiagnostico")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("SGAT.Domain.Entities.ApplicationUser", "UsuarioRecibe")
+                        .WithMany()
+                        .HasForeignKey("IdUsuarioRecibe")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Cliente");
+
+                    b.Navigation("Equipo");
+
+                    b.Navigation("FacturaDetalle");
+
+                    b.Navigation("GarantiaCliente");
+
+                    b.Navigation("OrdenServicio");
+
+                    b.Navigation("OrdenServicioOrigen");
+
+                    b.Navigation("Tecnico");
+
+                    b.Navigation("UsuarioDecision");
+
+                    b.Navigation("UsuarioDiagnostico");
+
+                    b.Navigation("UsuarioRecibe");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.ApplicationRole", b =>
@@ -2399,6 +3229,8 @@ namespace SGAT.Infrastructure.Migrations
                     b.Navigation("Equipos");
 
                     b.Navigation("HistorialesServicio");
+
+                    b.Navigation("OrdenesServicio");
                 });
 
             modelBuilder.Entity("SGAT.Domain.Entities.Factura", b =>

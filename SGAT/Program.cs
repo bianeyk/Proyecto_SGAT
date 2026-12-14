@@ -1,10 +1,12 @@
 using System.Globalization;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SGAT.Domain.Entities;
 using SGAT.Infrastructure.Data;
 using SGAT.Infrastructure.Seed;
 using SGAT.Application.DependencyInjection;
+using SGAT.Application.Interfaces.Services;
 using SGAT.Infrastructure.DependencyInjection;
 using SGAT.Web.Middleware;
 using SGAT.Infrastructure.Identity;
@@ -39,6 +41,9 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     ContentRootPath = contentRoot,
     WebRootPath = "wwwroot"
 });
+// Plazos de garantía. Va antes que las demás fuentes para que cada instalación pueda ajustarlos.
+builder.Configuration.Sources.Insert(0, new JsonConfigurationSource
+{ Path = "garantias.json", Optional = true, FileProvider = builder.Environment.ContentRootFileProvider });
 // Cargar configuración privada únicamente en desarrollo.
 if (builder.Environment.IsDevelopment())
 {
@@ -58,6 +63,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 // 2. REGISTRAR CAPA DE APLICACIÓN (Tus servicios)
 builder.Services.AddApplication();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IGarantiasContexto, GarantiasContextoWeb>();
 
 
 //	Registrar el Servicio de Identity (Dependency Injection)
@@ -259,6 +266,12 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseMiddleware<SecurityHeadersMiddleware>();
+
+// Un error sin contenido muestra una página de SGAT y conserva su código. La API responde igual que antes.
+app.UseWhen(
+    contexto => !contexto.Request.Path.StartsWithSegments("/api")
+        && contexto.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase),
+    paginas => paginas.UseStatusCodePagesWithReExecute("/Home/Estado/{0}"));
 
 app.UseStaticFiles();
 app.UseRouting();

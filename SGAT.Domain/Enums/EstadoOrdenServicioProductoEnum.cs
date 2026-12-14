@@ -5,6 +5,7 @@
         RESERVADO,
         ENTREGADO,
         CANCELADO,
-        DEVUELTO
+        DEVUELTO,
+        INSTALADO
     }
 }

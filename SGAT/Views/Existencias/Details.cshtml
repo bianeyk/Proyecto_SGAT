@@ -1,0 +1,188 @@
+@using SGAT.SGAT.Domain.Enums
+@using SGAT.Web.ViewModels.Inventario
+@model ProductoExistenciasViewModel
+@{
+    var p = Model.Datos!.Producto;
+    var unidades = Model.Datos.Unidades;
+    var movimientos = Model.Datos.Movimientos;
+    var paginasUnidades = TextoInventario.Paginas(unidades.TotalCount);
+    var paginasMovimientos = TextoInventario.Paginas(movimientos.TotalCount);
+    ViewData["Title"] = $"Existencias de {p.Nombre}";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <h1 class="sg-titulo text-break">@p.Nombre</h1>
+    <p class="sg-sub"><a asp-controller="Productos" asp-action="Details" asp-route-id="@p.IdProducto">Ver la ficha del producto</a></p>
+    @if (p.Activo && User.IsInRole(SGAT.Domain.Constants.RolesSistema.Administrador))
+    {
+        <a asp-controller="Unidades" asp-action="Ingresar" asp-route-id="@p.IdProducto" class="btn btn-outline-primary btn-sm">Ingreso sin compra</a>
+    }
+
+    @if (TempData["Success"] is string exito)
+    {
+        <div class="alert alert-success sg-alerta" role="status">@exito</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger sg-alerta" role="alert">@error</div>
+    }
+    @if (p.TieneDiferencia)
+    {
+        <div class="alert alert-warning sg-alerta" role="alert">
+            El saldo dice @p.Actual actual y @p.Reservado reservado, pero las unidades suman @p.UnidadesActuales y @p.UnidadesReservadas.
+            SGAT no deja mover este producto hasta revisar la diferencia.
+        </div>
+    }
+
+    <dl class="row mt-3">
+        <dt class="col-sm-3">Disponible</dt><dd class="col-sm-9 fw-bold">@p.Disponible</dd>
+        <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@p.Actual actual, @p.Reservado reservado. Mínimo @p.Minimo.</dd>
+        <dt class="col-sm-3">Valor disponible</dt><dd class="col-sm-9">@p.ValorDisponible.Pesos()</dd>
+        <dt class="col-sm-3">Valor no disponible</dt><dd class="col-sm-9">@p.ValorNoDisponible.Pesos()</dd>
+    </dl>
+
+    <form asp-action="Details" asp-route-id="@p.IdProducto" method="get" role="search" class="row g-2 align-items-end my-3">
+        <div class="col-12 col-md-4">
+            <label asp-for="Serial" class="form-label"></label>
+            <input asp-for="Serial" type="search" class="form-control" maxlength="100" placeholder="De SGAT o de fábrica" />
+        </div>
+        <div class="col-6 col-md-3">
+            <label asp-for="Estado" class="form-label"></label>
+            <select asp-for="Estado" class="form-select">
+                <option value="">Todos</option>
+                @foreach (var e in Enum.GetValues<EstadoLoteProductoEnum>())
+                {
+                    <option value="@e">@e.Nombre()</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label asp-for="Tipo" class="form-label"></label>
+            <select asp-for="Tipo" class="form-select">
+                <option value="">Todos</option>
+                @foreach (var t in Enum.GetValues<TipoMovimientoEnum>())
+                {
+                    <option value="@t">@t.Nombre()</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+            @if (Model.HayFiltros)
+            {
+                <a asp-action="Details" asp-route-id="@p.IdProducto" class="btn btn-outline-secondary">Limpiar</a>
+            }
+        </div>
+    </form>
+
+    <section class="sg-panel p-3 mb-3" aria-labelledby="tituloUnidades">
+        <h2 class="h6" id="tituloUnidades">Unidades (@unidades.TotalCount)</h2>
+        <div class="table-responsive">
+            <table class="sg-tabla">
+                <thead><tr><th>Serial SGAT</th><th>Serial de fábrica</th><th>Estado</th><th>Ubicación</th><th>Ingreso</th><th>Garantía del proveedor</th><th class="text-end">Costo</th><th>Compra</th></tr></thead>
+                <tbody>
+                @foreach (var u in unidades.Items)
+                {
+                    <tr>
+                        <td><a asp-controller="Unidades" asp-action="Details" asp-route-id="@u.IdLoteProducto"><code>@(u.Serial ?? "Sin dato")</code></a></td>
+                        <td class="text-break">@(u.SerialFabricante ?? "Sin dato")</td>
+                        <td>@(u.Estado?.Nombre() ?? "Sin dato")</td>
+                        <td>@(u.Custodia?.Nombre() ?? "Sin dato")</td>
+                        <td class="text-nowrap">@u.FechaIngreso.ToString("dd/MM/yyyy")</td>
+                        <td>@(u.FinGarantiaProveedor is { } fin ? $"Hasta {fin:dd/MM/yyyy}" : "Sin garantía")</td>
+                        <td class="text-end text-nowrap">@u.Costo.Pesos()</td>
+                        <td class="text-nowrap">
+                            @if (u.IdCompra is int compra)
+                            {
+                                <a asp-controller="Compras" asp-action="Details" asp-route-id="@compra">Compra @compra</a>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (unidades.Items.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">@(Model.HayFiltros ? "Ninguna unidad coincide." : "Este producto todavía no tiene unidades.")</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (paginasUnidades > 1)
+        {
+            <nav class="mt-3 d-flex justify-content-center gap-2 align-items-center" aria-label="Paginación de unidades">
+                @if (Model.PaginaUnidades > 1)
+                {
+                    <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-all-route-data="@Model.Ruta(Model.PaginaUnidades - 1, Model.PaginaMovimientos)">Anterior</a>
+                }
+                <span class="small">Página @Model.PaginaUnidades de @paginasUnidades</span>
+                @if (Model.PaginaUnidades < paginasUnidades)
+                {
+                    <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-all-route-data="@Model.Ruta(Model.PaginaUnidades + 1, Model.PaginaMovimientos)">Siguiente</a>
+                }
+            </nav>
+        }
+    </section>
+
+    <section class="sg-panel p-3 mb-3" aria-labelledby="tituloMovimientos">
+        <h2 class="h6" id="tituloMovimientos">Movimientos (@movimientos.TotalCount)</h2>
+        <div class="table-responsive">
+            <table class="sg-tabla">
+                <thead><tr><th>Fecha</th><th>Movimiento</th><th>Serial</th><th class="text-end">Stock actual</th><th class="text-end">Costo</th><th>Responsable</th><th>Motivo</th><th>Referencia</th></tr></thead>
+                <tbody>
+                @foreach (var m in movimientos.Items)
+                {
+                    <tr>
+                        <td class="text-nowrap">@m.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@m.Tipo.Nombre()</td>
+                        <td><code>@m.Serial</code></td>
+                        <td class="text-end text-nowrap">@(m.SaldoAnterior is null || m.SaldoNuevo is null ? "Sin dato" : m.SaldoAnterior == m.SaldoNuevo ? $"{m.SaldoNuevo}" : $"{m.SaldoAnterior} a {m.SaldoNuevo}")</td>
+                        <td class="text-end text-nowrap">@(m.Costo?.Pesos() ?? "Sin dato")</td>
+                        <td class="text-break">@(m.Usuario ?? "Sin dato")</td>
+                        <td class="text-break">@m.Motivo</td>
+                        <td>
+                            @if (m.IdCompra is int compra)
+                            {
+                                <a asp-controller="Compras" asp-action="Details" asp-route-id="@compra">Compra @compra</a>
+                            }
+                            @if (m.IdFactura is int factura)
+                            {
+                                <a asp-controller="Facturas" asp-action="Details" asp-route-id="@factura">@m.NumeroFactura</a>
+                            }
+                            @if (m.IdReclamo is int reclamo)
+                            {
+                                <a asp-controller="GarantiasProveedores" asp-action="Details" asp-route-id="@reclamo">Reclamo @reclamo</a>
+                            }
+                            @if (m.IdOrdenServicio is int orden)
+                            {
+                                <a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@orden">@m.CodigoOrden</a>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (movimientos.Items.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-4">@(Model.HayFiltros ? "Ningún movimiento coincide." : "Este producto todavía no tiene movimientos.")</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (paginasMovimientos > 1)
+        {
+            <nav class="mt-3 d-flex justify-content-center gap-2 align-items-center" aria-label="Paginación de movimientos">
+                @if (Model.PaginaMovimientos > 1)
+                {
+                    <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-all-route-data="@Model.Ruta(Model.PaginaUnidades, Model.PaginaMovimientos - 1)">Anterior</a>
+                }
+                <span class="small">Página @Model.PaginaMovimientos de @paginasMovimientos</span>
+                @if (Model.PaginaMovimientos < paginasMovimientos)
+                {
+                    <a class="btn btn-outline-secondary btn-sm" asp-action="Details" asp-all-route-data="@Model.Ruta(Model.PaginaUnidades, Model.PaginaMovimientos + 1)">Siguiente</a>
+                }
+            </nav>
+        }
+    </section>
+    <a asp-action="Index" class="btn btn-secondary">Volver</a>
+</div>

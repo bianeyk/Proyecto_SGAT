@@ -1,0 +1,36 @@
+@model SGAT.Web.ViewModels.Garantias.DetalleUnidadGarantiaViewModel
+@{
+    var lote = Model.Lote;
+    ViewData["Title"] = $"Unidad #{lote.IdLoteProducto}";
+}
+<a asp-action="Index" class="btn btn-outline-secondary mb-3">Volver a unidades</a>
+<h1 class="h3">@lote.Producto · @ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<dl class="row">
+    <dt class="col-sm-4">Serial interno</dt><dd class="col-sm-8">@(lote.Serial ?? "—")</dd>
+    <dt class="col-sm-4">Serial del fabricante</dt><dd class="col-sm-8">@(lote.SerialFabricante ?? "—")</dd>
+    <dt class="col-sm-4">Identificación</dt><dd class="col-sm-8">@(lote.EsIndividualizado ? "Unidad verificada" : "Pendiente de verificación")</dd>
+    <dt class="col-sm-4">Estado / propiedad / custodia</dt><dd class="col-sm-8">@lote.Estado / @lote.Propiedad / @lote.Custodia</dd>
+    <dt class="col-sm-4">Disponibilidad registrada</dt><dd class="col-sm-8">@lote.CantidadDisponible</dd>
+</dl>
+<p class="alert alert-info">
+    El defecto, la revisión, la recuperación y la baja se registran en
+    <a asp-controller="Unidades" asp-action="Details" asp-route-id="@lote.IdLoteProducto">la unidad, dentro de Existencias</a>.
+</p>
+@if (lote.EsIndividualizado && lote.IdProveedor.HasValue)
+{
+    <a asp-controller="GarantiasProveedores" asp-action="Create" asp-route-idLoteProducto="@lote.IdLoteProducto" class="btn btn-outline-primary mb-3">Registrar reclamo de proveedor</a>
+}
+<h2 class="h5">Movimientos</h2>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Cantidad</th><th>Costo unitario aplicado</th><th>Observación</th></tr></thead>
+        <tbody>
+        @foreach (var m in Model.Movimientos.Items)
+        {
+            <tr><td>@m.Fecha.ToString("dd/MM/yyyy HH:mm")</td><td>@m.Tipo</td><td>@m.Cantidad</td><td>@(m.CostoUnitarioAplicado?.Cifra() ?? "Sin dato")</td><td>@m.Observacion</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+<partial name="_PaginacionGarantias" model="Model.Paginacion" />

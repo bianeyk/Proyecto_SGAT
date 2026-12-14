@@ -24,5 +24,15 @@ namespace SGAT.Controllers
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
+
+        // Lo reejecuta UseStatusCodePagesWithReExecute, con el método de la solicitud original.
+        [AllowAnonymous]
+        [Route("/Home/Estado/{codigo:int}")]
+        [ApiExplorerSettings(IgnoreApi = true)]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult Estado([FromRoute] int codigo)
+        {
+            return View(codigo);
+        }
     }
 }

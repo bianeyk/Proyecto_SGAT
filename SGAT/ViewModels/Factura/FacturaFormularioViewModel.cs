@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using SGAT.Application.DTOs.Factura;
+using SGAT.Application.Services.Garantias;
 using SGAT.Domain.Entities;
 
 namespace SGAT.Web.ViewModels.Factura;
@@ -23,12 +24,21 @@ public sealed class FacturaFormularioViewModel
     ];
 
     public int IdFactura { get; set; }
+    public Guid Operacion { get; set; } = Guid.NewGuid();
+    [Display(Name = "El cliente se lleva los productos ahora")] public bool EntregarAhora { get; set; } = true;
     [Range(1, int.MaxValue)] public int IdCliente { get; set; }
+    [Display(Name = "Orden de servicio")] public int? IdOrdenServicio { get; set; }
+    public string? CodigoOrden { get; set; }
+    public IReadOnlyList<OrdenFacturableDto> Ordenes { get; set; } = [];
     [DataType(DataType.Date)] public DateTime FechaFactura { get; set; } = DateTime.Today;
     [Required] public string MetodoPago { get; set; } = "EFECTIVO";
     public string? Observaciones { get; set; }
-    [Range(0, 3650)] public int GarantiaDias { get; set; }
-    [Range(0, double.MaxValue)] public decimal AbonoInicial { get; set; }
+    // Solo para servicios sin orden. Los productos llevan la suya en su línea y las órdenes la definen ellas.
+    [Range(1, PlazosGarantiaOptions.Maximo, ErrorMessage = "La garantía debe estar entre {1} y {2} días.")]
+    public int? GarantiaDias { get; set; }
+    [Range(0, double.MaxValue), Display(Name = "Recibido ahora")] public decimal AbonoInicial { get; set; }
+    [StringLength(100), Display(Name = "Referencia del pago")] public string? ReferenciaPago { get; set; }
+    [StringLength(255), Display(Name = "Observación del pago")] public string? ObservacionPago { get; set; }
     public bool FacturaElectronica { get; set; }
     [Required] public string CodigoDocumentoCliente { get; set; } = "13";
     [Required] public string CodigoOrganizacionLegal { get; set; } = "2";
@@ -40,15 +50,15 @@ public sealed class FacturaFormularioViewModel
     public string? ApellidosCliente { get; set; }
     public string FormaPagoFactus { get; set; } = "1";
     public string MetodoPagoFactus { get; set; } = "10";
-    public string? FechaVencimiento { get; set; }
+    [Display(Name = "Vencimiento del saldo")] public string? FechaVencimiento { get; set; }
     public List<CrearFacturaDetalleDto> Detalles { get; set; } = [new()];
     public IReadOnlyList<global::SGAT.Domain.Entities.Cliente> Clientes { get; set; } = [];
     public IReadOnlyList<global::SGAT.Domain.Entities.Producto> Productos { get; set; } = [];
 
     public CrearFacturaDto ADto() => new()
     {
-        IdCliente = IdCliente, FechaFactura = FechaFactura, MetodoPago = MetodoPago, Observaciones = Observaciones,
-        GarantiaDias = GarantiaDias, AbonoInicial = AbonoInicial, FacturaElectronica = FacturaElectronica,
+        Operacion = Operacion, IdCliente = IdCliente, IdOrdenServicio = IdOrdenServicio, FechaFactura = FechaFactura, MetodoPago = MetodoPago, Observaciones = Observaciones,
+        GarantiaDias = GarantiaDias ?? 0, AbonoInicial = AbonoInicial, ReferenciaPago = ReferenciaPago, ObservacionPago = ObservacionPago, FacturaElectronica = FacturaElectronica,
         CodigoDocumentoCliente = CodigoDocumentoCliente, CodigoOrganizacionLegal = CodigoOrganizacionLegal,
         CodigoTributoCliente = CodigoTributoCliente, CodigoMunicipioCliente = CodigoMunicipioCliente,
         ResponsabilidadesCliente = ResponsabilidadesCliente, RazonSocialCliente = RazonSocialCliente,

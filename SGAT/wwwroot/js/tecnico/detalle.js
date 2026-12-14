@@ -87,11 +87,7 @@ async function agregarNotaRapida(ordenId) {
     boton.textContent = "Guardando...";
 
     try {
-        const respuesta = await fetch("/api/tecnico/bitacora", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ordenId: ordenId, nota: nota })
-        });
+        const respuesta = await enviarAlTaller("/api/tecnico/bitacora", "POST", { ordenId: ordenId, nota: nota });
 
         if (respuesta.ok) {
             window.sessionStorage.setItem("sgat_tecnico_detalle_exito", "Nota registrada en la bitácora correctamente.");
@@ -118,7 +114,7 @@ async function guardarDiagnosticoDesdeDetalle(formulario) {
     const requiereRep = document.getElementById("diagDetalleRequiereRepuestos").checked;
     const repuestos = document.getElementById("diagDetalleRepuestos").value.trim();
     const manoObra = Number(campoManoObra.value || 0);
-    const nuevoEstado = parseInt(document.getElementById("diagDetalleEstado").value, 10);
+    const progreso = parseInt(document.getElementById("diagDetalleProgreso").value, 10);
 
     campoTexto.classList.remove("is-invalid");
     campoManoObra.classList.remove("is-invalid");
@@ -129,7 +125,7 @@ async function guardarDiagnosticoDesdeDetalle(formulario) {
         return;
     }
 
-    if (Number.isNaN(manoObra) || manoObra < 0 || manoObra > 99999999.99) {
+    if (campoManoObra.validity.badInput || !esImporte(campoManoObra.value || "0")) {
         campoManoObra.classList.add("is-invalid");
         campoManoObra.focus();
         return;
@@ -141,17 +137,15 @@ async function guardarDiagnosticoDesdeDetalle(formulario) {
     boton.textContent = "Guardando...";
 
     try {
-        const respuesta = await fetch("/api/tecnico/diagnostico", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                ordenId: ordenId,
-                diagnosticoDetallado: detallado,
-                requiereRepuestos: requiereRep,
-                repuestosSugeridos: repuestos,
-                costoManoDeObra: manoObra,
-                nuevoEstado: nuevoEstado
-            })
+        const respuesta = await enviarAlTaller("/api/tecnico/diagnostico", "POST", {
+            ordenId: ordenId,
+            diagnosticoDetallado: detallado,
+            causa: document.getElementById("diagDetalleCausa").value.trim(),
+            recomendacion: document.getElementById("diagDetalleRecomendacion").value.trim(),
+            requiereRepuestos: requiereRep,
+            repuestosSugeridos: repuestos,
+            costoManoDeObra: manoObra,
+            progreso: progreso
         });
 
         if (respuesta.ok) {

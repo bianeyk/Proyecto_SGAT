@@ -17,6 +17,8 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.Property(s => s.DescripcionBase).HasMaxLength(255);
             builder.Property(s => s.PrecioBase).HasColumnType("decimal(18,2)");
             builder.Property(s => s.Activo).HasDefaultValue(true);
+
+            builder.ToTable(t => t.HasCheckConstraint("CK_Servicio_GarantiaDias", "[GarantiaDias] BETWEEN 1 AND 3650"));
         }
     }
 }

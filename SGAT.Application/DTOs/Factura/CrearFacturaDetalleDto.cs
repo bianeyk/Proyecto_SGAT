@@ -17,6 +17,13 @@ namespace SGAT.Application.DTOs.Factura
         public string CodigoUnidadMedida { get; set; } = "94";
         public string CodigoEstandar { get; set; } = "999";
         public string CodigoImpuesto { get; set; } = "01";
-        public decimal TarifaImpuesto { get; set; } = 19m;
+        // Se elige en cada línea de una factura electrónica. SGAT no supone ninguna.
+        public decimal? TarifaImpuesto { get; set; }
+        // Solo en productos. Sin valor se usa el del catálogo o el sugerido para su condición.
+        public int? GarantiaDias { get; set; }
+        // Unidades elegidas al vender. Las que falten las toma SGAT, de la más antigua a la más nueva.
+        public List<int> Unidades { get; set; } = [];
+        // Solo para mostrar: los seriales de las unidades de la línea.
+        public List<string> Seriales { get; set; } = [];
     }
 }

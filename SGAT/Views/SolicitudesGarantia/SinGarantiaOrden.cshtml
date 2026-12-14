@@ -1,0 +1,36 @@
+@model SGAT.Application.DTOs.Garantias.OrdenReclamableDto
+@{ ViewData["Title"] = "Recibir sin garantía registrada"; }
+<a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@Model.IdOrden" class="btn btn-outline-secondary mb-3">Volver a la orden</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<p>Orden @Model.Codigo · @Model.Cliente · @Model.Equipo</p>
+<p class="text-body-secondary">Entregada: @(Model.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? "SGAT no tiene la fecha"). No hace falta una factura ni que esté pagada.</p>
+@if (Model.Impedimento is not null)
+{
+    <p class="alert alert-info">
+        @Model.Impedimento
+        @if (Model.IdSolicitudAbierta is int abierta)
+        {
+            <a asp-action="Details" asp-route-id="@abierta">Ver la solicitud</a>
+        }
+        else if (Model.Conceptos.Count > 0)
+        {
+            <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idOrden="@Model.IdOrden">Ver sus garantías</a>
+        }
+    </p>
+}
+else
+{
+    <ul>
+        @foreach (var c in Model.Conceptos)
+        {
+            <li>@c.Nombre: @(c.ConGarantia ? "con garantía registrada" : "sin garantía registrada")</li>
+        }
+    </ul>
+    <p>Se recibe el equipo completo. Recibir no significa aprobar: se evalúa, y después se reconoce la garantía si corresponde.</p>
+    <form asp-action="RecibirDeOrden" asp-route-id="" method="post" class="card card-body">
+        <input name="Operacion" type="hidden" value="@Guid.NewGuid()" />
+        <input name="IdOrden" type="hidden" value="@Model.IdOrden" />
+        <partial name="_CamposRecepcion" model='""' />
+    </form>
+}

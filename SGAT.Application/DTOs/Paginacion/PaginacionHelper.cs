@@ -14,6 +14,10 @@
                 PaginaMaxima);
         }
 
+        // Una página que ya no existe lleva a la última, en vez de mostrar una lista vacía.
+        public static int PaginaExistente(int pagina, int total) =>
+            Math.Clamp(pagina, PaginaMinima, Math.Max(PaginaMinima, (total + TamanoPredeterminado - 1) / TamanoPredeterminado));
+
         public static int NormalizarTamano(int tamano)
         {
             return tamano is 10 or 25 or 50 or 100

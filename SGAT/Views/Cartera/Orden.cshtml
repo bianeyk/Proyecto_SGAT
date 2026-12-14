@@ -1,0 +1,123 @@
+@model SGAT.Web.ViewModels.Cartera.CuentaOrdenViewModel
+@{
+    var c = Model.Cuenta;
+    ViewData["Title"] = $"Cuenta de la orden {c.Codigo}";
+}
+<div class="container py-4">
+    @if (TempData["Success"] is not null)
+    {
+        <div class="alert alert-success" role="status">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] is not null)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["Error"]</div>
+    }
+    <h1 class="h3">Cuenta de la orden @c.Codigo</h1>
+    <dl class="row mb-4">
+        <dt class="col-sm-3">Cliente</dt><dd class="col-sm-9"><a asp-action="Cliente" asp-route-id="@c.IdCliente">@c.Cliente</a></dd>
+        <dt class="col-sm-3">Entrega</dt><dd class="col-sm-9">@(c.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? "Sin entregar")</dd>
+        <dt class="col-sm-3">Factura</dt>
+        <dd class="col-sm-9">
+            @if (c.IdFactura is int idFactura)
+            {
+                <a asp-controller="Facturas" asp-action="Details" asp-route-id="@idFactura">@c.NumeroFactura</a>
+            }
+            else
+            {
+                <span>Sin factura</span>
+            }
+        </dd>
+        <dt class="col-sm-3">Valor final, con impuestos</dt><dd class="col-sm-9">@c.Valor.Pesos()</dd>
+        <dt class="col-sm-3">Pagado</dt><dd class="col-sm-9">@c.Pagado.Pesos()</dd>
+        <dt class="col-sm-3">Saldo</dt>
+        <dd class="col-sm-9 fw-bold">
+            @c.Saldo.Pesos()
+            @if (c.DiasMora > 0)
+            {
+                <span class="text-danger">· @c.DiasMora días de mora</span>
+            }
+        </dd>
+        @if (c.Liquidada is DateTime fin)
+        {
+            <dt class="col-sm-3">Pagada el</dt><dd class="col-sm-9">@fin.ToString("dd/MM/yyyy")</dd>
+        }
+        @if (c.Credito is { } credito)
+        {
+            <dt class="col-sm-3">Crédito</dt>
+            <dd class="col-sm-9 text-break">
+                @credito.Valor.Pesos(), vence el @credito.Vencimiento.ToString("dd/MM/yyyy").
+                Autorizado por @credito.AutorizadoPor el @credito.Autorizado.ToString("dd/MM/yyyy HH:mm").
+                @if (credito.Observaciones is not null)
+                {
+                    <div class="small text-muted">@credito.Observaciones</div>
+                }
+            </dd>
+        }
+    </dl>
+
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    @if (c.Impedimento is not null)
+    {
+        <p class="alert alert-info">@c.Impedimento</p>
+    }
+    @if (c.IdFactura is int vigente && c.Saldo > 0)
+    {
+        <p class="alert alert-info">
+            Esta orden ya tiene factura. Los pagos se registran en ella.
+            <a asp-controller="PagosFactura" asp-action="Index" asp-route-id="@vigente" class="alert-link">Registrar pago</a>
+        </p>
+    }
+    @if (c.AdmitePago)
+    {
+        <h2 class="h5">Registrar un pago</h2>
+        <form asp-action="Pagar" asp-route-id="@c.IdOrdenServicio" method="post" class="mb-4" id="formPago"
+              data-confirmacion="¿Confirmas registrar este pago? Después no se puede editar ni eliminar.">
+            <partial name="_RegistrarPago" model="Model.Pago" />
+        </form>
+    }
+    @if (c.AdmiteCredito)
+    {
+        <h2 class="h5">Autorizar crédito</h2>
+        <p class="small text-muted">Permite entregar el equipo y cerrar la orden con este saldo pendiente. La deuda sigue vigente hasta que el cliente pague.</p>
+        <form asp-action="Autorizar" asp-route-id="@c.IdOrdenServicio" method="post" class="row g-3 align-items-end mb-4" id="formCredito"
+              data-confirmacion="¿Confirmas autorizar el crédito por @c.Saldo.Pesos()?">
+            <input type="hidden" name="SaldoVisto" value="@c.Saldo.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+            <div class="col-md-3">
+                <label for="Vencimiento" class="form-label">Vencimiento</label>
+                <input name="Vencimiento" id="Vencimiento" type="date" class="form-control" required min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-6">
+                <label for="Observaciones" class="form-label">Observaciones</label>
+                <input name="Observaciones" id="Observaciones" class="form-control" maxlength="500" />
+            </div>
+            <div class="col-md-3"><button type="submit" class="btn btn-outline-primary">Autorizar @c.Saldo.Pesos()</button></div>
+        </form>
+    }
+    @if (c.AdmiteCambiarVencimiento)
+    {
+        <h2 class="h5">Cambiar el vencimiento</h2>
+        <form asp-action="CambiarVencimiento" asp-route-id="@c.IdOrdenServicio" method="post" class="mb-4" id="formVencimiento">
+            <partial name="_CambiarVencimiento" model="new SGAT.Web.ViewModels.Cartera.VencimientoViewModel { VencimientoVisto = c.Credito!.Vencimiento, Desde = c.Credito.Autorizado }" />
+        </form>
+    }
+    @if (c.AdmiteRetirarCredito)
+    {
+        <details class="mb-4">
+            <summary>Retirar el crédito</summary>
+            <form asp-action="Retirar" asp-route-id="@c.IdOrdenServicio" method="post" class="row g-3 align-items-end mt-1">
+                <div class="col-md-6">
+                    <label for="motivoRetiro" class="form-label">Motivo</label>
+                    <input name="motivo" id="motivoRetiro" class="form-control" maxlength="500" required aria-describedby="ayudaRetiro" />
+                    <small id="ayudaRetiro" class="form-text">Solo antes de entregar el equipo.</small>
+                </div>
+                <div class="col-md-3"><button type="submit" class="btn btn-outline-danger">Retirar crédito</button></div>
+            </form>
+        </details>
+    }
+    <partial name="_PagosRegistrados" model="c.Pagos" />
+    <partial name="_EventosCartera" model="c.Eventos" />
+    <a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@c.IdOrdenServicio" class="btn btn-secondary">Volver a la orden</a>
+</div>
+@section Scripts {
+    <script src="~/js/factura-pagos.js" asp-append-version="true"></script>
+}

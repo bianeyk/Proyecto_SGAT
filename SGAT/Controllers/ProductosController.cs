@@ -146,6 +146,7 @@ namespace SGAT.Web.Controllers
                 PrecioVenta = producto.PrecioVenta,
                 PrecioDescuento = producto.PrecioDescuento,
                 StockMinimo = producto.StockMinimo,
+                GarantiaDias = producto.GarantiaDias,
                 Activo = producto.Activo
             };
 
@@ -243,6 +244,7 @@ namespace SGAT.Web.Controllers
             PrecioVenta = vm.PrecioVenta,
             PrecioDescuento = vm.PrecioDescuento,
             StockMinimo = vm.StockMinimo,
+            GarantiaDias = vm.GarantiaDias,
             Activo = vm.Activo
         };
 
@@ -259,6 +261,7 @@ namespace SGAT.Web.Controllers
             PrecioDescuento = p.PrecioDescuento,
             StockActual = p.StockActual,
             StockMinimo = p.StockMinimo,
+            GarantiaDias = p.GarantiaDias,
             StockReservado = p.StockReservado,
             Activo = p.Activo,
             CreatedAt = p.CreatedAt

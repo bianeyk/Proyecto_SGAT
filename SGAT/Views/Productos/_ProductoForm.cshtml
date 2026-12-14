@@ -1,4 +1,6 @@
+@using SGAT.SGAT.Domain.Enums
 @model SGAT.Web.ViewModels.Producto.ProductoViewModel
+@inject SGAT.Application.Interfaces.Services.IPoliticaGarantia Plazos
 
 @* ── Sección: Clasificación ── *@
 <div class="sg-section">
@@ -130,9 +132,9 @@
     </div>
 </div>
 
-@* ── Sección: Inventario ── *@
+@* ── Sección: Inventario y garantía ── *@
 <div class="sg-section">
-    <p class="sg-section-title">Inventario</p>
+    <p class="sg-section-title">Inventario y garantía</p>
 
     <div class="row g-3">
         <div class="col-md-4">
@@ -141,6 +143,19 @@
                 <input asp-for="StockMinimo" class="form-control" type="number" step="1" min="0" placeholder="0" />
                 <span asp-validation-for="StockMinimo" class="text-danger small d-block"></span>
                 <span class="sg-hint">Se mostrará una alerta cuando el stock actual sea igual o menor a este valor.</span>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="sg-form-group">
+                <label asp-for="GarantiaDias" class="sg-label"></label>
+                <input asp-for="GarantiaDias" class="form-control" type="number" step="1" min="1" max="3650" aria-describedby="ayudaGarantia" />
+                <span asp-validation-for="GarantiaDias" class="text-danger small d-block"></span>
+                <span class="sg-hint" id="ayudaGarantia">
+                    Vacío usa la sugerida: nuevo @Plazos.Sugerido(CondicionProductoEnum.NUEVO), usado @Plazos.Sugerido(CondicionProductoEnum.USADO)
+                    y remanufacturado @Plazos.Sugerido(CondicionProductoEnum.REMANUFACTURADO) días.
+                    Mínimo autorizado: @Plazos.Minimo(CondicionProductoEnum.NUEVO), @Plazos.Minimo(CondicionProductoEnum.USADO) y @Plazos.Minimo(CondicionProductoEnum.REMANUFACTURADO).
+                    Cambiarla no modifica las garantías ya otorgadas.
+                </span>
             </div>
         </div>
     </div>

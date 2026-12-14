@@ -4,7 +4,7 @@
     var esAdmin = autenticado && User.IsInRole(RolesSistema.Administrador);
     var esAdminOGerente = autenticado && (esAdmin || User.IsInRole(RolesSistema.Gerente));
     var controlador = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
-    var enCatalogo = controlador is "Productos" or "Marcas" or "Categorias" or "CategoriasProducto" or "CategoriasDispositivo";
+    var enCatalogo = controlador is "Productos" or "Servicios" or "Existencias" or "Compras" or "Marcas" or "Categorias" or "CategoriasProducto" or "CategoriasDispositivo";
     var enAdmin = controlador is "Usuarios" or "Roles" or "Proveedores" or "Empresa";
 }
 
@@ -85,10 +85,17 @@
                             @if (esAdminOGerente)
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link @(controlador == "Facturas" ? "active fw-semibold text-primary" : "text-dark")"
-                                       aria-current="@(controlador == "Facturas" ? "page" : null)"
+                                    <a class="nav-link @(controlador is "Facturas" or "PagosFactura" ? "active fw-semibold text-primary" : "text-dark")"
+                                       aria-current="@(controlador is "Facturas" or "PagosFactura" ? "page" : null)"
                                        asp-area="" asp-controller="Facturas" asp-action="Index">
                                         <i class="bi bi-receipt me-1" aria-hidden="true"></i> Facturas
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link @(controlador == "Cartera" ? "active fw-semibold text-primary" : "text-dark")"
+                                       aria-current="@(controlador == "Cartera" ? "page" : null)"
+                                       asp-area="" asp-controller="Cartera" asp-action="Index">
+                                        <i class="bi bi-wallet2 me-1" aria-hidden="true"></i> Cartera
                                     </a>
                                 </li>
                             }
@@ -107,6 +114,34 @@
                                 </a>
                             </li>
 
+                            @if (User.IsInRole(RolesSistema.Tecnico))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link @(controlador == "GarantiasAsignadas" ? "active fw-semibold text-primary" : "text-dark")"
+                                       aria-current="@(controlador == "GarantiasAsignadas" ? "page" : null)"
+                                       asp-area="" asp-controller="GarantiasAsignadas" asp-action="Index">
+                                        <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Garantías asignadas
+                                    </a>
+                                </li>
+                            }
+
+                            @if (esAdminOGerente)
+                            {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle @(controlador is "SolicitudesGarantia" or "GarantiasClientes" or "GarantiasProveedores" or "ProductosDefectuosos" or "ReportesGarantias" ? "active fw-semibold text-primary" : "text-dark")"
+                                       href="#" id="menuGarantias" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Garantías
+                                    </a>
+                                    <ul class="dropdown-menu shadow-sm border-0" aria-labelledby="menuGarantias">
+                                        <li><a class="dropdown-item" asp-area="" asp-controller="SolicitudesGarantia" asp-action="Index">Solicitudes de garantía</a></li>
+                                        <li><a class="dropdown-item" asp-area="" asp-controller="GarantiasClientes" asp-action="Index">Garantías de clientes</a></li>
+                                        <li><a class="dropdown-item" asp-area="" asp-controller="GarantiasProveedores" asp-action="Index">Garantías de proveedores</a></li>
+                                        <li><a class="dropdown-item" asp-area="" asp-controller="ProductosDefectuosos" asp-action="Index">Productos defectuosos</a></li>
+                                        <li><a class="dropdown-item" asp-area="" asp-controller="ReportesGarantias" asp-action="Index">Reportes</a></li>
+                                    </ul>
+                                </li>
+                            }
+
                             @if (esAdminOGerente)
                             {
                                 <li class="nav-item dropdown">
@@ -119,6 +154,24 @@
                                             <a class="dropdown-item @(controlador == "Productos" ? "active" : "")"
                                                asp-area="" asp-controller="Productos" asp-action="Index">
                                                 <i class="bi bi-box-seam me-2" aria-hidden="true"></i> Productos
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item @(controlador == "Servicios" ? "active" : "")"
+                                               asp-area="" asp-controller="Servicios" asp-action="Index">
+                                                <i class="bi bi-wrench me-2" aria-hidden="true"></i> Servicios
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item @(controlador == "Existencias" ? "active" : "")"
+                                               asp-area="" asp-controller="Existencias" asp-action="Index">
+                                                <i class="bi bi-boxes me-2" aria-hidden="true"></i> Existencias
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item @(controlador == "Compras" ? "active" : "")"
+                                               asp-area="" asp-controller="Compras" asp-action="Index">
+                                                <i class="bi bi-bag-check me-2" aria-hidden="true"></i> Compras
                                             </a>
                                         </li>
                                         <li>

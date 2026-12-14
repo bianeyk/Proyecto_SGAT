@@ -12,15 +12,41 @@
     <h1>Factura @Model.NumeroFactura</h1>
     <dl class="row">
         <dt class="col-sm-3">Cliente</dt><dd class="col-sm-9">@Model.Cliente</dd>
+        <dt class="col-sm-3">Orden de servicio</dt>
+        <dd class="col-sm-9">
+            @if (Model.IdOrdenServicio is int idOrden)
+            {
+                <a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@idOrden">@(Model.CodigoOrden ?? $"Orden {idOrden}")</a>
+            }
+            else
+            {
+                <span>Sin orden vinculada</span>
+            }
+        </dd>
         <dt class="col-sm-3">Fecha</dt><dd class="col-sm-9">@Model.FechaFactura</dd>
         <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">@Model.Estado</dd>
-        <dt class="col-sm-3">Subtotal</dt><dd class="col-sm-9">@Model.Subtotal.ToString("C")</dd>
-        <dt class="col-sm-3">Total</dt><dd class="col-sm-9">@Model.Total.ToString("C")</dd>
-        <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@Model.SaldoPendiente.ToString("C")</dd>
+        <dt class="col-sm-3">Garantía</dt>
+        <dd class="col-sm-9">
+            @(Model.GarantiaDiasOrden is int deOrden ? $"Servicio: {deOrden} días desde la entrega, según la orden"
+                : Model.GarantiaDias > 0 ? $"{Model.GarantiaDias} días desde la entrega"
+                : Model.IdOrdenServicio is not null ? "La del servicio la define la orden"
+                : "La de cada producto")
+            @if (Model.TieneGarantias)
+            {
+                <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idFactura="@Model.IdFactura">Ver sus garantías</a>
+            }
+        </dd>
+        <dt class="col-sm-3">Subtotal</dt><dd class="col-sm-9">@Model.Subtotal.Pesos()</dd>
+        <dt class="col-sm-3">Total</dt><dd class="col-sm-9">@Model.Total.Pesos()</dd>
+        <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@Model.SaldoPendiente.Pesos() @(Model is { SaldoPendiente: > 0, FechaVencimiento: DateTime vence } ? $"· vence {vence:dd/MM/yyyy}" : "")</dd>
+        @if (Model.AbonoSinRegistro > 0)
+        {
+            <dt class="col-sm-3">Abono al facturar</dt><dd class="col-sm-9">@Model.AbonoSinRegistro.Pesos(), sin registro individual</dd>
+        }
         <dt class="col-sm-3">Estado Factus</dt><dd class="col-sm-9">@(Model.FacturaElectronicaEstado ?? "No solicitada")</dd>
         <dt class="col-sm-3">Número Factus / CUFE</dt><dd class="col-sm-9">@Model.NumeroFacturaFactus / @Model.CufeFactus</dd>
     </dl>
-    <table class="table"><thead><tr><th>Tipo</th><th>Descripción</th><th>Cantidad</th><th>Precio unitario</th><th>Total línea</th></tr></thead><tbody>
+    <table class="table"><thead><tr><th>Tipo</th><th>Descripción</th><th>Cantidad</th><th>Garantía</th><th>Precio unitario</th><th>Total línea</th></tr></thead><tbody>
     @foreach (var d in Model.Detalles)
     {
         var subtotalLinea = d.Cantidad * d.PrecioUnitario;
@@ -29,10 +55,17 @@
             : subtotalLinea + d.ValorImpuesto;
         <tr>
             <td>@(d.Tipo)</td>
-            <td>@(d.Descripcion)</td>
+            <td>
+                @(d.Descripcion)
+                @if (d.Seriales.Count > 0)
+                {
+                    <div class="small text-muted text-break">@string.Join(", ", d.Seriales)</div>
+                }
+            </td>
             <td>@(d.Cantidad)</td>
-            <td>@(d.PrecioUnitario.ToString("C"))</td>
-            <td>@(totalLinea.ToString("C"))</td>
+            <td>@(d.GarantiaDias is int dias ? $"{dias} días" : "Ver arriba")</td>
+            <td>@(d.PrecioUnitario.Pesos())</td>
+            <td>@(totalLinea.Pesos())</td>
         </tr>
     }
     </tbody></table>
@@ -40,7 +73,67 @@
     {
         <details class="mb-3"><summary>Respuesta Factus</summary><pre class="text-wrap">@Model.RespuestaFactus</pre></details>
     }
+    @if (ViewBag.Ordenes is List<SGAT.Application.DTOs.Factura.OrdenFacturableDto> { Count: > 0 } ordenes)
+    {
+        <form asp-action="VincularOrden" asp-route-id="@Model.IdFactura" method="post" class="row g-2 align-items-end mb-3"
+              data-confirmacion="¿Confirmas vincular esta factura a la orden? Después no se puede cambiar de orden.">
+            @Html.AntiForgeryToken()
+            <div class="col-md-6">
+                <label for="idOrden" class="form-label">Vincular a una orden de este cliente</label>
+                <select id="idOrden" name="idOrden" class="form-select" required>
+                    <option value="">Selecciona una orden</option>
+                    @foreach (var o in ordenes)
+                    {
+                        <option value="@o.IdOrdenServicio">@o.Codigo · @o.Equipo · @o.CostoTotal.Pesos()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto"><button class="btn btn-outline-primary">Vincular</button></div>
+        </form>
+    }
+    @if (Model.FaltaGarantia)
+    {
+        <form asp-action="DefinirGarantia" asp-route-id="@Model.IdFactura" method="post" class="alert alert-warning row g-2 align-items-end mx-0">
+            <div class="col-12">Esta factura no tiene días de garantía y así no se puede entregar. Vender sin garantía no está autorizado.</div>
+            <div class="col-auto">
+                <label for="dias" class="form-label">Días de garantía</label>
+                <input id="dias" name="dias" type="number" min="1" max="3650" class="form-control" required />
+            </div>
+            <div class="col-auto"><button class="btn btn-primary">Guardar garantía</button></div>
+        </form>
+    }
+    @if (Model.PorEntregar && Model.EsperaValidacion)
+    {
+        <div class="alert alert-warning">Los productos están reservados. Se entregan cuando la factura electrónica quede validada.</div>
+    }
+    else if (Model.PorEntregar && !Model.FaltaGarantia)
+    {
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>Los productos están reservados. Registra la entrega cuando el cliente se los lleve: después la factura no se puede anular. Con la entrega empieza la garantía de cada uno.</span>
+            <form asp-action="Entregar" asp-route-id="@Model.IdFactura" method="post"
+                  data-confirmacion="¿Confirmas la entrega de los productos? Salen del inventario y la factura ya no se puede anular.">
+                <button type="submit" class="btn btn-primary">Registrar entrega</button>
+            </form>
+        </div>
+    }
+    else if (Model.TieneUnidades && !Model.PorEntregar && Model.Estado != "ANULADA")
+    {
+        <p class="text-success">
+            Productos entregados.
+            @if (!Model.TieneGarantias)
+            {
+                <span class="text-muted">Se entregaron sin registrar su garantía en SGAT.</span>
+            }
+        </p>
+    }
     <a asp-action="Index" class="btn btn-secondary">Volver</a>
+    @if (Model.Estado != "ANULADA")
+    {
+        <a asp-controller="PagosFactura" asp-action="Index" asp-route-id="@Model.IdFactura" class="btn btn-primary">
+            @(Model.Estado == "PENDIENTE" ? "Registrar pago" : "Ver pagos")
+        </a>
+        <a asp-controller="SolicitudesGarantia" asp-action="SinGarantia" asp-route-id="@Model.IdFactura" class="btn btn-outline-secondary">Reclamo sin garantía registrada</a>
+    }
     @if (Model.FacturaElectronicaEstado == "VALIDADA" && !string.IsNullOrWhiteSpace(Model.NumeroFacturaFactus))
     {
         <a href="/api/factus/facturas/@Uri.EscapeDataString(Model.NumeroFacturaFactus)/descargar-pdf"
@@ -61,8 +154,14 @@
     }
     @if (Model.Estado != "ANULADA" && Model.FacturaElectronicaEstado != "VALIDADA")
     {
-        <a asp-action="Edit" asp-route-id="@Model.IdFactura" class="btn btn-outline-primary">Editar</a>
-        <form asp-action="Anular" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-warning">Anular</button></form>
+        @if (Model.AdmiteEdicion)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.IdFactura" class="btn btn-outline-primary">Editar</a>
+        }
+        @if (!Model.TienePagos && (!Model.TieneUnidades || Model.PorEntregar))
+        {
+            <form asp-action="Anular" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-warning">Anular</button></form>
+        }
         @if (Model.FacturaElectronicaEstado?.StartsWith("ERROR") == true)
         {
             <form asp-action="ReintentarFactus" asp-route-id="@Model.IdFactura" method="post" class="d-inline">@Html.AntiForgeryToken()<button class="btn btn-success">Reintentar Factus</button></form>

@@ -3,14 +3,16 @@
 @{
     ViewData["Title"] = $"Orden {Model.Codigo}";
     var cerrada = Model.Estado is "ENTREGADO" or "CANCELADO";
+    var esOrdenGarantia = Model.EsGarantia;
+    var pendienteCierre = !esOrdenGarantia && Model.FechaEntrega.HasValue && Model.FechaCierreAdministrativo is null;
 
     (string Clase, string Etiqueta) EstadoOrdenBadge(string? estado) => estado?.ToUpperInvariant() switch
     {
         "RECIBIDO" => ("recibido", "Recibido"),
         "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
-        "BODEGA" => ("bodega", "Esperando Repuestos"),
+        "BODEGA" => ("bodega", "En bodega"),
         "EN_REPARACION" => ("en-reparacion", "En Reparación"),
-        "LISTO" => ("listo", "Listo / Finalizado"),
+        "LISTO" => ("listo", "Listo"),
         "ENTREGADO" => ("entregado", "Entregado"),
         "CANCELADO" => ("cancelado", "Cancelado"),
         _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
@@ -80,7 +82,14 @@
                 <div class="col-12 col-md-6">
                     <dt>Equipo</dt>
                     <dd class="text-break">
-                        <a asp-controller="Equipos" asp-action="Details" asp-route-id="@Model.IdEquipo" class="text-decoration-none fw-medium">@Model.Equipo</a>
+                        @if (Model.IdEquipo is int idEquipo)
+                        {
+                            <a asp-controller="Equipos" asp-action="Details" asp-route-id="@idEquipo" class="text-decoration-none fw-medium">@Model.Equipo</a>
+                        }
+                        else
+                        {
+                            @Model.Equipo
+                        }
                     </dd>
                 </div>
                 <div class="col-12 col-md-4">
@@ -92,17 +101,34 @@
                     <dd>@(Model.FechaPrometida?.ToString("dd/MM/yyyy") ?? "Sin fecha")</dd>
                 </div>
                 <div class="col-6 col-md-4">
-                    <dt>Fecha de cierre</dt>
-                    <dd>@(Model.FechaCierre?.ToString("dd/MM/yyyy HH:mm") ?? "Sin cierre")</dd>
+                    <dt>Cierre técnico</dt>
+                    <dd>@(Model.FechaCierre?.ToString("dd/MM/yyyy HH:mm") ?? "Sin cierre técnico")</dd>
                 </div>
                 <div class="col-6 col-md-4">
-                    <dt>Costo total</dt>
-                    <dd class="fw-semibold">$ @Model.CostoTotal.ToString("N2")</dd>
+                    <dt>Avance técnico</dt>
+                    <dd>@Model.EstadoOrden.Texto()</dd>
                 </div>
                 <div class="col-6 col-md-4">
-                    <dt>Abono</dt>
-                    <dd>$ @Model.Abono.ToString("N2")</dd>
+                    <dt>@(Model.Estado == "CANCELADO" ? "Devolución del equipo" : "Entrega")</dt>
+                    <dd>@(Model.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? (Model.Estado == "ENTREGADO" ? "Sin fecha registrada" : "Sin entregar"))</dd>
                 </div>
+                <div class="col-6 col-md-4">
+                    <dt>Cierre administrativo</dt>
+                    <dd>@(Model.FechaCierreAdministrativo?.ToString("dd/MM/yyyy HH:mm") ?? (pendienteCierre ? "Pendiente" : "Sin cierre"))</dd>
+                </div>
+                @if (Model.CostosVisibles)
+                {
+                    <div class="col-6 col-md-4">
+                        <dt>Valor final, con impuestos</dt>
+                        <dd class="fw-semibold">
+                            $ @Model.CostoTotal.Cifra()
+                            @if (Model.CostoPorConfirmar)
+                            {
+                                <span class="badge text-bg-warning">Por confirmar</span>
+                            }
+                        </dd>
+                    </div>
+                }
                 <div class="col-12">
                     <dt>Falla / diagnóstico</dt>
                     <dd class="text-break">
@@ -133,30 +159,34 @@
         </div>
 
         <div class="sg-detail-footer">
-            @if (!cerrada)
+            @if (Model.AdmiteEdicion)
             {
                 <a asp-action="Edit" asp-route-id="@Model.IdOrdenServicio" class="sg-btn-edit">
                     <i class="bi bi-pencil" aria-hidden="true"></i> Editar orden
                 </a>
             }
-            <a asp-controller="Tecnico" asp-action="Detalle" asp-route-id="@Model.IdOrdenServicio" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
-                <i class="bi bi-tools" aria-hidden="true"></i> Ver ficha técnica
-            </a>
+            @if (Model.CostosVisibles)
+            {
+                <a asp-controller="Tecnico" asp-action="Detalle" asp-route-id="@Model.IdOrdenServicio" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-tools" aria-hidden="true"></i> Ver ficha técnica
+                </a>
+            }
             <a asp-action="Index" class="sg-btn-secondary ms-auto">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
             </a>
         </div>
     </div>
 
-    @if (!cerrada && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
+    @if (Model.Destinos.Count > 0
+        && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
     {
         <div class="sg-detail-panel mb-4">
             <div class="sg-panel-header">
                 <div class="sg-panel-header-left">
                     <div class="sg-panel-icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
                     <div>
-                        <h2 class="sg-panel-title">Cambiar estado de la orden</h2>
-                        <p class="sg-panel-subtitle">Actualiza el estado administrativo dejando registro en el historial.</p>
+                        <h2 class="sg-panel-title">Custodia y entrega</h2>
+                        <p class="sg-panel-subtitle">El avance y el resultado técnico los registra el técnico desde el Taller.</p>
                     </div>
                 </div>
             </div>
@@ -175,25 +205,37 @@
                         <label for="IdEstadoServicio" class="form-label fw-semibold">Nuevo estado</label>
                         <select name="IdEstadoServicio" id="IdEstadoServicio" class="form-select" required>
                             <option value="">Selecciona un estado</option>
-                            @foreach (var estado in (IReadOnlyList<OpcionOrdenDto>)ViewBag.Estados)
+                            @foreach (var estado in Model.Destinos)
                             {
-                                if (estado.Id != Model.IdEstadoServicio)
-                                {
-                                    <option value="@estado.Id">@estado.Nombre</option>
-                                }
+                                <option value="@estado.Id">@EstadoOrdenBadge(estado.Nombre).Etiqueta</option>
                             }
                         </select>
                     </div>
                     <div class="col-12 col-md-7">
-                        <label for="Comentario" class="form-label fw-semibold">Comentario</label>
+                        <label for="Comentario" class="form-label fw-semibold">
+                            Comentario <span class="text-danger d-none" id="comentarioObligatorio">(motivo obligatorio al cancelar)</span>
+                        </label>
                         <textarea name="Comentario" id="Comentario" rows="2" maxlength="1000" class="form-control"
+                                  aria-describedby="comentarioObligatorio"
+                                  data-obligatorio-si-valor="@SGAT.Domain.Constants.EstadosServicioSistema.Cancelado"
                                   placeholder="Motivo del cambio de estado o nota para el historial..."></textarea>
                     </div>
+                    @if (Model.ExigeMotivoSinCobro)
+                    {
+                        <div class="col-12">
+                            <label for="MotivoSinCobro" class="form-label fw-semibold">Motivo para entregar sin cobro</label>
+                            <input name="MotivoSinCobro" id="MotivoSinCobro" maxlength="500" class="form-control" aria-describedby="ayudaSinCobro"
+                                   data-obligatorio-si-valor="@SGAT.Domain.Constants.EstadosServicioSistema.Entregado" />
+                            <small id="ayudaSinCobro" class="form-text">El costo es cero y hay algo con precio, o el técnico no registró qué servicio hizo. Queda registrado quién lo confirmó.</small>
+                        </div>
+                    }
                 </div>
 
                 <p class="text-muted small mt-3 mb-3">
                     <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                    <strong>CANCELADO</strong> realiza una baja lógica: conserva el historial y bloquea la edición. No se permite si existen facturas, pagos o productos asociados.
+                    <strong>En bodega</strong> guarda el equipo sin entregarlo ni cerrar la orden.
+                    <strong>Cancelado</strong> conserva el historial y bloquea la edición; exige el motivo, que queda en el historial, y no se permite si hay facturas, pagos o productos asociados.
+                    Al registrar la entrega o devolución, la orden se cierra sola si no tiene cobros ni reservas pendientes.
                 </p>
 
                 <div class="d-flex flex-wrap gap-2">
@@ -202,6 +244,182 @@
                     </button>
                 </div>
             </form>
+        </div>
+    }
+
+    @if (ViewBag.Tecnicos is IReadOnlyList<SGAT.Application.DTOs.OrdenServicio.OpcionTecnicoDto> tecnicos)
+    {
+        <div class="sg-detail-panel mb-4">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-person-gear" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Reasignar técnico</h2>
+                        <p class="sg-panel-subtitle">El técnico actual deja de intervenir. Su diagnóstico y sus avances se conservan.</p>
+                    </div>
+                </div>
+            </div>
+            <form asp-action="Reasignar" asp-route-id="@Model.IdOrdenServicio" method="post" class="p-3 p-sm-4">
+                <input name="Version" type="hidden" value="@Model.Version" />
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-md-5">
+                        <label for="idTecnico" class="form-label fw-semibold">Nuevo responsable</label>
+                        <select name="idTecnico" id="idTecnico" class="form-select" required>
+                            <option value="">Selecciona un técnico</option>
+                            @foreach (var tecnico in tecnicos.Where(t => t.Id != Model.IdTecnico))
+                            {
+                                <option value="@tecnico.Id">@tecnico.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <label for="motivo" class="form-label fw-semibold">Motivo</label>
+                        <input name="motivo" id="motivo" maxlength="500" class="form-control" required />
+                    </div>
+                </div>
+                <button type="submit" class="btn sg-btn-primary">
+                    <i class="bi bi-check-lg" aria-hidden="true"></i> Reasignar orden
+                </button>
+            </form>
+        </div>
+    }
+
+    @if (!esOrdenGarantia && Model.Estado != "CANCELADO" && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
+    {
+        <partial name="_Garantia" model="Model" />
+    }
+
+    @if (Model.Repuestos.Count > 0)
+    {
+        var totalRepuestos = Model.Repuestos.Sum(r => r.Precio);
+        <div class="sg-detail-panel mb-4">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-cpu" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Repuestos</h2>
+                        <p class="sg-panel-subtitle">Salen del inventario al entregar el equipo.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 p-sm-4 text-break">
+                @foreach (var repuesto in Model.Repuestos)
+                {
+                    <p class="mb-2">@repuesto.Producto · <code>@repuesto.Serial</code> · @repuesto.Estado.Texto() · @repuesto.Precio.Pesos()</p>
+                }
+                <p class="mb-0"><strong>Suman @totalRepuestos.Pesos()</strong> a precio de venta.</p>
+                @if (Model.FechaCierre.HasValue && Model.CostoTotal < totalRepuestos)
+                {
+                    <p class="alert alert-warning small py-2 mt-2 mb-0">
+                        El valor final de la orden (@Model.CostoTotal.Pesos()) es menor que sus repuestos. Si no la cubre una garantía, revísalo antes de facturar o entregar.
+                    </p>
+                }
+            </div>
+        </div>
+    }
+
+    @if (!esOrdenGarantia && Model.CostoTotal > 0 && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
+    {
+        <div class="sg-detail-panel mb-4" id="cobro">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Cobro</h2>
+                        <p class="sg-panel-subtitle">Para entregar el equipo, la orden debe estar pagada o tener un crédito autorizado.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 p-sm-4">
+                <p class="mb-2">
+                    Pagado @Model.Pagado.Pesos() · <strong>Saldo @Model.Saldo.Pesos()</strong>
+                    @if (Model.ConCredito)
+                    {
+                        <span>· Crédito autorizado, vence el @Model.VenceCredito?.ToString("dd/MM/yyyy")</span>
+                    }
+                </p>
+                <a asp-controller="Cartera" asp-action="Orden" asp-route-id="@Model.IdOrdenServicio" class="btn btn-outline-primary">@(Model.Saldo > 0 ? "Pagos y crédito" : "Ver pagos")</a>
+            </div>
+        </div>
+    }
+
+    @if ((Model.Facturas.Count > 0 || Model.AdmiteFactura)
+        && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
+    {
+        <div class="sg-detail-panel mb-4">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-receipt" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Facturación</h2>
+                        <p class="sg-panel-subtitle">Facturas vinculadas a esta orden.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 p-sm-4">
+                @foreach (var factura in Model.Facturas)
+                {
+                    <p class="mb-2">
+                        <a asp-controller="Facturas" asp-action="Details" asp-route-id="@factura.IdFactura">@factura.Numero</a>
+                        · @factura.Estado · Total @factura.Total.Pesos() · Saldo @factura.Saldo.Pesos()
+                        @if (factura.Vigente)
+                        {
+                            <a asp-controller="PagosFactura" asp-action="Index" asp-route-id="@factura.IdFactura" class="btn btn-sm btn-outline-primary ms-2">@(factura.Saldo > 0 ? "Registrar pago" : "Ver pagos")</a>
+                        }
+                    </p>
+                    @if (factura.Vigente && factura.Total != Model.CostoTotal)
+                    {
+                        <p class="alert alert-warning small py-2">
+                            El total facturado (@factura.Total.Pesos()) no coincide con el valor final de la orden (@Model.CostoTotal.Pesos()). Revísalo.
+                        </p>
+                    }
+                }
+                @if (Model.AdmiteFactura)
+                {
+                    <a asp-controller="Facturas" asp-action="Create" asp-route-idOrden="@Model.IdOrdenServicio" class="btn sg-btn-primary">
+                        <i class="bi bi-receipt" aria-hidden="true"></i> Crear factura
+                    </a>
+                }
+            </div>
+        </div>
+    }
+
+    @if (pendienteCierre)
+    {
+        <div class="sg-detail-panel mb-4">
+            <div class="sg-panel-header">
+                <div class="sg-panel-header-left">
+                    <div class="sg-panel-icon"><i class="bi bi-lock" aria-hidden="true"></i></div>
+                    <div>
+                        <h2 class="sg-panel-title">Pendiente de cierre</h2>
+                        <p class="sg-panel-subtitle">El equipo ya se entregó. Queda libre para otra orden cuando se cierre esta.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 p-sm-4">
+                @if (Model.PendientesCierre.Count > 0)
+                {
+                    <ul class="mb-0">
+                        @foreach (var pendiente in Model.PendientesCierre)
+                        {
+                            <li>@pendiente</li>
+                        }
+                    </ul>
+                }
+                else if (User.IsInRole("Administrador") || User.IsInRole("Gerente"))
+                {
+                    <form asp-action="Cerrar" asp-route-id="@Model.IdOrdenServicio" method="post">
+                        <input name="Version" type="hidden" value="@Model.Version" />
+                        <button type="submit" class="btn sg-btn-primary">
+                            <i class="bi bi-lock" aria-hidden="true"></i> Cerrar orden
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <p class="mb-0">No quedan obligaciones pendientes. El Administrador o el Gerente puede cerrarla.</p>
+                }
+            </div>
         </div>
     }
 
@@ -240,7 +458,13 @@
                             var evBadge = EstadoOrdenBadge(evento.Estado);
                             <tr>
                                 <td class="ps-3 small text-muted text-nowrap">@evento.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
-                                <td><span class="sg-orden-estado @evBadge.Clase">@evBadge.Etiqueta</span></td>
+                                <td>
+                                    <span class="sg-orden-estado @evBadge.Clase">@evBadge.Etiqueta</span>
+                                    @if (evento.Avance is { } avance)
+                                    {
+                                        <span class="d-block small text-muted mt-1">@avance.Texto()</span>
+                                    }
+                                </td>
                                 <td class="d-none d-sm-table-cell small">@(string.IsNullOrWhiteSpace(evento.Usuario) ? "—" : evento.Usuario)</td>
                                 <td class="pe-3 small text-break">@(string.IsNullOrWhiteSpace(evento.Comentario) ? "—" : evento.Comentario)</td>
                             </tr>
@@ -251,3 +475,7 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/ordenes-servicio-detalle.js" asp-append-version="true"></script>
+}

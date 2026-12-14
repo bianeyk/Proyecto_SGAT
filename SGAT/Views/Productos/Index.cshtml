@@ -169,13 +169,13 @@
                                     }
                                     @if (p.PrecioDescuento.HasValue)
                                     {
-                                        <span class="sg-doc">Desc. @p.PrecioDescuento.Value.ToString("C")</span>
+                                        <span class="sg-doc">Desc. @p.PrecioDescuento.Value.Pesos()</span>
                                     }
                                 </td>
                                 <td class="d-none d-md-table-cell sg-dato">@(string.IsNullOrWhiteSpace(p.Categoria) ? "—" : p.Categoria)</td>
                                 <td class="d-none d-lg-table-cell sg-dato">@(string.IsNullOrWhiteSpace(p.Marca) ? "—" : p.Marca)</td>
                                 <td class="d-none d-xl-table-cell sg-dato">@FormatearCondicion(p.Condicion)</td>
-                                <td class="sg-precio text-nowrap">@p.PrecioVenta.ToString("C")</td>
+                                <td class="sg-precio text-nowrap">@p.PrecioVenta.Pesos()</td>
                                 <td class="sg-dato text-nowrap">
                                     @if (p.StockBajo)
                                     {

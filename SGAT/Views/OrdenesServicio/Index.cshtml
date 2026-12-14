@@ -12,9 +12,9 @@
     {
         "RECIBIDO" => ("recibido", "Recibido"),
         "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
-        "BODEGA" => ("bodega", "Esperando Repuestos"),
+        "BODEGA" => ("bodega", "En bodega"),
         "EN_REPARACION" => ("en-reparacion", "En Reparación"),
-        "LISTO" => ("listo", "Listo / Finalizado"),
+        "LISTO" => ("listo", "Listo"),
         "ENTREGADO" => ("entregado", "Entregado"),
         "CANCELADO" => ("cancelado", "Cancelado"),
         _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
@@ -147,7 +147,13 @@
                                     <span class="fw-medium d-block text-break">@orden.Cliente</span>
                                     <span class="sg-doc text-break">@orden.Equipo</span>
                                 </td>
-                                <td><span class="sg-orden-estado @estadoBadge.Clase">@estadoBadge.Etiqueta</span></td>
+                                <td>
+                                    <span class="sg-orden-estado @estadoBadge.Clase">@estadoBadge.Etiqueta</span>
+                                    @if (orden is { EsGarantia: false, FechaEntrega: not null, FechaCierreAdministrativo: null })
+                                    {
+                                        <span class="d-block small text-danger mt-1">Pendiente de cierre</span>
+                                    }
+                                </td>
                                 <td class="d-none d-md-table-cell"><span class="sg-prioridad @prioridadBadge.Clase">@prioridadBadge.Etiqueta</span></td>
                                 <td class="d-none d-lg-table-cell sg-dato text-nowrap">@orden.FechaIngreso.ToString("dd/MM/yyyy")</td>
                                 <td class="text-end text-nowrap">

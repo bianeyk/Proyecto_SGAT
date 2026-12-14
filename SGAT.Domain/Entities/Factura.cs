@@ -24,6 +24,8 @@ namespace SGAT.Domain.Entities
         public MetodoPagoEnum MetodoPago { get; set; } 
         public EstadoFacturaEnum Estado { get; set; } = EstadoFacturaEnum.PENDIENTE;
         public string? Observaciones { get; set; }
+        public DateTime? FechaVencimiento { get; set; } // solo en ventas a crédito
+        // Plazo general: solo para las líneas que no tienen el suyo.
         public int GarantiaDias { get; set; } = 0;
         public bool FacturaElectronicaSolicitada { get; set; }
         public string? ReferenciaFactus { get; set; }

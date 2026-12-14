@@ -1,0 +1,31 @@
+@using SGAT.Application.DTOs.Garantias
+@using SGAT.SGAT.Domain.Enums
+@using SGAT.Web.ViewModels.Garantias
+@model ListadoGarantiasViewModel<LoteGarantiasDto>
+@{
+    ViewData["Title"] = "Productos defectuosos";
+}
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<form method="get" class="row g-3 align-items-end mb-4">
+    <div class="col-sm"><label for="serial" class="form-label">Serial interno</label><input id="serial" class="form-control" name="serial" maxlength="150" value="@Model.Filtro.Serial" /></div>
+    <div class="col-sm"><label for="serialFabricante" class="form-label">Serial del fabricante</label><input id="serialFabricante" class="form-control" name="serialFabricante" maxlength="150" value="@Model.Filtro.SerialFabricante" /></div>
+    <div class="col-sm"><label asp-for="Filtro.EstadoUnidad" class="form-label">Estado</label><select asp-for="Filtro.EstadoUnidad" name="estadoUnidad" asp-items="Html.GetEnumSelectList<EstadoLoteProductoEnum>()" class="form-select"><option value="">Según búsqueda</option></select></div>
+    <div class="col-sm-auto"><button class="btn btn-primary">Buscar</button></div>
+</form>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead><tr><th>Unidad</th><th>Producto</th><th>Serial interno</th><th>Estado</th><th>Propiedad</th><th>Custodia</th></tr></thead>
+        <tbody>
+        @foreach (var lote in Model.Resultado.Items)
+        {
+            <tr>
+                <td><a asp-action="Details" asp-route-id="@lote.IdLoteProducto">#@lote.IdLoteProducto</a></td>
+                <td>@lote.Producto</td><td>@(lote.Serial ?? "—")</td><td><span class="badge text-bg-secondary">@lote.Estado</span></td>
+                <td>@(lote.Propiedad?.ToString() ?? "Por verificar")</td><td>@(lote.Custodia?.ToString() ?? "Por verificar")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<partial name="_PaginacionGarantias" model="Model.Filtro.Paginacion(Model.Resultado.TotalCount)" />

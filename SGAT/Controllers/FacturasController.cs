@@ -18,11 +18,55 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
     public async Task<IActionResult> Details(int id)
     {
         var factura = await facturas.GetByIdAsync(id);
-        return factura is null ? NotFound() : View(factura);
+        if (factura is null) return NotFound();
+        if (factura.IdOrdenServicio is null && factura.Estado != "ANULADA")
+            ViewBag.Ordenes = (await facturas.OrdenesFacturablesAsync(HttpContext.RequestAborted))
+                .Where(o => o.IdCliente == factura.IdCliente).ToList();
+        return View(factura);
     }
 
     [HttpGet]
-    public async Task<IActionResult> Create() => View("Formulario", await FormularioAsync(new()));
+    public async Task<IActionResult> Create(int? idOrden)
+    {
+        var vm = await FormularioAsync(new());
+        if (idOrden is null) return View("Formulario", vm);
+        if (vm.Ordenes.SingleOrDefault(o => o.IdOrdenServicio == idOrden) is not { } orden)
+        {
+            TempData["Error"] = "La orden no admite una factura. Revisa su resultado, su estado y si ya tiene una.";
+            return RedirectToAction("Details", "OrdenesServicio", new { id = idOrden });
+        }
+        vm.IdOrdenServicio = orden.IdOrdenServicio;
+        vm.IdCliente = orden.IdCliente;
+        vm.Detalles = [new() { Tipo = "SERVICIO", Cantidad = 1, PrecioUnitario = orden.CostoTotal,
+            Descripcion = $"Servicio técnico, orden {orden.Codigo}" }];
+        return View("Formulario", vm);
+    }
+
+    // Sin costos ni datos de compra: solo lo necesario para elegir la unidad que se entrega.
+    [HttpGet]
+    public async Task<IActionResult> Unidades(int idProducto) =>
+        Json(await facturas.UnidadesDisponiblesAsync(idProducto, HttpContext.RequestAborted));
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Entregar(int id) => await EjecutarAsync(async () =>
+    {
+        await facturas.EntregarProductosAsync(id, Usuario());
+        return true;
+    }, "Entrega registrada. Los productos salieron del inventario.", id);
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DefinirGarantia(int id, int dias) => await EjecutarAsync(async () =>
+    {
+        await facturas.DefinirGarantiaAsync(id, dias, Usuario());
+        return true;
+    }, "Garantía definida.", id);
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> VincularOrden(int id, int idOrden) => await EjecutarAsync(async () =>
+    {
+        await facturas.VincularOrdenAsync(id, idOrden, Usuario());
+        return true;
+    }, "Factura vinculada a la orden.", id);
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(FacturaFormularioViewModel vm) =>
@@ -38,9 +82,16 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
             TempData["Error"] = "Una factura validada se corrige con nota crédito o débito.";
             return RedirectToAction(nameof(Details), new { id });
         }
+        if (!factura.AdmiteEdicion)
+        {
+            TempData["Error"] = "Solo se edita una factura pendiente, sin pagos y sin entregar.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
         var vm = new FacturaFormularioViewModel
         {
-            IdFactura = id, IdCliente = factura.IdCliente, MetodoPago = factura.MetodoPago,
+            GarantiaDias = factura.GarantiaDias > 0 ? factura.GarantiaDias : null,
+            FechaVencimiento = factura.FechaVencimiento?.ToString("yyyy-MM-dd"),
+            IdFactura = id, IdCliente = factura.IdCliente, IdOrdenServicio = factura.IdOrdenServicio, MetodoPago = factura.MetodoPago,
             FechaFactura = factura.FechaFactura,
             Observaciones = factura.Observaciones, FacturaElectronica = factura.FacturaElectronicaEstado is not null,
             Detalles = factura.Detalles.Count > 0 ? factura.Detalles : [new()]
@@ -129,6 +180,7 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
                 ? await facturas.CrearAsync(vm.ADto(), Usuario())
                 : await facturas.ActualizarAsync(vm.IdFactura, vm.ADto(), Usuario());
             TempData["Success"] = "Factura guardada.";
+            if (crear && vm.EntregarAhora && resultado.PorEntregar) await EntregarAlCrearAsync(resultado);
             return RedirectToAction(nameof(Details), new { id = resultado.IdFactura });
         }
         catch (KeyNotFoundException) { return NotFound(); }
@@ -139,10 +191,27 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
         }
     }
 
+    // La factura ya quedó guardada: si la entrega no se puede registrar, se avisa y queda pendiente.
+    private async Task EntregarAlCrearAsync(FacturaDto factura)
+    {
+        try
+        {
+            await facturas.EntregarProductosAsync(factura.IdFactura, Usuario());
+            TempData["Success"] = "Factura guardada y productos entregados.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            TempData["Error"] = "La factura se guardó, pero falta registrar la entrega. " + ex.Message;
+        }
+    }
+
     private async Task<FacturaFormularioViewModel> FormularioAsync(FacturaFormularioViewModel vm)
     {
         vm.Clientes = await facturas.ClientesActivosAsync(HttpContext.RequestAborted);
         vm.Productos = await facturas.ProductosActivosAsync(HttpContext.RequestAborted);
+        vm.Ordenes = await facturas.OrdenesFacturablesAsync(HttpContext.RequestAborted);
+        // Al editar, la orden ya vinculada no está entre las facturables.
+        if (vm.IdFactura != 0) vm.CodigoOrden = (await facturas.GetByIdAsync(vm.IdFactura))?.CodigoOrden;
         return vm;
     }
 

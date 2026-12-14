@@ -1,0 +1,89 @@
+@using SGAT.SGAT.Domain.Enums
+@using SGAT.Application.Services.Garantias
+@model SGAT.Web.ViewModels.Garantias.DetalleClienteGarantiaViewModel
+@{
+    var detalle = Model.Detalle.Detalle;
+    var g = detalle.Garantia;
+    ViewData["Title"] = $"Garantía de cliente #{g.IdGarantiaCliente}";
+}
+<a asp-action="Index" asp-route-idCliente="@g.IdCliente" class="btn btn-outline-secondary mb-3">Volver a garantías del cliente</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<dl class="row">
+    <dt class="col-sm-4">Producto o servicio</dt><dd class="col-sm-8">@g.Descripcion</dd>
+    <dt class="col-sm-4">Factura</dt><dd class="col-sm-8">
+        @if (g.IdFactura is int factura)
+        {
+            <a asp-controller="Facturas" asp-action="Details" asp-route-id="@factura">@factura</a>
+        }
+        else
+        {
+            <text>Sin factura vinculada</text>
+        }
+    </dd>
+    @if (detalle.ReferenciaSoporte is not null)
+    {
+        <dt class="col-sm-4">Documento externo</dt><dd class="col-sm-8 text-break">@detalle.ReferenciaSoporte</dd>
+    }
+    @if (detalle.IdOrdenServicioFacturada is int orden)
+    {
+        <dt class="col-sm-4">Orden y equipo</dt><dd class="col-sm-8"><a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@orden">Orden @orden</a></dd>
+    }
+    <dt class="col-sm-4">Serial registrado</dt><dd class="col-sm-8">@(g.Serial ?? "—")</dd>
+    <dt class="col-sm-4">Cobertura original</dt><dd class="col-sm-8">@g.FechaInicio.ToString("dd/MM/yyyy") a @g.FechaFinOriginal.ToString("dd/MM/yyyy") · @g.GarantiaDias días</dd>
+    <dt class="col-sm-4">Vigencia efectiva</dt><dd class="col-sm-8">@Model.Detalle.Vigencia.Estado · @(Model.Detalle.Vigencia.Vence?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>
+    @if (detalle.IdGarantiaClienteAnterior is int anterior)
+    {
+        <dt class="col-sm-4">Garantía anterior</dt><dd class="col-sm-8"><a asp-action="Details" asp-route-id="@anterior">#@anterior</a></dd>
+    }
+</dl>
+<h2 class="h5">Solicitudes</h2>
+<partial name="_TablaSolicitudesGarantia" model="Model.Detalle.Solicitudes.Items" />
+@if (Model.Detalle.AtencionesAnteriores.Items.Count > 0)
+{
+    <h2 class="h5">Atenciones anteriores</h2>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead><tr><th>Orden</th><th>Ingreso</th><th>Cobertura</th><th>Estado</th><th>Entrega</th><th>Costo interno registrado</th></tr></thead>
+            <tbody>
+            @foreach (var o in Model.Detalle.AtencionesAnteriores.Items)
+            {
+                <tr>
+                    <td><a asp-action="Atencion" asp-route-id="@o.IdOrdenServicio">@o.Codigo</a></td>
+                    <td>@o.FechaIngreso.ToString("dd/MM/yyyy")</td><td>@o.CoberturaGarantia</td><td>@o.EstadoOrden</td>
+                    <td>@(o.FechaEntrega?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                    <td>@(ConsultaGarantiasService.NetoAtencion(o.Costos)?.Cifra() ?? "Sin dato completo")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+<partial name="_PaginacionGarantias" model="Model.Paginacion" />
+@if (Model.Detalle.Solicitudes.Items.Any(s => s.FechaCierre is null))
+{
+    <p class="alert alert-info mt-4">Esta cobertura ya tiene una solicitud abierta. Podrás recibir otra cuando se cierre.</p>
+}
+else if (g.Estado is not (EstadoGarantiaEnum.ANULADA or EstadoGarantiaEnum.SUSTITUIDA)
+    && (detalle.IdOrdenServicioFacturada.HasValue || detalle.ReferenciaSoporte is not null || (detalle.TipoFacturado == "PRODUCTO" && g.UnidadVerificada)))
+{
+    <section class="card card-body mt-4">
+        <h2 class="h5">Recibir una garantía</h2>
+        @if (detalle.IdOrdenServicioFacturada.HasValue)
+        {
+            <p class="text-body-secondary small">Recibe el equipo completo de la orden original. La evaluación se hace sobre el equipo.</p>
+        }
+        <form asp-controller="SolicitudesGarantia" asp-action="Create" asp-route-id="" method="post">
+            <input name="IdGarantiaCliente" type="hidden" value="@g.IdGarantiaCliente" />
+            <input name="Operacion" type="hidden" value="@Guid.NewGuid()" />
+            <label for="falla" class="form-label">Falla reportada</label>
+            <textarea class="form-control mb-3" id="falla" name="FallaReportada" maxlength="1000" required></textarea>
+            <label for="estadoFisico" class="form-label">Estado físico</label>
+            <input class="form-control mb-3" id="estadoFisico" name="EstadoFisico" maxlength="500" required />
+            <label for="accesorios" class="form-label">Accesorios que entrega</label>
+            <input class="form-control mb-3" id="accesorios" name="Accesorios" maxlength="500" />
+            <p class="text-body-secondary small">Recibir no significa aprobar. La cobertura se decide después del diagnóstico.</p>
+            <button class="btn btn-primary">Registrar solicitud</button>
+        </form>
+    </section>
+}

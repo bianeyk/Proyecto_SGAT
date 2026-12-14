@@ -1,0 +1,32 @@
+@model SGAT.Web.ViewModels.Garantias.GrupoEnvioGarantiasViewModel
+@{
+    ViewData["Title"] = "Agrupar y despachar reclamos";
+}
+<a asp-action="Index" asp-route-idProveedor="@Model.IdProveedor" class="btn btn-outline-secondary mb-3">Volver a reclamos</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+@if (Model.Reclamos.Count == 0)
+{
+    <p>No hay reclamos pendientes de envío.</p>
+}
+else
+{
+    <form asp-action="Despachar" method="post">
+        <input type="hidden" name="IdProveedor" value="@Model.IdProveedor" />
+        <input type="hidden" name="Operacion" value="@Model.Operacion" />
+        <fieldset>
+            <legend class="h5">Reclamos del proveedor #@Model.IdProveedor</legend>
+            @foreach (var r in Model.Reclamos)
+            {
+                <div class="form-check">
+                    <input type="hidden" name="Versiones[@r.IdGarantiaProveedor]" value="@Convert.ToBase64String(r.Version ?? [])" />
+                    <input type="checkbox" class="form-check-input" id="reclamo-@r.IdGarantiaProveedor" name="Seleccionados" value="@r.IdGarantiaProveedor" />
+                    <label class="form-check-label" for="reclamo-@r.IdGarantiaProveedor">#@r.IdGarantiaProveedor · @r.Producto · @r.Serial</label>
+                </div>
+            }
+        </fieldset>
+        <label for="despacho" class="form-label mt-3">Fecha y hora de despacho</label>
+        <input type="datetime-local" class="form-control mb-3" id="despacho" name="FechaEnvio" required />
+        <button class="btn btn-primary">Confirmar despacho</button>
+    </form>
+}

@@ -1,0 +1,111 @@
+@model SGAT.Web.ViewModels.Compra.CompraFormularioViewModel
+@{
+    ViewData["Title"] = "Registrar compra";
+    var hoy = DateTime.Today.ToString("yyyy-MM-dd");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <h1 class="sg-titulo">Registrar compra</h1>
+    <p class="sg-sub">Regístrala cuando la mercancía ya llegó completa. SGAT crea una unidad con serial por cada una.</p>
+
+    <form asp-action="Create" method="post" id="formCompra">
+        <input asp-for="Operacion" type="hidden" />
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="IdProveedor" class="form-label"></label>
+                <select asp-for="IdProveedor" class="form-select" required>
+                    <option value="">Selecciona un proveedor</option>
+                    @foreach (var p in Model.Proveedores)
+                    {
+                        <option value="@p.Id">@p.Nombre</option>
+                    }
+                </select>
+                <span asp-validation-for="IdProveedor" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Documento" class="form-label"></label>
+                <input asp-for="Documento" class="form-control" maxlength="100" required />
+                <span asp-validation-for="Documento" class="text-danger small"></span>
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="FechaCompra" class="form-label"></label>
+                <input asp-for="FechaCompra" type="date" max="@hoy" class="form-control" required />
+                <span asp-validation-for="FechaCompra" class="text-danger small"></span>
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="FechaLlegada" class="form-label"></label>
+                <input asp-for="FechaLlegada" type="date" max="@hoy" class="form-control" required />
+                <span asp-validation-for="FechaLlegada" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Observaciones" class="form-label"></label>
+                <input asp-for="Observaciones" class="form-control" maxlength="1000" />
+                <span asp-validation-for="Observaciones" class="text-danger small"></span>
+            </div>
+        </div>
+
+        <h2 class="h5 mt-4">Productos</h2>
+        <p class="small text-muted">El costo es lo que pagaste por cada unidad, con IVA.</p>
+        <span asp-validation-for="Lineas" class="text-danger"></span>
+        <div id="lineasCompra">
+            @for (var i = 0; i < Model.Lineas.Count; i++)
+            {
+                <fieldset class="sg-panel p-3 mb-3 linea-compra">
+                    <legend class="visually-hidden">Producto de la compra</legend>
+                    <div class="row g-2">
+                        <div class="col-12 col-md-5">
+                            <label for="Lineas_@(i)__IdProducto" class="form-label">Producto</label>
+                            <select name="Lineas[@i].IdProducto" id="Lineas_@(i)__IdProducto" class="form-select" required>
+                                <option value="">Selecciona un producto</option>
+                                @foreach (var p in Model.Productos)
+                                {
+                                    <option value="@p.Id" selected="@(p.Id == Model.Lineas[i].IdProducto)">@p.Nombre</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Lineas[i].IdProducto" class="text-danger small"></span>
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label for="Lineas_@(i)__Cantidad" class="form-label">Cantidad</label>
+                            <input name="Lineas[@i].Cantidad" id="Lineas_@(i)__Cantidad" type="number" min="1" max="200" required
+                                   value="@Model.Lineas[i].Cantidad" class="form-control" data-cantidad />
+                            <span asp-validation-for="Lineas[i].Cantidad" class="text-danger small"></span>
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label for="Lineas_@(i)__CostoUnitario" class="form-label">Costo unitario</label>
+                            <input name="Lineas[@i].CostoUnitario" id="Lineas_@(i)__CostoUnitario" type="number" min="0" max="99999999.99" step="0.01" required
+                                   value="@Model.Lineas[i].CostoUnitario.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="form-control" data-costo />
+                            <span asp-validation-for="Lineas[i].CostoUnitario" class="text-danger small"></span>
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label for="Lineas_@(i)__GarantiaDias" class="form-label">Garantía (días)</label>
+                            <input name="Lineas[@i].GarantiaDias" id="Lineas_@(i)__GarantiaDias" type="number" min="0" max="3650" required
+                                   value="@Model.Lineas[i].GarantiaDias" class="form-control" />
+                            <span asp-validation-for="Lineas[i].GarantiaDias" class="text-danger small"></span>
+                        </div>
+                        <div class="col-6 col-md-1 d-flex align-items-end">
+                            <button type="button" class="btn btn-outline-danger" data-quitar aria-label="Quitar producto"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                        </div>
+                        <div class="col-12">
+                            <label for="Lineas_@(i)__Seriales" class="form-label">Seriales de fábrica (opcional, uno por renglón; deja vacío el de la unidad que no tenga)</label>
+                            <textarea name="Lineas[@i].Seriales" id="Lineas_@(i)__Seriales" rows="2" class="form-control">@Model.Lineas[i].Seriales</textarea>
+                            <span asp-validation-for="Lineas[i].Seriales" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </fieldset>
+            }
+        </div>
+        <button type="button" id="agregarLinea" class="btn btn-outline-secondary">Agregar producto</button>
+        <p class="fs-5 mt-3" aria-live="polite">Total: <strong id="totalCompra"></strong> · <span id="unidadesCompra"></span></p>
+        <button type="submit" class="btn sg-btn-primario">Registrar compra</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/compras.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,61 @@
+@using SGAT.Application.DTOs.Inventario
+@using SGAT.Web.ViewModels.Inventario
+@model IngresoPropioViewModel
+@{ ViewData["Title"] = "Ingreso sin compra"; }
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <h1 class="sg-titulo">Ingreso sin compra</h1>
+    <p class="sg-sub text-break">@Model.Producto. Solo para unidades del negocio que no vienen de un proveedor. Lo que es del cliente no se registra aquí.</p>
+
+    <form asp-action="Ingresar" asp-route-id="@Model.IdProducto" method="post" class="sg-panel p-3"
+          data-confirmacion="¿Confirmas el ingreso? Las unidades entran en revisión y no se pueden borrar.">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <input type="hidden" asp-for="Operacion" />
+        <div class="row g-3">
+            <div class="col-12 col-md-6">
+                <label asp-for="Origen" class="form-label"></label>
+                <select asp-for="Origen" class="form-select" required>
+                    <option value="">Selecciona</option>
+                    @foreach (var origen in Enum.GetValues<OrigenIngreso>())
+                    {
+                        <option value="@origen">@origen.Nombre()</option>
+                    }
+                </select>
+                <span asp-validation-for="Origen" class="text-danger small"></span>
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="Cantidad" class="form-label"></label>
+                <input asp-for="Cantidad" type="number" min="1" max="50" class="form-control" required />
+                <span asp-validation-for="Cantidad" class="text-danger small"></span>
+            </div>
+            <div class="col-6 col-md-3">
+                <label asp-for="CostoUnitario" class="form-label"></label>
+                <input name="CostoUnitario" id="CostoUnitario" type="number" min="0" max="99999999.99" step="0.01" class="form-control" required
+                       value="@Model.CostoUnitario?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+                <span asp-validation-for="CostoUnitario" class="text-danger small"></span>
+                <div class="form-check mt-1">
+                    <input asp-for="ConfirmaCostoCero" class="form-check-input" />
+                    <label asp-for="ConfirmaCostoCero" class="form-check-label small"></label>
+                </div>
+            </div>
+            <div class="col-12">
+                <label asp-for="Motivo" class="form-label">Explica de dónde salió</label>
+                <input asp-for="Motivo" class="form-control" maxlength="180" required autocomplete="off" />
+                <span asp-validation-for="Motivo" class="text-danger small"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="Seriales" class="form-label">Seriales de fábrica (opcional, uno por renglón; deja vacío el de la unidad que no tenga)</label>
+                <textarea asp-for="Seriales" rows="2" class="form-control"></textarea>
+                <span asp-validation-for="Seriales" class="text-danger small"></span>
+            </div>
+        </div>
+        <div class="mt-3">
+            <button type="submit" class="btn sg-btn-primario">Registrar ingreso</button>
+            <a asp-controller="Existencias" asp-action="Details" asp-route-id="@Model.IdProducto" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </form>
+</div>

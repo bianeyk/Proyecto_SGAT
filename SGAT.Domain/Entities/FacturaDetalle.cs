@@ -18,6 +18,7 @@ namespace SGAT.Domain.Entities
         public int Cantidad { get; set; } = 1;
         public decimal PrecioUnitario { get; set; }
         public decimal TarifaImpuesto { get; set; } = 19m;
+        public int? GarantiaDias { get; set; } // plazo del producto vendido
         public decimal Subtotal { get; set; } // columna calculada
 
         // Navegacion

@@ -15,6 +15,7 @@ namespace SGAT.Application.DTOs.Producto
         public decimal PrecioVenta { get; set; }
         public decimal? PrecioDescuento { get; set; }
         public int StockMinimo { get; set; } = 0;
+        public int? GarantiaDias { get; set; }
         public bool Activo { get; set; } = true;
     }
 }

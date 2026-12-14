@@ -1,0 +1,14 @@
+@model SGAT.Web.ViewModels.Garantias.PaginacionGarantiasViewModel
+<nav class="d-flex justify-content-between align-items-center gap-2" aria-label="Paginación de garantías">
+    <span>@Model.Total resultados</span>
+    <div class="btn-group">
+        @if (Model.Pagina > 1)
+        {
+            <a class="btn btn-outline-secondary" asp-all-route-data="Model.Ruta" asp-route-pagina="@(Model.Pagina - 1)">Anterior</a>
+        }
+        @if (Model.Pagina < Model.TotalPaginas)
+        {
+            <a class="btn btn-outline-secondary" asp-all-route-data="Model.Ruta" asp-route-pagina="@(Model.Pagina + 1)">Siguiente</a>
+        }
+    </div>
+</nav>

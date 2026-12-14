@@ -1,0 +1,88 @@
+@model SGAT.Web.ViewModels.Servicio.ServicioIndexViewModel
+@{ ViewData["Title"] = "Servicios"; }
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <h1 class="sg-titulo">Servicios</h1>
+            <p class="sg-sub">Lo que el taller ofrece, con su precio de referencia y su garantía. El técnico los elige en cada orden.</p>
+        </div>
+        <a asp-action="Create" class="btn sg-btn-primario"><i class="bi bi-plus-lg" aria-hidden="true"></i> Crear servicio</a>
+    </div>
+
+    @if (TempData["Success"] is string exito)
+    {
+        <div class="alert alert-success sg-alerta mt-3 mb-0" role="status">@exito</div>
+    }
+
+    <form asp-action="Index" method="get" role="search" class="row g-2 align-items-end my-3">
+        <div class="col-12 col-md-5">
+            <label for="Termino" class="form-label">Nombre</label>
+            <input id="Termino" name="Termino" value="@Model.Termino" type="search" class="form-control" maxlength="100" />
+        </div>
+        <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary">Buscar</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Termino))
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+            }
+        </div>
+    </form>
+
+    <div class="sg-panel">
+        <div class="table-responsive">
+            <table class="sg-tabla">
+                <thead><tr><th>Servicio</th><th class="text-end">Precio de referencia</th><th class="text-end">Garantía</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <tbody>
+                @foreach (var s in Model.Resultado.Items)
+                {
+                    <tr>
+                        <td class="text-break">
+                            @s.Nombre
+                            @if (s.Descripcion is not null)
+                            {
+                                <div class="small text-muted">@s.Descripcion</div>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">@(s.PrecioBase?.Pesos() ?? "Sin precio")</td>
+                        <td class="text-end text-nowrap">@(s.GarantiaDias is int dias ? $"{dias} días" : "La sugerida")</td>
+                        <td>@(s.Activo ? "Activo" : "Inactivo")</td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a asp-action="Edit" asp-route-id="@s.IdServicio" class="btn btn-sm btn-outline-primary" aria-label="Editar @s.Nombre">Editar</a>
+                                <form asp-action="CambiarEstado" asp-route-id="@s.IdServicio" method="post">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                            aria-label="@(s.Activo ? "Desactivar" : "Activar") @s.Nombre">@(s.Activo ? "Desactivar" : "Activar")</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Resultado.Items.Count == 0)
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-4">@(string.IsNullOrWhiteSpace(Model.Termino) ? "Todavía no hay servicios. Crea el primero." : "Ningún servicio coincide.")</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (Model.TotalPaginas > 1)
+    {
+        <nav class="mt-3 d-flex justify-content-center gap-2 align-items-center" aria-label="Paginación de servicios">
+            @if (Model.Pagina > 1)
+            {
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-Termino="@Model.Termino" asp-route-Pagina="@(Model.Pagina - 1)">Anterior</a>
+            }
+            <span class="small">Página @Model.Pagina de @Model.TotalPaginas</span>
+            @if (Model.Pagina < Model.TotalPaginas)
+            {
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-Termino="@Model.Termino" asp-route-Pagina="@(Model.Pagina + 1)">Siguiente</a>
+            }
+        </nav>
+    }
+</div>

@@ -45,6 +45,9 @@ document.addEventListener("DOMContentLoaded", function () {
             guardarFinalizacion();
         });
 
+    document.getElementById("finCosto")
+        ?.addEventListener("input", actualizarConfirmacionCosto);
+
     const tabla = document.getElementById("tablaOrdenes");
     tabla?.addEventListener("click", function (evento) {
         const boton = evento.target.closest("button[data-accion][data-orden-id]");
@@ -55,14 +58,17 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!Number.isSafeInteger(id) || id <= 0) return;
 
         switch (boton.dataset.accion) {
+            case "tomar":
+                tomarOrden(id, numeroOrden, boton);
+                break;
             case "diagnostico":
-                abrirModalDiagnostico(id, numeroOrden);
+                abrirModalDiagnostico(id, numeroOrden, boton);
                 break;
             case "bitacora":
                 abrirModalBitacora(id, numeroOrden);
                 break;
             case "finalizar":
-                abrirModalFinalizar(id, numeroOrden);
+                abrirModalFinalizar(id, numeroOrden, boton);
                 break;
         }
     });
@@ -128,23 +134,81 @@ function toggleRepuestosSugeridos() {
     div?.classList.toggle("d-none", !check);
 }
 
-function abrirModalDiagnostico(id, numOrden) {
+// Deja elegir solo los valores permitidos de una lista.
+function limitarOpciones(select, permitidos) {
+    for (const opcion of select.options) {
+        const visible = opcion.value === "" || permitidos.includes(Number(opcion.value));
+        opcion.hidden = !visible;
+        opcion.disabled = !visible;
+    }
+}
+
+// Parte de lo que ya está guardado, para que actualizar no borre el diagnóstico anterior.
+async function abrirModalDiagnostico(id, numOrden, boton) {
     limpiarErrorEn("diagError");
+    const orden = await consultarOrden(id, boton);
+    if (!orden) return;
+    llenarModalDiagnostico(id, numOrden, orden);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalDiagnostico")).show();
+}
+
+// Devuelve la orden como está guardada, o null si no se pudo consultar.
+async function consultarOrden(id, boton) {
+    limpiarErrorEn("alertaTecnicoError");
+    boton.disabled = true;
+
+    try {
+        const resp = await fetch(`/api/tecnico/ordenes/${id}`, { headers: { Accept: "application/json" } });
+        if (resp.ok) return await resp.json();
+        mostrarErrorEn("alertaTecnicoError", await extraerMensajeError(resp));
+    } catch {
+        mostrarErrorEn("alertaTecnicoError", "No fue posible conectar con el servidor. Inténtalo nuevamente.");
+    } finally {
+        boton.disabled = false;
+    }
+    return null;
+}
+
+function llenarModalDiagnostico(id, numOrden, orden) {
+    const actual = orden.diagnosticoActual;
     const campoDetallado = document.getElementById("diagDetallado");
     const campoManoObra = document.getElementById("diagManoObra");
 
     document.getElementById("diagOrdenId").value = id;
     document.getElementById("diagNumOrden").value = numOrden;
-    campoDetallado.value = "";
+    campoDetallado.value = actual.esInicial ? "" : actual.diagnosticoDetallado;
     campoDetallado.classList.remove("is-invalid");
-    document.getElementById("diagRepuestosSugeridos").value = "";
-    campoManoObra.value = "0.00";
+    document.getElementById("diagCausa").value = actual.causa ?? "";
+    document.getElementById("diagRecomendacion").value = actual.recomendacion ?? "";
+    document.getElementById("diagRepuestosSugeridos").value = actual.repuestosSugeridos ?? "";
+    campoManoObra.value = actual.costoManoDeObra.toFixed(2);
     campoManoObra.classList.remove("is-invalid");
-    document.getElementById("diagNuevoEstado").value = "3";
-    document.getElementById("diagRequiereRepuestos").checked = false;
+    const progreso = document.getElementById("diagProgreso");
+    limitarOpciones(progreso, orden.avancesPermitidos);
+    progreso.value = String(orden.avancesPermitidos.includes(orden.progreso) ? orden.progreso : orden.avancesPermitidos[0]);
+    document.getElementById("diagRequiereRepuestos").checked = actual.requiereRepuestos;
     toggleRepuestosSugeridos();
+}
 
-    bootstrap.Modal.getOrCreateInstance(document.getElementById("modalDiagnostico")).show();
+async function tomarOrden(id, numOrden, boton) {
+    limpiarErrorEn("alertaTecnicoError");
+    boton.disabled = true;
+
+    try {
+        const resp = await enviarAlTaller("/api/tecnico/iniciar-diagnostico", "POST", { ordenId: id });
+
+        if (resp.ok) {
+            window.sessionStorage.setItem("sgat_tecnico_exito", `Tomaste la orden ${numOrden}. Ya puedes registrar el diagnóstico.`);
+            window.location.reload();
+            return;
+        }
+
+        mostrarErrorEn("alertaTecnicoError", await extraerMensajeError(resp));
+    } catch {
+        mostrarErrorEn("alertaTecnicoError", "No fue posible conectar con el servidor. Inténtalo nuevamente.");
+    }
+
+    boton.disabled = false;
 }
 
 async function guardarDiagnostico() {
@@ -157,7 +221,7 @@ async function guardarDiagnostico() {
     const requiereRep = document.getElementById("diagRequiereRepuestos").checked;
     const repuestos = document.getElementById("diagRepuestosSugeridos").value.trim();
     const manoObra = Number(campoManoObra.value || 0);
-    const nuevoEstado = parseInt(document.getElementById("diagNuevoEstado").value, 10);
+    const progreso = parseInt(document.getElementById("diagProgreso").value, 10);
 
     campoDetallado.classList.remove("is-invalid");
     campoManoObra.classList.remove("is-invalid");
@@ -168,7 +232,7 @@ async function guardarDiagnostico() {
         return;
     }
 
-    if (Number.isNaN(manoObra) || manoObra < 0 || manoObra > 99999999.99) {
+    if (campoManoObra.validity.badInput || !esImporte(campoManoObra.value || "0")) {
         campoManoObra.classList.add("is-invalid");
         campoManoObra.focus();
         return;
@@ -180,17 +244,15 @@ async function guardarDiagnostico() {
     boton.textContent = "Guardando...";
 
     try {
-        const resp = await fetch("/api/tecnico/diagnostico", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                ordenId: ordenId,
-                diagnosticoDetallado: detallado,
-                requiereRepuestos: requiereRep,
-                repuestosSugeridos: repuestos,
-                costoManoDeObra: manoObra,
-                nuevoEstado: nuevoEstado
-            })
+        const resp = await enviarAlTaller("/api/tecnico/diagnostico", "POST", {
+            ordenId: ordenId,
+            diagnosticoDetallado: detallado,
+            causa: document.getElementById("diagCausa").value.trim(),
+            recomendacion: document.getElementById("diagRecomendacion").value.trim(),
+            requiereRepuestos: requiereRep,
+            repuestosSugeridos: repuestos,
+            costoManoDeObra: manoObra,
+            progreso: progreso
         });
 
         if (resp.ok) {
@@ -238,11 +300,7 @@ async function guardarBitacora() {
     boton.textContent = "Guardando...";
 
     try {
-        const resp = await fetch("/api/tecnico/bitacora", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ordenId: ordenId, nota: nota })
-        });
+        const resp = await enviarAlTaller("/api/tecnico/bitacora", "POST", { ordenId: ordenId, nota: nota });
 
         if (resp.ok) {
             window.sessionStorage.setItem("sgat_tecnico_exito", "Nota agregada a la bitácora correctamente.");
@@ -259,31 +317,73 @@ async function guardarBitacora() {
     }
 }
 
-function abrirModalFinalizar(id, numOrden) {
+async function abrirModalFinalizar(id, numOrden, boton) {
     limpiarErrorEn("finError");
+    const orden = await consultarOrden(id, boton);
+    if (!orden) return;
+    const campoResultado = document.getElementById("finResultado");
     const campoSolucion = document.getElementById("finSolucion");
     const campoCosto = document.getElementById("finCosto");
 
     document.getElementById("finOrdenId").value = id;
     document.getElementById("finNumOrden").value = numOrden;
+    limitarOpciones(campoResultado, boton.dataset.resultados.split(",").map(Number));
+    campoResultado.value = "";
+    campoResultado.classList.remove("is-invalid");
     campoSolucion.value = "";
     campoSolucion.classList.remove("is-invalid");
-    campoCosto.value = "";
     campoCosto.classList.remove("is-invalid");
+    campoCosto.dataset.version = orden.version;
+    prepararCostoAnterior(campoCosto, orden.costoPorConfirmar, orden.admiteCambiarCosto);
     bootstrap.Modal.getOrCreateInstance(document.getElementById("modalFinalizar")).show();
+}
+
+// Tras una reevaluación se propone el costo anterior. Sin cambios, hay que confirmarlo.
+function prepararCostoAnterior(campoCosto, anterior, admiteCambiar) {
+    const hayAnterior = anterior !== null;
+    campoCosto.value = hayAnterior ? anterior.toFixed(2) : "";
+    campoCosto.dataset.anterior = hayAnterior ? String(anterior) : "";
+    campoCosto.readOnly = hayAnterior && !admiteCambiar;
+    document.getElementById("finCostoAyuda").textContent = admiteCambiar
+        ? "Confírmalo o escribe el nuevo valor."
+        : "Hay una factura vigente o pagos: solo puedes confirmarlo.";
+    document.getElementById("finCostoAnteriorValor").textContent = hayAnterior
+        ? `$ ${anterior.toLocaleString("es-CO", { minimumFractionDigits: 2 })}` : "";
+    document.getElementById("finCostoAnterior").classList.toggle("d-none", !hayAnterior);
+    const confirmado = document.getElementById("finCostoConfirmado");
+    confirmado.checked = false;
+    confirmado.classList.remove("is-invalid");
+    actualizarConfirmacionCosto();
+}
+
+function costoSinCambios() {
+    const campo = document.getElementById("finCosto");
+    return Boolean(campo.dataset.anterior) && campo.value !== "" && Number(campo.value) === Number(campo.dataset.anterior);
+}
+
+function actualizarConfirmacionCosto() {
+    document.getElementById("finConfirmarCosto").classList.toggle("d-none", !costoSinCambios());
 }
 
 async function guardarFinalizacion() {
     limpiarErrorEn("finError");
 
     const ordenId = parseInt(document.getElementById("finOrdenId").value, 10);
+    const campoResultado = document.getElementById("finResultado");
     const campoSolucion = document.getElementById("finSolucion");
     const campoCosto = document.getElementById("finCosto");
     const solucion = campoSolucion.value.trim();
     const costo = Number(campoCosto.value);
 
+    campoResultado.classList.remove("is-invalid");
     campoSolucion.classList.remove("is-invalid");
     campoCosto.classList.remove("is-invalid");
+
+    if (campoResultado.value === "") {
+        campoResultado.classList.add("is-invalid");
+        campoResultado.focus();
+        return;
+    }
 
     if (solucion.length < 3 || solucion.length > 2000) {
         campoSolucion.classList.add("is-invalid");
@@ -291,9 +391,17 @@ async function guardarFinalizacion() {
         return;
     }
 
-    if (campoCosto.value === "" || Number.isNaN(costo) || costo < 0 || costo > 99999999.99) {
+    if (!esImporte(campoCosto.value)) {
         campoCosto.classList.add("is-invalid");
         campoCosto.focus();
+        return;
+    }
+
+    const confirmado = document.getElementById("finCostoConfirmado");
+    const faltaConfirmar = costoSinCambios() && !confirmado.checked;
+    confirmado.classList.toggle("is-invalid", faltaConfirmar);
+    if (faltaConfirmar) {
+        confirmado.focus();
         return;
     }
 
@@ -303,18 +411,18 @@ async function guardarFinalizacion() {
     boton.textContent = "Guardando...";
 
     try {
-        const resp = await fetch("/api/tecnico/finalizar", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                ordenId: ordenId,
-                solucionAplicada: solucion,
-                costoFinal: costo
-            })
+        const resp = await enviarAlTaller("/api/tecnico/finalizar", "PUT", {
+            ordenId: ordenId,
+            resultado: Number(campoResultado.value),
+            solucionAplicada: solucion,
+            costoFinal: costo,
+            costoAnterior: campoCosto.dataset.anterior ? Number(campoCosto.dataset.anterior) : null,
+            costoConfirmado: costoSinCambios() && confirmado.checked,
+            version: campoCosto.dataset.version
         });
 
         if (resp.ok) {
-            window.sessionStorage.setItem("sgat_tecnico_exito", "Reparación finalizada correctamente. La orden quedó marcada como Listo.");
+            window.sessionStorage.setItem("sgat_tecnico_exito", "Resultado técnico registrado. La orden quedó lista para entregar.");
             window.location.reload();
         } else {
             const error = await extraerMensajeError(resp);

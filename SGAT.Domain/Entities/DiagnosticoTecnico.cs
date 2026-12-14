@@ -11,6 +11,8 @@ namespace SGAT.Domain.Entities
 
         public string? FallaReportada { get; set; }
         public string DiagnosticoDetallado { get; set; } = string.Empty;
+        public string? Causa { get; set; }
+        public string? Recomendacion { get; set; }
         public string? SolucionAplicada { get; set; }
         public bool RequiereRepuestos { get; set; } = false;
         public string? RepuestosSugeridos { get; set; }

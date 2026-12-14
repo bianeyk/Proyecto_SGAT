@@ -16,6 +16,8 @@ namespace SGAT.Domain.Entities
         public int StockActual { get; set; } = 0;
         public int StockMinimo { get; set; } = 0;
         public int StockReservado { get; set; } = 0;
+        // Plazo predeterminado. Vacío: se usa el sugerido para su condición.
+        public int? GarantiaDias { get; set; }
         public bool Activo { get; set; } = true;
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;

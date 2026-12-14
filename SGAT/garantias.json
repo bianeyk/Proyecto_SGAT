@@ -1,0 +1,8 @@
+{
+  "Garantias": {
+    "Nuevo": { "Sugerido": 365, "Minimo": 365 },
+    "Usado": { "Sugerido": 90, "Minimo": 90 },
+    "Remanufacturado": { "Sugerido": 90, "Minimo": 90 },
+    "Servicio": { "Sugerido": 90, "Minimo": 90 }
+  }
+}

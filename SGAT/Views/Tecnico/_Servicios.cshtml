@@ -1,0 +1,63 @@
+@model SGAT.Application.DTOs.Tecnico.DetalleOrdenTecnicoDto
+@{ var editable = ViewData["RepuestosEditables"] is true; }
+@if (editable || Model.Servicios.Count > 0)
+{
+    <section class="card border-0 shadow-sm rounded-4 mb-4" id="servicios" aria-labelledby="tituloServicios">
+        <div class="card-header bg-white border-bottom py-3">
+            <h2 class="h6 fw-bold text-secondary m-0" id="tituloServicios">
+                <i class="bi bi-wrench me-2 text-primary" aria-hidden="true"></i>Servicios realizados
+            </h2>
+        </div>
+        <div class="card-body p-4">
+            @if (Model.Servicios.Count == 0)
+            {
+                <p class="small text-muted">Todavía no hay servicios. Agrega los que hiciste antes de registrar el resultado.</p>
+            }
+            @foreach (var s in Model.Servicios)
+            {
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 border-bottom pb-2 mb-2 text-break" data-servicio="@s.Id">
+                    <div>
+                        <strong>@s.Nombre</strong>
+                        @if (s.Observacion is not null)
+                        {
+                            <div class="small text-secondary">@s.Observacion</div>
+                        }
+                    </div>
+                    @if (editable)
+                    {
+                        <form asp-action="QuitarServicio" asp-route-id="@Model.Id" method="post">
+                            <input type="hidden" name="version" value="@Model.Version" />
+                            <input type="hidden" name="idDetalle" value="@s.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Quitar @s.Nombre">Quitar</button>
+                        </form>
+                    }
+                </div>
+            }
+            @if (Model.GarantiaDias is int dias)
+            {
+                <p class="small text-muted">Garantía general del servicio: @dias días desde la entrega. La ajustan el Administrador o el Gerente.</p>
+            }
+            @if (editable && Model.ServiciosDisponibles.Count > 0)
+            {
+                <form asp-action="AgregarServicio" asp-route-id="@Model.Id" method="post">
+                    <input type="hidden" name="version" value="@Model.Version" />
+                    <label class="form-label small fw-semibold" for="idServicio">Servicio</label>
+                    <select class="form-select mb-2" id="idServicio" name="idServicio" required>
+                        <option value="">Selecciona un servicio</option>
+                        @foreach (var s in Model.ServiciosDisponibles.Where(d => Model.Servicios.All(r => r.IdServicio != d.IdServicio)))
+                        {
+                            <option value="@s.IdServicio">@s.Nombre@(s.PrecioBase is decimal precio ? $" · {precio.Pesos()}" : "")</option>
+                        }
+                    </select>
+                    <label class="form-label small fw-semibold" for="observacionServicio">Observación (opcional)</label>
+                    <input class="form-control mb-3" id="observacionServicio" name="observacion" maxlength="500" />
+                    <button type="submit" class="btn btn-primary">Agregar servicio</button>
+                </form>
+            }
+            else if (editable)
+            {
+                <p class="small text-muted mb-0">El catálogo no tiene servicios activos. Los crea el Administrador o el Gerente en Catálogo, Servicios.</p>
+            }
+        </div>
+    </section>
+}

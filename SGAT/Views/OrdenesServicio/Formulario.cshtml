@@ -31,8 +31,8 @@
                     <h1 class="sg-panel-title">@ViewData["Title"]</h1>
                     <p class="sg-panel-subtitle">
                         @(editando
-                            ? "Actualiza la prioridad, fecha prometida u observaciones de recepción."
-                            : "Selecciona el equipo y registra el ingreso de la orden de servicio.")
+                            ? "Actualiza la prioridad, fecha prometida u observaciones. Cada cambio queda en el historial."
+                            : "Selecciona el equipo y registra el ingreso. La orden inicia como recibida.")
                     </p>
                 </div>
             </div>
@@ -105,25 +105,7 @@
                             </div>
                         </div>
 
-                        @if (!editando)
-                        {
-                            <div class="col-12 col-md-4">
-                                <div class="sg-form-group">
-                                    <label asp-for="IdEstadoServicio" class="sg-label">
-                                        Estado inicial <span class="sg-req">*</span>
-                                    </label>
-                                    <select asp-for="IdEstadoServicio"
-                                            asp-items="@(new SelectList(Model.Estados, "Id", "Nombre"))"
-                                            class="form-select">
-                                        <option value="">Selecciona el estado</option>
-                                    </select>
-                                    <span asp-validation-for="IdEstadoServicio" class="text-danger small d-block"></span>
-                                    <span class="sg-hint">Por defecto inicia en RECIBIDO.</span>
-                                </div>
-                            </div>
-                        }
-
-                        <div class="col-12 @(editando ? "col-md-8" : "col-md-4")">
+                        <div class="col-12 col-md-8">
                             <div class="sg-form-group">
                                 <label asp-for="FechaPrometida" class="sg-label">Fecha prometida</label>
                                 <input asp-for="FechaPrometida" class="form-control" />
@@ -144,7 +126,7 @@
                     }
 
                     <div class="sg-form-group">
-                        <label asp-for="Observaciones" class="sg-label">Observaciones de recepción</label>
+                        <label asp-for="Observaciones" class="sg-label">@(editando ? "Observaciones generales" : "Observaciones de recepción")</label>
                         <textarea asp-for="Observaciones" rows="3" maxlength="2000" class="form-control"
                                   placeholder="Accesorios entregados, estado físico o notas adicionales..."></textarea>
                         <span asp-validation-for="Observaciones" class="text-danger small d-block"></span>

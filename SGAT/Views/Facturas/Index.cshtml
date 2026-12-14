@@ -20,16 +20,26 @@
         {
             <tr>
                 <td>@f.NumeroFactura</td><td>@f.Cliente</td><td>@f.FechaFactura.ToString("yyyy-MM-dd")</td>
-                <td>@f.Total.ToString("C")</td><td>@f.SaldoPendiente.ToString("C")</td><td>@f.Estado</td>
+                <td>@f.Total.Pesos()</td><td>@f.SaldoPendiente.Pesos()</td><td>@f.Estado</td>
                 <td>@(f.FacturaElectronicaEstado ?? "No solicitada")</td>
                 <td class="text-nowrap">
                     <a asp-action="Details" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-primary">Ver</a>
+                    @if (f.Estado == "PENDIENTE")
+                    {
+                        <a asp-controller="PagosFactura" asp-action="Index" asp-route-id="@f.IdFactura" class="btn btn-sm btn-primary">Registrar pago</a>
+                    }
                     @if (f.Estado != "ANULADA" && f.FacturaElectronicaEstado != "VALIDADA")
                     {
-                        <a asp-action="Edit" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-secondary">Editar</a>
-                        <form asp-action="Delete" asp-route-id="@f.IdFactura" method="post" class="d-inline" data-confirmacion="¿Desea eliminar esta factura?">
-                            @Html.AntiForgeryToken()<button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
-                        </form>
+                        @if (f.AdmiteEdicion)
+                        {
+                            <a asp-action="Edit" asp-route-id="@f.IdFactura" class="btn btn-sm btn-outline-secondary">Editar</a>
+                        }
+                        @if (!f.TienePagos && !f.TieneUnidades)
+                        {
+                            <form asp-action="Delete" asp-route-id="@f.IdFactura" method="post" class="d-inline" data-confirmacion="¿Desea eliminar esta factura?">
+                                @Html.AntiForgeryToken()<button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                            </form>
+                        }
                     }
                 </td>
             </tr>

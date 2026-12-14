@@ -4,7 +4,10 @@
     {
         EFECTIVO,
         TRANSFERENCIA,
+        // Solo en facturas anteriores. Las nuevas distinguen débito y crédito.
         TARJETA,
-        OTRO
+        OTRO,
+        TARJETA_DEBITO,
+        TARJETA_CREDITO
     }
 }

@@ -73,20 +73,36 @@
     };
     const actualizarTotales = () => {
         let subtotal = 0;
+        let iva = 0;
         lineas.querySelectorAll('.linea').forEach(linea => {
             const cantidad = Number(linea.querySelector('.cantidad')?.value) || 0;
             const precio = Number(linea.querySelector('.precio')?.value) || 0;
-            subtotal += cantidad * precio;
+            const importe = Math.round(cantidad * precio * 100) / 100;
+            subtotal += importe;
+            // El IVA solo va en la factura electrónica, con la tarifa elegida en cada línea.
+            const tarifa = linea.querySelector('.iva');
+            linea.querySelector('.linea-iva')?.classList.toggle('d-none', !opcion.checked);
+            if (tarifa) tarifa.required = opcion.checked;
+            if (opcion.checked) iva += Math.round(importe * (Number(tarifa?.value) || 0)) / 100;
         });
-        const formato = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' });
+        const total = Math.round((subtotal + iva) * 100) / 100;
+        const formato = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 2 });
         document.getElementById('subtotal-vista').textContent = formato.format(subtotal);
-        document.getElementById('total-vista').textContent = formato.format(subtotal);
+        document.getElementById('iva-vista').textContent = formato.format(iva);
+        document.getElementById('iva-fila').classList.toggle('d-none', !opcion.checked);
+        const vista = document.getElementById('total-vista');
+        vista.textContent = formato.format(total);
+        vista.dataset.valor = total.toFixed(2);
+        lineas.dispatchEvent(new CustomEvent('total-cambiado'));
     };
     lineas.addEventListener('input', actualizarTotales);
+    opcion.addEventListener('change', actualizarTotales);
+    elemento.addEventListener('hidden.bs.modal', actualizarTotales);
     lineas.addEventListener('click', evento => {
         if (!evento.target.closest('.quitar')) return;
         evento.target.closest('.linea').remove();
         reindexar();
+        actualizarTotales();
     });
     document.getElementById('agregar').addEventListener('click', () => {
         if (!plantilla) return;

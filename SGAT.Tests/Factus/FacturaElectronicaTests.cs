@@ -27,8 +27,8 @@ public sealed class FacturaElectronicaTests
 
     private static CrearFacturaDto Datos(bool electronica = true) => new()
     {
-        IdCliente = 1, MetodoPago = "EFECTIVO", FacturaElectronica = electronica,
-        CodigoMunicipioCliente = "11001",
+        IdCliente = 1, MetodoPago = "EFECTIVO", FacturaElectronica = electronica, GarantiaDias = 90,
+        CodigoMunicipioCliente = "11001", FechaVencimiento = DateTime.Today.AddDays(30).ToString("yyyy-MM-dd"),
         Detalles = [new() { Tipo = "SERVICIO", Descripcion = "Reparación", Cantidad = 2,
             PrecioUnitario = 100, TarifaImpuesto = 19, CodigoUnidadMedida = "94",
             CodigoEstandar = "999", CodigoImpuesto = "01" }]
@@ -45,6 +45,35 @@ public sealed class FacturaElectronicaTests
             SolicitudFactusJson = """{"reference_code":"FAC-000001"}""" };
         _repo.Setup(r => r.GetConDetallesAsync(1)).ReturnsAsync(factura);
         return factura;
+    }
+
+    [Fact]
+    public async Task ElectronicaSinTarifaSeRechazaYNoSuponeIva()
+    {
+        var datos = Datos();
+        datos.Detalles[0].TarifaImpuesto = null;
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => _servicio.CrearAsync(datos, "usuario"));
+        Assert.Contains("IVA", error.Message);
+    }
+
+    [Theory]
+    [InlineData(0, 200)]
+    [InlineData(5, 210)]
+    public async Task ElectronicaUsaLaTarifaElegida(int tarifa, int total)
+    {
+        _factus.Setup(f => f.CrearYValidarAsync(It.IsAny<JsonElement>(), It.IsAny<CancellationToken>())).ReturnsAsync(Respuesta());
+        var datos = Datos();
+        datos.Detalles[0].TarifaImpuesto = tarifa;
+        Assert.Equal(total, (await _servicio.CrearAsync(datos, "usuario")).Total);
+    }
+
+    [Fact]
+    public async Task VentaDirectaConSaldoExigeVencimiento()
+    {
+        var datos = Datos(false);
+        datos.FechaVencimiento = null;
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => _servicio.CrearAsync(datos, "usuario"));
+        Assert.Contains("saldo", error.Message);
     }
 
     [Fact]
@@ -128,11 +157,28 @@ public sealed class FacturaElectronicaTests
         Assert.Null(_guardada);
     }
 
+    [Theory]
+    [InlineData(200, "{\"data\":{\"data\":[],\"pagination\":{\"total\":0}}}", true)]
+    [InlineData(200, "{\"data\":{\"data\":[{}],\"pagination\":{\"total\":1}}}", false)]
+    [InlineData(200, "{}", false)]
+    [InlineData(500, "{\"data\":{\"pagination\":{\"total\":0}}}", false)]
+    public async Task SoloSeAnulaSinEliminarSiFactusConfirmaQueNoExiste(int codigo, string lista, bool anula)
+    {
+        var factura = Existente();
+        _factus.Setup(f => f.EliminarNoValidadaAsync("FAC-000001", default)).ReturnsAsync(new RespuestaFactusDto(404, default));
+        _factus.Setup(f => f.ListarAsync(It.Is<IReadOnlyDictionary<string, string?>>(d =>
+                d.Count == 1 && d["filter[reference_code]"] == "FAC-000001"), default))
+            .ReturnsAsync(new RespuestaFactusDto(codigo, JsonDocument.Parse(lista).RootElement));
+        if (anula) Assert.True(await _servicio.AnularAsync(1, "u"));
+        else await Assert.ThrowsAsync<InvalidOperationException>(() => _servicio.AnularAsync(1, "u"));
+        Assert.Equal(anula, factura.Estado.ToString() == "ANULADA");
+    }
+
     [Fact]
     public async Task CreditoSinVencimientoSeRechazaAntesDePersistir()
     {
         var dto = Datos();
-        dto.FormaPagoFactus = "2";
+        dto.FormaPagoFactus = "2"; dto.FechaVencimiento = null;
         await Assert.ThrowsAsync<ArgumentException>(() => _servicio.CrearAsync(dto, "u"));
         Assert.Null(_guardada);
         _factus.VerifyNoOtherCalls();

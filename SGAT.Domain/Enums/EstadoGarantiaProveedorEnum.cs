@@ -2,9 +2,11 @@
 
     public enum EstadoGarantiaProveedorEnum
     {
-        ENVIADO,
-        EN_PROCESO,
-        RESUELTO,
-        RECHAZADO
+        ENVIADO = 0,
+        EN_PROCESO = 1,
+        RESUELTO = 2,
+        RECHAZADO = 3,
+        PENDIENTE_ENVIO = 4,
+        ANULADA = 5
     }
 

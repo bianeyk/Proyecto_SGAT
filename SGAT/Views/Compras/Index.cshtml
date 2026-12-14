@@ -1,0 +1,95 @@
+@model SGAT.Web.ViewModels.Compra.ComprasIndexViewModel
+@{ ViewData["Title"] = "Compras"; }
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/shared/modulos.css" asp-append-version="true" />
+}
+
+<div class="sg-modulo mx-auto mt-3 mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <h1 class="sg-titulo">Compras</h1>
+            <p class="sg-sub">Mercancía recibida de los proveedores. Cada compra crea sus unidades en el inventario.</p>
+        </div>
+        <a asp-action="Create" class="btn sg-btn-primario"><i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar compra</a>
+    </div>
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-danger sg-alerta mt-3 mb-0" role="alert">@error</div>
+    }
+
+    <form asp-action="Index" method="get" role="search" class="row g-2 align-items-end my-3">
+        <div class="col-12 col-md-3">
+            <label asp-for="IdProveedor" class="form-label"></label>
+            <select asp-for="IdProveedor" class="form-select">
+                <option value="">Todos</option>
+                @foreach (var p in Model.Proveedores)
+                {
+                    <option value="@p.Id">@p.Nombre</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label asp-for="Documento" class="form-label"></label>
+            <input asp-for="Documento" type="search" class="form-control" maxlength="100" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label asp-for="Desde" class="form-label"></label>
+            <input asp-for="Desde" type="date" class="form-control" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label asp-for="Hasta" class="form-label"></label>
+            <input asp-for="Hasta" type="date" class="form-control" />
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+            @if (Model.HayFiltros)
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+            }
+        </div>
+    </form>
+
+    <div class="sg-panel">
+        <div class="table-responsive">
+            <table class="sg-tabla">
+                <thead><tr><th>Compra</th><th>Fecha</th><th>Proveedor</th><th>Documento</th><th class="text-end">Unidades</th><th class="text-end">Total</th></tr></thead>
+                <tbody>
+                @foreach (var c in Model.Resultado.Items)
+                {
+                    <tr>
+                        <td><a asp-action="Details" asp-route-id="@c.IdCompra">Compra @c.IdCompra</a>@(c.Anulada ? " (anulada)" : "")</td>
+                        <td class="text-nowrap">@c.Fecha.ToString("dd/MM/yyyy")</td>
+                        <td class="text-break">@c.Proveedor</td>
+                        <td class="text-break">@c.Documento</td>
+                        <td class="text-end">@c.Unidades</td>
+                        <td class="text-end text-nowrap">@c.Total.Pesos()</td>
+                    </tr>
+                }
+                @if (Model.Resultado.Items.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">@(Model.HayFiltros ? "Ninguna compra coincide con los filtros." : "Todavía no hay compras.")</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (Model.TotalPaginas > 1)
+    {
+        <nav class="mt-3 d-flex justify-content-center gap-2 align-items-center" aria-label="Paginación de compras">
+            @if (Model.Pagina > 1)
+            {
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-IdProveedor="@Model.IdProveedor" asp-route-Documento="@Model.Documento"
+                   asp-route-Desde="@Model.Desde?.ToString("yyyy-MM-dd")" asp-route-Hasta="@Model.Hasta?.ToString("yyyy-MM-dd")" asp-route-Pagina="@(Model.Pagina - 1)">Anterior</a>
+            }
+            <span class="small">Página @Model.Pagina de @Model.TotalPaginas</span>
+            @if (Model.Pagina < Model.TotalPaginas)
+            {
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-IdProveedor="@Model.IdProveedor" asp-route-Documento="@Model.Documento"
+                   asp-route-Desde="@Model.Desde?.ToString("yyyy-MM-dd")" asp-route-Hasta="@Model.Hasta?.ToString("yyyy-MM-dd")" asp-route-Pagina="@(Model.Pagina + 1)">Siguiente</a>
+            }
+        </nav>
+    }
+</div>

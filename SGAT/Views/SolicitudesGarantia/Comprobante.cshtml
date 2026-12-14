@@ -1,0 +1,42 @@
+@using SGAT.Application.Services.Garantias
+@model SGAT.Application.DTOs.Garantias.SolicitudGarantiaDetalleDto
+@{
+    var r = Model.Resumen;
+    ViewData["Title"] = "Comprobante de recepción de garantía";
+}
+<div class="d-print-none d-flex gap-2 mb-3">
+    <a asp-action="Details" asp-route-id="@r.IdSolicitudGarantia" class="btn btn-outline-secondary">Volver a la solicitud</a>
+    <button type="button" id="imprimir" class="btn btn-primary">Imprimir</button>
+</div>
+<h1 class="h3">@ViewData["Title"]</h1>
+<dl class="row">
+    <dt class="col-4">Código</dt><dd class="col-8">@r.Codigo</dd>
+    <dt class="col-4">Fecha de recepción</dt><dd class="col-8">@r.FechaRecepcion.ToString("dd/MM/yyyy HH:mm")</dd>
+    <dt class="col-4">Cliente</dt><dd class="col-8">@r.Cliente</dd>
+    @if (Model.NumeroFactura is not null)
+    {
+        <dt class="col-4">Factura</dt><dd class="col-8">@Model.NumeroFactura</dd>
+    }
+    @if (Model.CodigoOrdenOrigen is not null)
+    {
+        <dt class="col-4">Orden</dt><dd class="col-8">@Model.CodigoOrdenOrigen</dd>
+    }
+    @if (Model.TipoSoporte is { } soporte)
+    {
+        <dt class="col-4">@soporte.Texto()</dt><dd class="col-8 text-break">@Model.ReferenciaSoporte</dd>
+    }
+    <dt class="col-4">Producto o servicio</dt><dd class="col-8">@r.Concepto @(Model.Serial is null ? "" : $"· Serial {Model.Serial}")</dd>
+    @if (r.Equipo is not null)
+    {
+        <dt class="col-4">Equipo recibido</dt><dd class="col-8">@r.Equipo</dd>
+    }
+    <dt class="col-4">Falla reportada</dt><dd class="col-8 text-break">@Model.FallaReportada</dd>
+    <dt class="col-4">Estado físico</dt><dd class="col-8 text-break">@Model.EstadoFisico</dd>
+    <dt class="col-4">Accesorios</dt><dd class="col-8 text-break">@(Model.Accesorios ?? "Ninguno")</dd>
+    <dt class="col-4">Recibe</dt><dd class="col-8">@Model.RecibidaPor</dd>
+</dl>
+<p>Recibir el producto no significa que la garantía esté aprobada. La decisión se toma después de la evaluación técnica.</p>
+<p class="mt-5 pt-4">Firma del cliente: ______________________________</p>
+@section Scripts {
+    <script src="~/js/garantias/comprobante.js" asp-append-version="true"></script>
+}

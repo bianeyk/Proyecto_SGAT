@@ -8,9 +8,9 @@
     {
         "RECIBIDO" => ("recibido", "Recibido"),
         "DIAGNOSTICO" => ("diagnostico", "En Diagnóstico"),
-        "BODEGA" => ("bodega", "Esperando Repuestos"),
+        "BODEGA" => ("bodega", "En bodega"),
         "EN_REPARACION" => ("en-reparacion", "En Reparación"),
-        "LISTO" => ("listo", "Listo / Finalizado"),
+        "LISTO" => ("listo", "Listo"),
         "ENTREGADO" => ("entregado", "Entregado"),
         "CANCELADO" => ("cancelado", "Cancelado"),
         _ => ("recibido", string.IsNullOrWhiteSpace(estado) ? "Sin estado" : estado)
@@ -41,6 +41,16 @@
                 <a asp-action="Delete" asp-route-id="@cliente.IdCliente" class="btn btn-outline-danger d-inline-flex align-items-center gap-2">
                     <i class="bi bi-person-dash" aria-hidden="true"></i> Dar de baja
                 </a>
+            }
+            <a asp-action="Index" class="btn btn-secondary">Volver</a>
+            @if (User.IsInRole("Gerente") || User.IsInRole("Administrador"))
+            {
+                <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idCliente="@cliente.IdCliente"
+                   class="btn btn-outline-primary">Ver garantías</a>
+            }
+            @if (cliente.Activo)
+            {
+                <a asp-controller="Equipos" asp-action="Create" asp-route-idCliente="@cliente.IdCliente" class="btn btn-outline-primary">Registrar equipo</a>
             }
         </div>
     </header>

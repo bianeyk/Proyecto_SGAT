@@ -31,6 +31,7 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasDefaultValue(EstadoFacturaEnum.PENDIENTE);
             builder.Property(f => f.Observaciones).HasColumnType("varchar(max)");
             builder.Property(f => f.GarantiaDias).HasDefaultValue(0);
+            builder.Property(f => f.FechaVencimiento).HasColumnType("date");
             builder.Property(f => f.FacturaElectronicaSolicitada).HasDefaultValue(false);
             builder.Property(f => f.ReferenciaFactus).HasMaxLength(100);
             builder.HasIndex(f => f.ReferenciaFactus).IsUnique().HasFilter("[ReferenciaFactus] IS NOT NULL");
@@ -62,11 +63,12 @@ namespace SGAT.Infrastructure.Data.Configurations
                 t.HasCheckConstraint("CK_Factura_Iva", "[Iva] >= 0");
                 t.HasCheckConstraint("CK_Factura_Total", "[Total] >= 0");
                 t.HasCheckConstraint("CK_Factura_SaldoPendiente", "[SaldoPendiente] >= 0");
+                t.HasCheckConstraint("CK_Factura_FechaVencimiento", "[FechaVencimiento] >= CONVERT(date, [FechaFactura])");
                 t.HasCheckConstraint("CK_Factura_GarantiaDias", "[GarantiaDias] >= 0");
                 t.HasCheckConstraint("CK_Factura_Estado", "[Estado] IN ('PENDIENTE','PAGADA','ANULADA')");
                 t.HasCheckConstraint(
                     "CK_Factura_MetodoPago",
-                    "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA','OTRO')");
+                    "[MetodoPago] IN ('EFECTIVO','TRANSFERENCIA','TARJETA','TARJETA_DEBITO','TARJETA_CREDITO','OTRO')");
             });
         }
     }
