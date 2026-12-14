@@ -55,6 +55,13 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
     }, "Entrega registrada. Los productos salieron del inventario.", id);
 
     [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DefinirGarantia(int id, int dias) => await EjecutarAsync(async () =>
+    {
+        await facturas.DefinirGarantiaAsync(id, dias, Usuario());
+        return true;
+    }, "Garantía definida.", id);
+
+    [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> VincularOrden(int id, int idOrden) => await EjecutarAsync(async () =>
     {
         await facturas.VincularOrdenAsync(id, idOrden, Usuario());
@@ -77,7 +84,7 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
         }
         if (!factura.AdmiteEdicion)
         {
-            TempData["Error"] = "Solo se edita una factura pendiente y sin pagos. Anúlala y registra otra.";
+            TempData["Error"] = "Solo se edita una factura pendiente, sin pagos y sin entregar. Anúlala y registra otra.";
             return RedirectToAction(nameof(Details), new { id });
         }
         var vm = new FacturaFormularioViewModel

@@ -8,7 +8,7 @@ namespace SGAT.Application.Services;
 
 public sealed class VinculoOrdenFactura(
     IVinculoOrdenFacturaRepository ordenes, ITransactionManager transacciones,
-    IAppLockManager bloqueos, IFechaServidorService fechaServidor) : IVinculoOrdenFactura
+    IAppLockManager bloqueos, IFechaServidorService fechaServidor, ICoberturasOrden coberturas) : IVinculoOrdenFactura
 {
     public Task<IReadOnlyList<OrdenFacturableDto>> FacturablesAsync(CancellationToken cancellationToken) =>
         ordenes.ConsultarFacturablesAsync(cancellationToken);
@@ -29,9 +29,20 @@ public sealed class VinculoOrdenFactura(
 
     public Task TomarNumeracionAsync() => bloqueos.TomarAsync(BloqueoOrden.NumeracionFacturas);
 
+    public async Task TomarGarantiasAsync(IEnumerable<int> garantias)
+    {
+        foreach (var id in garantias.Order()) await bloqueos.TomarAsync($"garantias:cliente:{id}");
+    }
+
     public Task GuardarAsync(int idOrden, FacturaLeidaDto leida, Func<string> nota, string usuario,
         Func<Task> guardar, CancellationToken cancellationToken) =>
-        EnTransaccionAsync(idOrden, nota, usuario, guardar, async () =>
+        EnTransaccionAsync(idOrden, nota, usuario, async () =>
+        {
+            await guardar();
+            // Si el equipo ya se entregó, la garantía cuenta desde esa fecha y no desde la factura.
+            if ((await ObtenerAsync(idOrden, cancellationToken)).FechaEntrega is { } entrega)
+                await coberturas.IniciarAsync(idOrden, entrega, cancellationToken);
+        }, async () =>
         {
             await ComprobarAsync(idOrden, leida.IdCliente, leida.IdFactura, cancellationToken);
             await ComprobarFacturaAsync(leida, idOrden, cancellationToken);
@@ -72,7 +83,7 @@ public sealed class VinculoOrdenFactura(
         if (leida.IdFactura == 0) return;
         await bloqueos.TomarAsync(BloqueoOrden.Factura(leida.IdFactura));
         var guardada = await ordenes.ConsultarFacturaAsync(leida.IdFactura, cancellationToken);
-        if (guardada is null || guardada.Anulada || guardada.Pagos != leida.Pagos
+        if (guardada is null || guardada.Anulada || guardada.Pagos != leida.Pagos || guardada.Garantias != leida.Garantias
             || (guardada.IdOrdenServicio ?? idOrden) != idOrden)
             throw new InvalidOperationException("La factura cambió. Recarga la página antes de continuar.");
     }

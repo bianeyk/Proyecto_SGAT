@@ -17,7 +17,8 @@ public sealed class OrdenServicioService(
     ITransactionManager transactions,
     IAppLockManager bloqueos,
     IFechaServidorService fechaServidor,
-    IRepuestosOrden repuestos) : IOrdenServicioService
+    IRepuestosOrden repuestos,
+    ICoberturasOrden coberturas) : IOrdenServicioService
 {
     private const string OrdenCerrada = "Una orden entregada o cancelada conserva su historial y no se puede modificar.";
 
@@ -197,9 +198,14 @@ public sealed class OrdenServicioService(
         if (dto.IdEstadoServicio == EstadosServicioSistema.Entregado) await repuestos.EntregarAsync(orden, idUsuario, default);
         var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
         var esVigente = await repository.EsAtencionVigenteAsync(orden, default);
+        var cancelada = orden.IdEstadoServicio == EstadosServicioSistema.Cancelado;
         EstadoAtencion.AplicarCustodia(orden, dto.IdEstadoServicio, esVigente);
         if (dto.IdEstadoServicio == EstadosServicioSistema.Entregado)
+        {
             orden.FechaEntrega = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
+            // Una orden cancelada devuelve el equipo sin nada que cubrir.
+            if (!cancelada) await coberturas.IniciarAsync(id, orden.FechaEntrega.Value, default);
+        }
         var destino = (await EstadosAsync()).Single(e => e.Id == dto.IdEstadoServicio).Nombre;
         RegistrarHistorial(orden, dto.IdEstadoServicio, idUsuario,
             comentario ?? $"Cambio a {destino}.", ahoraServidor);

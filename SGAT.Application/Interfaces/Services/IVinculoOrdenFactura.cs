@@ -20,6 +20,9 @@ public interface IVinculoOrdenFactura
     // Se toma justo antes de numerar, dentro de la transacción, para que dos facturas no reciban el mismo número.
     Task TomarNumeracionAsync();
 
+    // El mismo bloqueo que toma Garantías al recibir una reclamación de cada cobertura.
+    Task TomarGarantiasAsync(IEnumerable<int> garantias);
+
     // Para anular o eliminar: solo exige que la orden no esté cerrada.
     Task RetirarAsync(int idOrden, FacturaLeidaDto leida, string nota, string usuario,
         Func<Task> guardar, CancellationToken cancellationToken);

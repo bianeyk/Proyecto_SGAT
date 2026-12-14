@@ -11,7 +11,11 @@
 <partial name="_GarantiasMensajes" />
 <dl class="row">
     <dt class="col-sm-4">Producto o servicio</dt><dd class="col-sm-8">@g.Descripcion</dd>
-    <dt class="col-sm-4">Factura</dt><dd class="col-sm-8">@g.IdFactura</dd>
+    <dt class="col-sm-4">Factura</dt><dd class="col-sm-8"><a asp-controller="Facturas" asp-action="Details" asp-route-id="@g.IdFactura">@g.IdFactura</a></dd>
+    @if (detalle.IdOrdenServicioFacturada is int orden)
+    {
+        <dt class="col-sm-4">Orden y equipo</dt><dd class="col-sm-8"><a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@orden">Orden @orden</a></dd>
+    }
     <dt class="col-sm-4">Serial registrado</dt><dd class="col-sm-8">@(g.Serial ?? "—")</dd>
     <dt class="col-sm-4">Cobertura original</dt><dd class="col-sm-8">@g.FechaInicio.ToString("dd/MM/yyyy") a @g.FechaFinOriginal.ToString("dd/MM/yyyy") · @g.GarantiaDias días</dd>
     <dt class="col-sm-4">Vigencia efectiva</dt><dd class="col-sm-8">@Model.Detalle.Vigencia.Estado · @(Model.Detalle.Vigencia.Vence?.ToString("dd/MM/yyyy HH:mm") ?? "—")</dd>

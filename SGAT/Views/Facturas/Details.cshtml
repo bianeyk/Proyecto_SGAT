@@ -25,11 +25,14 @@
         </dd>
         <dt class="col-sm-3">Fecha</dt><dd class="col-sm-9">@Model.FechaFactura</dd>
         <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">@Model.Estado</dd>
-        @if (Model.TieneUnidades)
-        {
-            <dt class="col-sm-3">Garantía de los productos</dt>
-            <dd class="col-sm-9">@(Model.GarantiaDias > 0 ? $"{Model.GarantiaDias} días desde la entrega" : "Sin garantía registrada")</dd>
-        }
+        <dt class="col-sm-3">Garantía</dt>
+        <dd class="col-sm-9">
+            @(Model.GarantiaDias > 0 ? $"{Model.GarantiaDias} días desde la entrega" : "Sin días definidos")
+            @if (Model.TieneGarantias)
+            {
+                <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idFactura="@Model.IdFactura">Ver sus garantías</a>
+            }
+        </dd>
         <dt class="col-sm-3">Subtotal</dt><dd class="col-sm-9">@Model.Subtotal.Pesos()</dd>
         <dt class="col-sm-3">Total</dt><dd class="col-sm-9">@Model.Total.Pesos()</dd>
         <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@Model.SaldoPendiente.Pesos()</dd>
@@ -80,29 +83,36 @@
             <div class="col-auto"><button class="btn btn-outline-primary">Vincular</button></div>
         </form>
     }
+    @if (Model.FaltaGarantia)
+    {
+        <form asp-action="DefinirGarantia" asp-route-id="@Model.IdFactura" method="post" class="alert alert-warning row g-2 align-items-end mx-0">
+            <div class="col-12">Esta factura no tiene días de garantía y así no se puede entregar. Vender sin garantía no está autorizado.</div>
+            <div class="col-auto">
+                <label for="dias" class="form-label">Días de garantía</label>
+                <input id="dias" name="dias" type="number" min="1" max="3650" class="form-control" required />
+            </div>
+            <div class="col-auto"><button class="btn btn-primary">Guardar garantía</button></div>
+        </form>
+    }
     @if (Model.PorEntregar && Model.EsperaValidacion)
     {
         <div class="alert alert-warning">Los productos están reservados. Se entregan cuando la factura electrónica quede validada.</div>
     }
-    else if (Model.PorEntregar)
+    else if (Model.PorEntregar && !Model.FaltaGarantia)
     {
         <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <span>Los productos están reservados. Registra la entrega cuando el cliente se los lleve: después la factura no se puede anular. @(Model.GarantiaDias > 0 ? $"Con la entrega empiezan los {Model.GarantiaDias} días de garantía." : "La factura tiene 0 días de garantía: no se registrará ninguna.")</span>
+            <span>Los productos están reservados. Registra la entrega cuando el cliente se los lleve: después la factura no se puede anular. Con la entrega empiezan los @Model.GarantiaDias días de garantía.</span>
             <form asp-action="Entregar" asp-route-id="@Model.IdFactura" method="post"
                   data-confirmacion="¿Confirmas la entrega de los productos? Salen del inventario y la factura ya no se puede anular.">
                 <button type="submit" class="btn btn-primary">Registrar entrega</button>
             </form>
         </div>
     }
-    else if (Model.TieneUnidades && Model.Estado != "ANULADA")
+    else if (Model.TieneUnidades && !Model.PorEntregar && Model.Estado != "ANULADA")
     {
         <p class="text-success">
             Productos entregados.
-            @if (Model.TieneGarantias)
-            {
-                <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idFactura="@Model.IdFactura">Ver sus garantías</a>
-            }
-            else if (Model.GarantiaDias > 0)
+            @if (!Model.TieneGarantias)
             {
                 <span class="text-muted">Se entregaron sin registrar su garantía en SGAT.</span>
             }

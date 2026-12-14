@@ -9,6 +9,12 @@ namespace SGAT.Application.Interfaces.Repositories
     {
         Task<Factura?> GetByNumeroAsync(string numeroFactura);
         Task<Factura?> GetConDetallesAsync(int id);
+        // Las no anuladas, con sus líneas y garantías, para modificarlas.
+        Task<IReadOnlyList<Factura>> VigentesDeOrdenAsync(int idOrden, CancellationToken cancellationToken);
+        Task<int> GarantiaDiasGuardadaAsync(int id, CancellationToken cancellationToken);
+        // El plazo con que se entregó la orden, si la factura que lo fijó se anuló.
+        Task<int?> DiasGarantiaAnuladaAsync(int idOrden, CancellationToken cancellationToken);
+        Task<bool> TieneReclamacionesAsync(int id, CancellationToken cancellationToken);
         Task<IEnumerable<Factura>> GetByClienteAsync(int idCliente);
         Task<IEnumerable<Factura>> GetPendientesAsync();
         Task<string> GenerarNumeroFacturaAsync();

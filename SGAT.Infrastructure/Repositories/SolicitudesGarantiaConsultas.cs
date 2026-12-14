@@ -25,7 +25,8 @@ internal static class SolicitudesGarantiaConsultas
             {
                 IdSolicitudGarantia = s.IdSolicitudGarantia, Codigo = s.Codigo, IdGarantiaCliente = s.IdGarantiaCliente,
                 Cliente = s.GarantiaCliente.FacturaDetalle.Factura.Cliente.Nombre,
-                Concepto = s.GarantiaCliente.FacturaDetalle.Descripcion,
+                Concepto = s.GarantiaCliente.LoteProducto != null && s.GarantiaCliente.FacturaDetalle.IdLoteProducto != s.GarantiaCliente.IdLoteProducto
+                    ? s.GarantiaCliente.LoteProducto.Producto.Nombre : s.GarantiaCliente.FacturaDetalle.Descripcion,
                 Equipo = s.Equipo == null ? null : s.Equipo.Marca.Nombre + " " + s.Equipo.Modelo + " / " + s.Equipo.Serial,
                 Tecnico = s.Tecnico == null ? null : s.Tecnico.NombreCompleto, Estado = s.Estado, Decision = s.Decision,
                 FechaRecepcion = s.FechaRecepcion, FechaEntrega = s.FechaEntrega, FechaCierre = s.FechaCierre
@@ -73,7 +74,8 @@ internal static class SolicitudesGarantiaConsultas
                 {
                     IdSolicitudGarantia = s.IdSolicitudGarantia, Codigo = s.Codigo, IdGarantiaCliente = s.IdGarantiaCliente,
                     Cliente = s.GarantiaCliente.FacturaDetalle.Factura.Cliente.Nombre,
-                    Concepto = s.GarantiaCliente.FacturaDetalle.Descripcion,
+                    Concepto = s.GarantiaCliente.LoteProducto != null && s.GarantiaCliente.FacturaDetalle.IdLoteProducto != s.GarantiaCliente.IdLoteProducto
+                    ? s.GarantiaCliente.LoteProducto.Producto.Nombre : s.GarantiaCliente.FacturaDetalle.Descripcion,
                     Equipo = s.Equipo == null ? null : s.Equipo.Marca.Nombre + " " + s.Equipo.Modelo + " / " + s.Equipo.Serial,
                     Tecnico = s.Tecnico == null ? null : s.Tecnico.NombreCompleto, Estado = s.Estado, Decision = s.Decision,
                     FechaRecepcion = s.FechaRecepcion, FechaEntrega = s.FechaEntrega, FechaCierre = s.FechaCierre
@@ -82,7 +84,7 @@ internal static class SolicitudesGarantiaConsultas
                 CodigoOrden = s.OrdenServicio == null ? null : s.OrdenServicio.Codigo,
                 IdFactura = s.GarantiaCliente.FacturaDetalle.IdFactura,
                 NumeroFactura = s.GarantiaCliente.FacturaDetalle.Factura.NumeroFactura,
-                TipoFacturado = s.GarantiaCliente.FacturaDetalle.Tipo,
+                TipoFacturado = s.GarantiaCliente.IdLoteProducto != null ? "PRODUCTO" : s.GarantiaCliente.FacturaDetalle.Tipo,
                 IdLoteProducto = s.GarantiaCliente.IdLoteProducto,
                 Serial = s.GarantiaCliente.LoteProducto == null ? null : s.GarantiaCliente.LoteProducto.Serial,
                 FallaReportada = s.FallaReportada, EstadoFisico = s.EstadoFisico, Accesorios = s.Accesorios,

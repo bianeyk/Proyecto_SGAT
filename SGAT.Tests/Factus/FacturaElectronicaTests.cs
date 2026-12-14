@@ -27,7 +27,7 @@ public sealed class FacturaElectronicaTests
 
     private static CrearFacturaDto Datos(bool electronica = true) => new()
     {
-        IdCliente = 1, MetodoPago = "EFECTIVO", FacturaElectronica = electronica,
+        IdCliente = 1, MetodoPago = "EFECTIVO", FacturaElectronica = electronica, GarantiaDias = 30,
         CodigoMunicipioCliente = "11001",
         Detalles = [new() { Tipo = "SERVICIO", Descripcion = "Reparación", Cantidad = 2,
             PrecioUnitario = 100, TarifaImpuesto = 19, CodigoUnidadMedida = "94",

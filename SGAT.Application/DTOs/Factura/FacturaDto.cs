@@ -16,6 +16,7 @@ namespace SGAT.Application.DTOs.Factura
         public bool TienePagos { get; set; }
         public bool TieneUnidades { get; set; }
         public bool TieneGarantias { get; set; }
+        public bool FaltaGarantia { get; set; }
         public bool PorEntregar { get; set; }
         public bool EsperaValidacion { get; set; }
         public string? CodigoOrden { get; set; }

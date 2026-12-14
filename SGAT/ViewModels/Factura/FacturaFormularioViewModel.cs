@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using SGAT.Application.DTOs.Factura;
+using SGAT.Application.Services;
 using SGAT.Domain.Entities;
 
 namespace SGAT.Web.ViewModels.Factura;
@@ -32,7 +33,9 @@ public sealed class FacturaFormularioViewModel
     [DataType(DataType.Date)] public DateTime FechaFactura { get; set; } = DateTime.Today;
     [Required] public string MetodoPago { get; set; } = "EFECTIVO";
     public string? Observaciones { get; set; }
-    [Range(0, 3650)] public int GarantiaDias { get; set; }
+    [Required(ErrorMessage = "Indica los días de garantía.")]
+    [Range(1, FacturaService.MaximoGarantiaDias, ErrorMessage = "Entre 1 y {2} días. Vender sin garantía no está autorizado.")]
+    public int? GarantiaDias { get; set; }
     [Range(0, double.MaxValue)] public decimal AbonoInicial { get; set; }
     public bool FacturaElectronica { get; set; }
     [Required] public string CodigoDocumentoCliente { get; set; } = "13";
@@ -53,7 +56,7 @@ public sealed class FacturaFormularioViewModel
     public CrearFacturaDto ADto() => new()
     {
         Operacion = Operacion, IdCliente = IdCliente, IdOrdenServicio = IdOrdenServicio, FechaFactura = FechaFactura, MetodoPago = MetodoPago, Observaciones = Observaciones,
-        GarantiaDias = GarantiaDias, AbonoInicial = AbonoInicial, FacturaElectronica = FacturaElectronica,
+        GarantiaDias = GarantiaDias ?? 0, AbonoInicial = AbonoInicial, FacturaElectronica = FacturaElectronica,
         CodigoDocumentoCliente = CodigoDocumentoCliente, CodigoOrganizacionLegal = CodigoOrganizacionLegal,
         CodigoTributoCliente = CodigoTributoCliente, CodigoMunicipioCliente = CodigoMunicipioCliente,
         ResponsabilidadesCliente = ResponsabilidadesCliente, RazonSocialCliente = RazonSocialCliente,

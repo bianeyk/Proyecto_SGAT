@@ -73,6 +73,8 @@ public sealed class VentaUnidades(
         var reservadas = Reservadas(factura);
         if (reservadas.Count == 0)
             throw new InvalidOperationException("La factura no tiene productos por entregar.");
+        if (factura.GarantiaDias <= 0)
+            throw new InvalidOperationException("La factura no tiene días de garantía. Defínelos antes de entregar: vender sin garantía no está autorizado.");
         IniciarGarantias(factura, reservadas);
         await escritor.AplicarAsync(OperacionInventario.EntregarVenta, Unidades(reservadas),
             new(Guid.NewGuid(), usuario, $"Entrega de la factura {factura.NumeroFactura}"), cancellationToken);
@@ -83,7 +85,6 @@ public sealed class VentaUnidades(
     // como una unidad entregada ya no está reservada, repetirla no crea otra.
     private static void IniciarGarantias(Factura factura, IEnumerable<FacturaDetalle> entregadas)
     {
-        if (factura.GarantiaDias <= 0) return;
         var inicio = GestionGarantiasService.AhoraColombia();
         foreach (var detalle in entregadas)
             detalle.GarantiasCliente.Add(new GarantiaCliente

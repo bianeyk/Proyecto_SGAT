@@ -37,12 +37,13 @@ public sealed class VinculoOrdenFacturaRepository(ApplicationDbContext context) 
                 context.Facturas.DeOrden(idOrden).Vigentes()
                     .OrderBy(f => f.IdFactura).Select(f => (int?)f.IdFactura).FirstOrDefault(),
                 context.Facturas.DeOrden(idOrden).Vigentes()
-                    .OrderBy(f => f.IdFactura).Select(f => f.NumeroFactura).FirstOrDefault()))
+                    .OrderBy(f => f.IdFactura).Select(f => f.NumeroFactura).FirstOrDefault(), o.FechaEntrega))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<FacturaGuardadaDto?> ConsultarFacturaAsync(int idFactura, CancellationToken cancellationToken) =>
         context.Facturas.AsNoTracking().Where(f => f.IdFactura == idFactura)
-            .Select(f => new FacturaGuardadaDto(f.IdOrdenServicio, f.Estado == EstadoFacturaEnum.ANULADA, f.PagosCartera.Count()))
+            .Select(f => new FacturaGuardadaDto(f.IdOrdenServicio, f.Estado == EstadoFacturaEnum.ANULADA, f.PagosCartera.Count(),
+                f.Detalles.SelectMany(d => d.GarantiasCliente).Count()))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task AnotarAsync(

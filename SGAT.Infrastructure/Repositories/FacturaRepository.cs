@@ -60,6 +60,24 @@ namespace SGAT.Infrastructure.Repositories
                 .FirstOrDefaultAsync(f => f.IdFactura == id);
         }
 
+        public async Task<IReadOnlyList<Factura>> VigentesDeOrdenAsync(int idOrden, CancellationToken cancellationToken) =>
+            await _dbSet.DeOrden(idOrden).Where(f => f.Estado != EstadoFacturaEnum.ANULADA)
+                .Include(f => f.Detalles).ThenInclude(d => d.GarantiasCliente)
+                .OrderBy(f => f.IdFactura).ToListAsync(cancellationToken);
+
+        public Task<bool> TieneReclamacionesAsync(int id, CancellationToken cancellationToken) =>
+            _context.GarantiasCliente.AnyAsync(g => g.FacturaDetalle.IdFactura == id
+                && (_context.SolicitudesGarantia.Any(s => s.IdGarantiaCliente == g.IdGarantiaCliente)
+                    || _context.OrdenesServicio.Any(o => o.IdGarantiaCliente == g.IdGarantiaCliente)), cancellationToken);
+
+        public Task<int> GarantiaDiasGuardadaAsync(int id, CancellationToken cancellationToken) =>
+            _dbSet.AsNoTracking().Where(f => f.IdFactura == id).Select(f => f.GarantiaDias).SingleAsync(cancellationToken);
+
+        public Task<int?> DiasGarantiaAnuladaAsync(int idOrden, CancellationToken cancellationToken) =>
+            _context.GarantiasCliente.AsNoTracking()
+                .Where(g => g.IdOrdenServicioOrigen == idOrden && g.Estado == EstadoGarantiaEnum.ANULADA)
+                .OrderByDescending(g => g.IdGarantiaCliente).Select(g => (int?)g.GarantiaDias).FirstOrDefaultAsync(cancellationToken);
+
         public async Task<string> GenerarNumeroFacturaAsync()
         {
             // Desde el mayor número y no desde el conteo: al eliminar una factura, el conteo repetía uno existente.
@@ -79,7 +97,8 @@ namespace SGAT.Infrastructure.Repositories
         public async Task<IReadOnlyList<Factura>> GetTodasConDetallesAsync(CancellationToken cancellationToken) =>
             await _dbSet.AsNoTracking()
                 .Include(f => f.Cliente)
-                .Include(f => f.Detalles)
+                .Include(f => f.OrdenServicio)
+                .Include(f => f.Detalles).ThenInclude(d => d.GarantiasCliente)
                 .Include(f => f.PagosCartera)
                 .OrderByDescending(f => f.FechaFactura)
                 .ToListAsync(cancellationToken);
