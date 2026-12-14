@@ -22,3 +22,14 @@
     comentario.addEventListener("input", validar);
     actualizar();
 })();
+
+// Entregar sin cobro algo que tiene precio exige el motivo. El servidor también lo exige.
+(() => {
+    const estado = document.getElementById("IdEstadoServicio");
+    const motivo = document.getElementById("MotivoSinCobro");
+    if (!estado || !motivo) return;
+
+    const actualizar = () => { motivo.required = estado.value === motivo.dataset.obligatorioSiValor; };
+    estado.addEventListener("change", actualizar);
+    actualizar();
+})();

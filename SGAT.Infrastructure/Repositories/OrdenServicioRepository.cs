@@ -38,7 +38,7 @@ namespace SGAT.Infrastructure.Repositories
         {
             return await _dbSet
                 .Where(o => o.GarantiaCliente != null
-                    ? o.GarantiaCliente.FacturaDetalle.Factura.IdCliente == idCliente
+                    ? o.GarantiaCliente.FacturaDetalle!.Factura.IdCliente == idCliente
                     : o.Equipo != null && o.Equipo.IdCliente == idCliente)
                 .Include(o => o.Equipo)
                 .OrderByDescending(o => o.FechaIngreso)

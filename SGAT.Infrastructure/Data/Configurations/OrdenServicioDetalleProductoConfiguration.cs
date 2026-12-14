@@ -40,6 +40,7 @@ namespace SGAT.Infrastructure.Data.Configurations
 
             builder.ToTable(t =>
             {
+                t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_GarantiaDias", "[GarantiaDias] BETWEEN 1 AND 3650");
                 t.HasCheckConstraint("CK_OrdenServicioDetalleProducto_Cantidad", "[Cantidad] > 0");
                 t.HasCheckConstraint(
                     "CK_OrdenServicioDetalleProducto_Estado",

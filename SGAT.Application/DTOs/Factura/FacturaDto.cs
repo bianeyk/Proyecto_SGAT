@@ -12,6 +12,8 @@ namespace SGAT.Application.DTOs.Factura
         public string? OrdenServicio { get; set; }
         public int? IdOrdenServicio { get; set; }
         public int GarantiaDias { get; set; }
+        public int? GarantiaDiasOrden { get; set; } // la general del servicio: la define la orden
+        public DateTime? FechaVencimiento { get; set; }
         public bool AdmiteEdicion { get; set; }
         public bool TienePagos { get; set; }
         public bool TieneUnidades { get; set; }

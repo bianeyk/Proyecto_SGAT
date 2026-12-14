@@ -10,7 +10,7 @@ namespace SGAT.Application.Services.Inventario;
 
 public sealed class VentaUnidades(
     IInventarioRepository inventario, IEscritorInventario escritor, IFacturaRepository facturas,
-    ITransactionManager transacciones, IAppLockManager bloqueos) : IVentaUnidades
+    ITransactionManager transacciones, IAppLockManager bloqueos, IPoliticaGarantia politica) : IVentaUnidades
 {
     public Task<IReadOnlyList<UnidadDisponibleDto>> DisponiblesAsync(int idProducto, CancellationToken cancellationToken) =>
         inventario.DisponiblesAsync(idProducto, cancellationToken);
@@ -73,7 +73,7 @@ public sealed class VentaUnidades(
         var reservadas = Reservadas(factura);
         if (reservadas.Count == 0)
             throw new InvalidOperationException("La factura no tiene productos por entregar.");
-        if (factura.GarantiaDias <= 0)
+        if (factura.GarantiaDias <= 0 && reservadas.Any(d => d.GarantiaDias is null))
             throw new InvalidOperationException("La factura no tiene días de garantía. Defínelos antes de entregar: vender sin garantía no está autorizado.");
         IniciarGarantias(factura, reservadas);
         await escritor.AplicarAsync(OperacionInventario.EntregarVenta, Unidades(reservadas),
@@ -81,17 +81,22 @@ public sealed class VentaUnidades(
         await transaccion.CommitAsync();
     }
 
-    // Una garantía por unidad, desde la entrega y con los días de la factura (RF-FAC-07). Se guarda con la entrega:
+    // Una garantía por unidad, desde la entrega y con los días de su línea (RF-FAC-07). Se guarda con la entrega:
     // como una unidad entregada ya no está reservada, repetirla no crea otra.
-    private static void IniciarGarantias(Factura factura, IEnumerable<FacturaDetalle> entregadas)
+    // Una factura anterior pudo guardar menos días que el mínimo: al entregar se respeta el mínimo.
+    private void IniciarGarantias(Factura factura, IEnumerable<FacturaDetalle> entregadas)
     {
         var inicio = GestionGarantiasService.AhoraColombia();
         foreach (var detalle in entregadas)
+        {
+            detalle.GarantiaDias = politica.Predeterminado(detalle.Producto?.Condicion, detalle.GarantiaDias ?? factura.GarantiaDias);
             detalle.GarantiasCliente.Add(new GarantiaCliente
             {
                 IdFacturaDetalle = detalle.IdFacturaDetalle, IdLoteProducto = detalle.IdLoteProducto,
-                FechaInicio = inicio, GarantiaDias = factura.GarantiaDias, Estado = EstadoGarantiaEnum.ACTIVA
+                Condicion = detalle.Producto?.Condicion, FechaInicio = inicio,
+                GarantiaDias = detalle.GarantiaDias.Value, Estado = EstadoGarantiaEnum.ACTIVA
             });
+        }
     }
 
     private static bool EsProducto(FacturaDetalle detalle) => detalle.Tipo == "PRODUCTO";

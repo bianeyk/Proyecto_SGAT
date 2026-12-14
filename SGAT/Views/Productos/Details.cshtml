@@ -94,6 +94,9 @@
                             <dt>Condición</dt>
                             <dd><span class="sg-chip">@FormatearCondicion(Model.Condicion)</span></dd>
 
+                            <dt>Garantía</dt>
+                            <dd>@(Model.GarantiaDias is int dias ? $"{dias} días desde la entrega" : "La sugerida para su condición")</dd>
+
                             <dt>Descripción</dt>
                             <dd class="text-break">
                                 @if (string.IsNullOrWhiteSpace(Model.Descripcion))

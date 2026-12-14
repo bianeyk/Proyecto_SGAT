@@ -73,10 +73,26 @@ public sealed class ConsultaGarantiasService(
     public Task<IReadOnlyList<LineaFacturadaDto>> LineasFacturaAsync(int idFactura, CancellationToken ct)
         => ConsultarAsync(() => garantias.ConsultarLineasFacturaAsync(idFactura, ct));
 
-    // Lo que falta para reconocer la garantía de una solicitud. Null si ya la tiene o ya se decidió.
-    public async Task<LineaFacturadaDto?> LineaPorReconocerAsync(SolicitudGarantiaDetalleDto solicitud, CancellationToken ct)
-        => solicitud.Resumen is { IdGarantiaCliente: null, Decision: CoberturaGarantiaEnum.PENDIENTE }
-            ? (await LineasFacturaAsync(solicitud.IdFactura, ct)).SingleOrDefault(l => l.IdFacturaDetalle == solicitud.IdFacturaDetalle) : null;
+    public Task<OrdenReclamableDto?> OrdenReclamableAsync(int idOrden, CancellationToken ct)
+        => ConsultarAsync(() => garantias.ConsultarOrdenReclamableAsync(idOrden, ct));
+
+    public Task<ClienteReclamanteDto?> ReclamanteAsync(int idCliente, CancellationToken ct)
+        => ConsultarAsync(() => garantias.ConsultarReclamanteAsync(idCliente, ct));
+
+    public Task<OrigenReclamacionDto> OrigenAsync(string texto, CancellationToken ct)
+        => ConsultarAsync(() => garantias.BuscarOrigenAsync(texto, ct));
+
+    // Null si la solicitud ya tiene garantía o ya se decidió.
+    public Task<ReconocimientoDto?> PorReconocerAsync(SolicitudGarantiaDetalleDto solicitud, CancellationToken ct)
+        => ConsultarAsync(() => ReconocimientosGarantia.DeAsync(garantias, solicitud, ct));
+
+    // Para el Administrador y el Gerente. El técnico no la ve y la decisión no depende de ella.
+    public async Task<IReadOnlyList<DeudaGarantiaDto>> DeudaAsync(SolicitudGarantiaDetalleDto solicitud, CancellationToken ct)
+    {
+        var hoy = GestionGarantiasService.AhoraColombia().Date;
+        return (await ConsultarAsync(() => garantias.ConsultarDeudaAsync(solicitud.IdFactura, solicitud.IdOrdenOrigen, ct)))
+            .Select(d => d with { DiasMora = d.Saldo > 0 && d.FechaVencimiento is DateTime vence ? Math.Max(0, (hoy - vence).Days) : 0 }).ToList();
+    }
 
     public Task<PagedResult<LoteGarantiasDto>> LotesAsync(FiltroLotesGarantiasDto filtro, CancellationToken ct)
         => ConsultarAsync(() => inventario.BuscarLotesAsync(filtro, ct));

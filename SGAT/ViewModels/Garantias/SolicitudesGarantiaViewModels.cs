@@ -28,9 +28,10 @@ public sealed class FiltroSolicitudesViewModel
 
 public sealed record ListadoSolicitudesViewModel(FiltroSolicitudesViewModel Filtro,
     PagedResult<SolicitudGarantiaResumenDto> Resultado, IReadOnlyList<TecnicoGarantiaDto> Tecnicos);
+public sealed record OrigenReclamacionViewModel(string? Texto, OrigenReclamacionDto? Resultado);
 public sealed record DetalleSolicitudViewModel(FichaSolicitudDto Ficha,
     IReadOnlyList<TecnicoGarantiaDto> Tecnicos, IReadOnlyList<LoteGarantiasDto> Reemplazos,
-    LoteGarantiasDto? Original, SustitucionGarantiaDto? Sustitucion, LineaFacturadaDto? PorReconocer)
+    LoteGarantiasDto? Original, SustitucionGarantiaDto? Sustitucion, ReconocimientoDto? PorReconocer, IReadOnlyList<DeudaGarantiaDto> Deuda)
 {
     // De baja no hay nada que recibir: se la quedó el proveedor. Ya recibida, su dueño pudo cambiar otra vez.
     public bool AdmiteRecibirOriginal => Original is { Propiedad: PropiedadLoteProductoEnum.DEL_CLIENTE, Estado: not EstadoLoteProductoEnum.BAJA }

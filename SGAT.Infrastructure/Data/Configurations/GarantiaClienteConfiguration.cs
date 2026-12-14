@@ -26,6 +26,7 @@ namespace SGAT.Infrastructure.Data.Configurations
                 .HasMaxLength(20)
                 .HasDefaultValue(EstadoGarantiaEnum.ACTIVA);
             builder.Property(g => g.Observaciones).HasMaxLength(255);
+            builder.Property(g => g.Condicion).HasConversion<string>().HasMaxLength(20);
 
             builder.HasOne(g => g.FacturaDetalle)
                 .WithMany(f => f.GarantiasCliente)
@@ -47,12 +48,24 @@ namespace SGAT.Infrastructure.Data.Configurations
             // Una cobertura original por unidad vendida. Las sustituciones quedan fuera.
             builder.HasIndex(g => g.IdFacturaDetalle);
             builder.HasIndex(g => new { g.IdFacturaDetalle, g.IdLoteProducto }, "UX_GarantiasCliente_UnidadLote").IsUnique()
-                .HasFilter("[IdLoteProducto] IS NOT NULL AND [NumeroUnidad] IS NULL AND [IdGarantiaClienteAnterior] IS NULL");
+                .HasFilter("[IdFacturaDetalle] IS NOT NULL AND [IdLoteProducto] IS NOT NULL AND [NumeroUnidad] IS NULL AND [IdGarantiaClienteAnterior] IS NULL");
             builder.HasIndex(g => new { g.IdFacturaDetalle, g.NumeroUnidad }, "UX_GarantiasCliente_UnidadNumero").IsUnique()
                 .HasFilter("[NumeroUnidad] IS NOT NULL AND [IdGarantiaClienteAnterior] IS NULL");
 
+            // Una garantía general por orden y una por cada unidad entregada en ella, con factura o sin ella.
+            builder.HasIndex(g => g.IdOrdenServicioOrigen);
+            builder.HasIndex(g => g.IdOrdenServicioOrigen, "UX_GarantiasCliente_ServicioOrden").IsUnique()
+                .HasFilter("[IdOrdenServicioOrigen] IS NOT NULL AND [IdLoteProducto] IS NULL AND [NumeroUnidad] IS NULL " +
+                    "AND [IdGarantiaClienteAnterior] IS NULL AND [Estado] <> 'ANULADA'");
+            builder.HasIndex(g => new { g.IdOrdenServicioOrigen, g.IdLoteProducto }, "UX_GarantiasCliente_UnidadOrden").IsUnique()
+                .HasFilter("[IdOrdenServicioOrigen] IS NOT NULL AND [IdLoteProducto] IS NOT NULL " +
+                    "AND [IdGarantiaClienteAnterior] IS NULL AND [Estado] <> 'ANULADA'");
+
             builder.ToTable(t =>
             {
+                t.HasCheckConstraint("CK_GarantiaCliente_Origen",
+                    "[IdFacturaDetalle] IS NOT NULL OR [IdOrdenServicioOrigen] IS NOT NULL OR [IdSolicitudOrigen] IS NOT NULL");
+                t.HasCheckConstraint("CK_GarantiaCliente_Condicion", "[Condicion] IN ('NUEVO','USADO','REMANUFACTURADO')");
                 t.HasCheckConstraint("CK_GarantiaCliente_Estado",
                     "[Estado] IN ('ACTIVA','VENCIDA','ANULADA','PROCESO','SUSTITUIDA')");
                 t.HasCheckConstraint("CK_GarantiaCliente_NumeroUnidad", "[NumeroUnidad] > 0");

@@ -32,6 +32,9 @@ internal static class RegistroTaller
 
     public static string Bloqueo(int idOrden) => $"taller:orden:{idOrden}";
     public const string NuevaVersion = "Versión de diagnóstico";
+    public const string PlazoGeneral = "Garantía general";
+    public const string PlazoRepuestos = "Garantía de repuestos";
+    public const string EntregaSinCobro = "Entrega sin cobro";
     public const string Reevaluacion = "Reevaluación";
     public const string CostoReevaluado = "Costo tras la reevaluación";
 

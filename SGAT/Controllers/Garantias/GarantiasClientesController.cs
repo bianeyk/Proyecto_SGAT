@@ -16,7 +16,7 @@ public sealed class GarantiasClientesController(ConsultaGarantiasService consult
     {
         if (!ModelState.IsValid) return BadRequest("Filtros inválidos.");
         var resultado = await consulta.ClientesAsync(new(filtro.IdCliente, filtro.IdFactura, filtro.IdProducto,
-            Pagina: new(filtro.Pagina), Serial: filtro.Serial), ct);
+            Pagina: new(filtro.Pagina), Serial: filtro.Serial, IdOrden: filtro.IdOrden), ct);
         return View(new ListadoGarantiasViewModel<CoberturaClienteDto>(filtro, resultado));
     }
 

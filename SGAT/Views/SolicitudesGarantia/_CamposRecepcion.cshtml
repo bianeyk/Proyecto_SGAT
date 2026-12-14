@@ -1,0 +1,9 @@
+@model string
+@{ var n = Model; }
+<label for="falla@(n)" class="form-label">Falla reportada</label>
+<textarea class="form-control mb-3" id="falla@(n)" name="FallaReportada" maxlength="1000" required></textarea>
+<label for="fisico@(n)" class="form-label">Estado físico</label>
+<input class="form-control mb-3" id="fisico@(n)" name="EstadoFisico" maxlength="500" required />
+<label for="accesorios@(n)" class="form-label">Accesorios que entrega</label>
+<input class="form-control mb-3" id="accesorios@(n)" name="Accesorios" maxlength="500" />
+<button class="btn btn-primary">Registrar solicitud</button>

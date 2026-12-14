@@ -11,7 +11,20 @@
 <partial name="_GarantiasMensajes" />
 <dl class="row">
     <dt class="col-sm-4">Producto o servicio</dt><dd class="col-sm-8">@g.Descripcion</dd>
-    <dt class="col-sm-4">Factura</dt><dd class="col-sm-8"><a asp-controller="Facturas" asp-action="Details" asp-route-id="@g.IdFactura">@g.IdFactura</a></dd>
+    <dt class="col-sm-4">Factura</dt><dd class="col-sm-8">
+        @if (g.IdFactura is int factura)
+        {
+            <a asp-controller="Facturas" asp-action="Details" asp-route-id="@factura">@factura</a>
+        }
+        else
+        {
+            <text>Sin factura vinculada</text>
+        }
+    </dd>
+    @if (detalle.ReferenciaSoporte is not null)
+    {
+        <dt class="col-sm-4">Documento externo</dt><dd class="col-sm-8 text-break">@detalle.ReferenciaSoporte</dd>
+    }
     @if (detalle.IdOrdenServicioFacturada is int orden)
     {
         <dt class="col-sm-4">Orden y equipo</dt><dd class="col-sm-8"><a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@orden">Orden @orden</a></dd>
@@ -52,7 +65,7 @@
     <p class="alert alert-info mt-4">Esta cobertura ya tiene una solicitud abierta. Podrás recibir otra cuando se cierre.</p>
 }
 else if (g.Estado is not (EstadoGarantiaEnum.ANULADA or EstadoGarantiaEnum.SUSTITUIDA)
-    && (detalle.IdOrdenServicioFacturada.HasValue || (detalle.TipoFacturado == "PRODUCTO" && g.UnidadVerificada)))
+    && (detalle.IdOrdenServicioFacturada.HasValue || detalle.ReferenciaSoporte is not null || (detalle.TipoFacturado == "PRODUCTO" && g.UnidadVerificada)))
 {
     <section class="card card-body mt-4">
         <h2 class="h5">Recibir una garantía</h2>

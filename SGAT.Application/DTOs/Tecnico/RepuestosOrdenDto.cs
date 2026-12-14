@@ -4,7 +4,8 @@ namespace SGAT.Application.DTOs.Tecnico;
 
 // Precio es el de venta al reservar. El costo de compra nunca llega al Taller.
 public sealed record RepuestoOrdenDto(
-    int Id, string Producto, string Serial, string? SerialFabricante, decimal Precio, EstadoOrdenServicioProductoEnum Estado);
+    int Id, string Producto, string Serial, string? SerialFabricante, decimal Precio, EstadoOrdenServicioProductoEnum Estado,
+    CondicionProductoEnum Condicion, int? GarantiaDias);
 
 public sealed record RepuestoDisponibleDto(int IdProducto, string Nombre, string? Codigo, int Disponibles, decimal Precio);
 
@@ -12,6 +13,8 @@ public sealed record RepuestoDisponibleDto(int IdProducto, string Nombre, string
 public sealed record ReservarRepuestoDto(int OrdenId, string Version, Guid Operacion, int IdProducto, int? IdUnidad);
 
 public sealed record CambiarRepuestoDto(int OrdenId, string Version, int IdRepuesto, AccionRepuesto Accion, string? Motivo);
+
+public sealed record PlazoRepuestoDto(int IdRepuesto, int Dias);
 
 public enum AccionRepuesto
 {

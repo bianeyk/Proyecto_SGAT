@@ -24,6 +24,12 @@ namespace SGAT.Application.DTOs.OrdenServicio
         public IReadOnlyList<FacturaOrdenDto> Facturas { get; set; } = [];
         // Reservados, instalados o ya entregados. Solo los ve quien entrega; el técnico los tiene en su ficha.
         public IReadOnlyList<Tecnico.RepuestoOrdenDto> Repuestos { get; set; } = [];
+        public IReadOnlyList<Servicio.ServicioOrdenDto> Servicios { get; set; } = [];
+        public int? GarantiaDias { get; set; }
+        public bool CubiertaPorGarantia { get; set; }
+        // Tiene trabajo o repuestos con precio y costo cero: la entrega pide confirmarlo.
+        public bool ExigeMotivoSinCobro { get; set; }
+        public string? EntregaSinCobro { get; set; }
         public bool AdmiteFactura { get; set; }
         public IReadOnlyList<HistorialOrdenDto> Historial { get; set; } = [];
         public string Codigo { get; set; } = string.Empty;

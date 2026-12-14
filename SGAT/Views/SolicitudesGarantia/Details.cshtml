@@ -16,15 +16,34 @@
     {
         <a asp-controller="GarantiasClientes" asp-action="Details" asp-route-id="@idGarantia" class="btn btn-outline-secondary">Ver la cobertura</a>
     }
-    else
+    @if (s.IdOrdenOrigen is int idOrdenOrigen)
     {
-        <a asp-controller="Facturas" asp-action="Details" asp-route-id="@s.IdFactura" class="btn btn-outline-secondary">Ver la factura</a>
+        <a asp-controller="OrdenesServicio" asp-action="Details" asp-route-id="@idOrdenOrigen" class="btn btn-outline-secondary">Ver la orden</a>
+    }
+    @if (s.IdFactura is int idFactura)
+    {
+        <a asp-controller="Facturas" asp-action="Details" asp-route-id="@idFactura" class="btn btn-outline-secondary">Ver la factura</a>
     }
     <a asp-action="Comprobante" asp-route-id="@r.IdSolicitudGarantia" class="btn btn-outline-secondary">Comprobante de recepción</a>
 </div>
 <h1 class="h3">Garantía @r.Codigo</h1>
 <partial name="_GarantiasMensajes" />
 <partial name="_FichaSolicitudGarantia" model="Model.Ficha" />
+<section class="card card-body mb-3">
+    <h2 class="h5">Saldo del cliente en esta operación</h2>
+    @foreach (var deuda in Model.Deuda)
+    {
+        <p class="mb-1">
+            Factura @deuda.Numero: @(deuda.Saldo <= 0 ? "pagada" : $"debe {deuda.Saldo.Pesos()}, "
+                + (deuda.FechaVencimiento is DateTime vence ? $"vence {vence:dd/MM/yyyy}" : "sin vencimiento registrado") + (deuda.DiasMora > 0 ? $", {deuda.DiasMora} días de mora" : ""))
+        </p>
+    }
+    @if (Model.Deuda.Count == 0)
+    {
+        <p class="mb-1">No tiene una factura vigente en SGAT.</p>
+    }
+    <p class="small text-body-secondary mb-0">Es solo informativo. La deuda no cambia la garantía ni su decisión, y la garantía no cambia la deuda.</p>
+</section>
 @if (asignable)
 {
     <details class="card card-body mb-3" open="@(s.IdTecnico is null)">
@@ -48,26 +67,55 @@
         </form>
     </details>
 }
-@if (Model.PorReconocer is { } linea)
+@if (Model.PorReconocer is { } por)
 {
     <section class="card card-body mb-3">
         <h2 class="h5">Sin garantía registrada</h2>
-        <p>Se recibió para evaluarla. Puedes rechazarla con el diagnóstico. Para aprobarla, el Administrador debe reconocer antes la garantía.</p>
-        @if (linea.ConGarantia && linea.IdGarantiaLibre is null)
+        <p>Se recibió para evaluarla. Puedes rechazarla con el diagnóstico. Para aprobarla hay que reconocer antes la garantía.</p>
+        @if (por.Conceptos.Count == 0)
         {
-            <p class="mb-0">Las garantías de esta línea ya tienen su propia solicitud. Esta solo se puede rechazar.</p>
+            <p class="mb-0">Sus garantías ya tienen su propia solicitud. Esta solo se puede rechazar.</p>
         }
-        else if (User.IsInRole("Administrador"))
+        else if (por.SoloAdministrador && !User.IsInRole("Administrador"))
+        {
+            <p class="mb-0">SGAT no tiene registrada esta entrega: solo el Administrador puede reconocer la garantía.</p>
+        }
+        else
         {
             <form asp-action="Reconocer" asp-route-id="@r.IdSolicitudGarantia" method="post">
                 <input name="Version" type="hidden" value="@version" />
-                @if (linea.ConGarantia)
+                <p class="mb-2">Soporte: @por.Origen</p>
+                @if (por.ConSoporteExterno)
                 {
-                    <p>La línea de la factura ya tiene una garantía. Esta solicitud quedará vinculada a ella.</p>
+                    <label for="confirmaReferencia" class="form-label">Referencia del documento original</label>
+                    <input id="confirmaReferencia" name="ReferenciaSoporte" class="form-control" maxlength="100" required autocomplete="off" />
+                    <p class="form-text mb-3">Cópiala del documento que tienes a la vista. Debe coincidir con la que se recibió. <a asp-action="Index" asp-route-cliente="@r.Cliente">Revisa las otras reclamaciones del cliente</a>.</p>
+                    <label for="ampara" class="form-label">Qué ampara el documento</label>
+                    <select id="ampara" name="Ampara" class="form-select mb-3" required>
+                        <option value="">Selecciona</option>
+                        <option value="SERVICIO">Un servicio</option>
+                        <option value="NUEVO">Un producto nuevo</option>
+                        <option value="USADO">Un producto usado</option>
+                        <option value="REMANUFACTURADO">Un producto remanufacturado</option>
+                    </select>
+                }
+                @if (por.Conceptos.Count > 1)
+                {
+                    <label for="concepto" class="form-label">Qué se reconoce</label>
+                    <select id="concepto" name="IdLoteProducto" class="form-select mb-3">
+                        @foreach (var c in por.Conceptos)
+                        {
+                            <option value="@c.IdLoteProducto">@c.Nombre@(c.ConGarantia ? " (ya tiene garantía: se vincula)" : c.GarantiaDias is int d ? $" ({d} días)" : "")</option>
+                        }
+                    </select>
                 }
                 else
                 {
-                    @if (linea.FechaEntrega is DateTime entregadaEl)
+                    <p class="mb-2">@por.Conceptos[0].Nombre@(por.Conceptos[0].ConGarantia ? ". Ya tiene una garantía: la solicitud quedará vinculada a ella." : "")</p>
+                }
+                @if (por.Conceptos.Any(c => !c.ConGarantia))
+                {
+                    @if (por.FechaEntrega is DateTime entregadaEl)
                     {
                         <p class="mb-2">Entrega registrada: @entregadaEl.ToString("dd/MM/yyyy HH:mm")</p>
                     }
@@ -76,19 +124,21 @@
                         <label for="fechaReconocida" class="form-label">Fecha en que se entregó al cliente</label>
                         <input id="fechaReconocida" name="FechaEntrega" type="datetime-local" class="form-control mb-3" required />
                     }
-                    @if (linea.GarantiaDias > 0)
-                    {
-                        <p class="mb-2">Plazo de la factura: @linea.GarantiaDias días</p>
-                    }
-                    else
+                    @if (por.Conceptos.Any(c => !c.ConGarantia && c.GarantiaDias is null))
                     {
                         <label for="diasReconocidos" class="form-label">Días de garantía que se ofrecieron</label>
-                        <input id="diasReconocidos" name="GarantiaDias" type="number" min="1" max="3650" class="form-control mb-3" required />
+                        <input id="diasReconocidos" name="GarantiaDias" type="number" min="1" max="3650" class="form-control"
+                               required="@(por.Conceptos.All(c => c.GarantiaDias is null))" />
+                        <p class="form-text mb-3">@(por.Conceptos.Count > 1 ? "Solo si lo que reconoces no los tiene." : "SGAT no los tiene registrados.") No puede ser menos que el mínimo autorizado.</p>
+                    }
+                    else if (por.Conceptos.Count == 1)
+                    {
+                        <p class="mb-2">Plazo registrado: @por.Conceptos[0].GarantiaDias días</p>
                     }
                 }
-                <label for="sustento" class="form-label">En qué te basas</label>
-                <input id="sustento" name="Sustento" class="form-control" maxlength="255" required placeholder="Documento o registro que lo demuestra" />
-                <p class="form-text mb-3">Queda en la historia y el técnico también lo ve. No escribas precios.</p>
+                <label for="sustento" class="form-label">Motivo y comprobación</label>
+                <input id="sustento" name="Sustento" class="form-control" maxlength="255" required placeholder="Qué comprobaste para reconocerla" />
+                <p class="form-text mb-3">Queda en la historia con tu nombre y el técnico también lo ve. No escribas precios.</p>
                 <button class="btn btn-primary">Reconocer garantía</button>
             </form>
         }

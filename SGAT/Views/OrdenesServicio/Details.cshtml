@@ -224,6 +224,15 @@
                                   data-obligatorio-si-valor="@SGAT.Domain.Constants.EstadosServicioSistema.Cancelado"
                                   placeholder="Motivo del cambio de estado o nota para el historial..."></textarea>
                     </div>
+                    @if (Model.ExigeMotivoSinCobro)
+                    {
+                        <div class="col-12">
+                            <label for="MotivoSinCobro" class="form-label fw-semibold">Motivo para entregar sin cobro</label>
+                            <input name="MotivoSinCobro" id="MotivoSinCobro" maxlength="500" class="form-control" aria-describedby="ayudaSinCobro"
+                                   data-obligatorio-si-valor="@SGAT.Domain.Constants.EstadosServicioSistema.Entregado" />
+                            <small id="ayudaSinCobro" class="form-text">El costo es cero y hay algo con precio, o el técnico no registró qué servicio hizo. Queda registrado quién lo confirmó.</small>
+                        </div>
+                    }
                 </div>
 
                 <p class="text-muted small mt-3 mb-3">
@@ -277,6 +286,11 @@
                 </button>
             </form>
         </div>
+    }
+
+    @if (!esOrdenGarantia && Model.Estado != "CANCELADO" && (User.IsInRole("Administrador") || User.IsInRole("Gerente")))
+    {
+        <partial name="_Garantia" model="Model" />
     }
 
     @if (Model.Repuestos.Count > 0)

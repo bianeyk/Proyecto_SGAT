@@ -9,6 +9,7 @@
 <form method="get" class="row g-3 align-items-end mb-4">
     <div class="col-sm"><label for="cliente" class="form-label">Cliente</label><input id="cliente" class="form-control" name="idCliente" type="number" min="1" value="@Model.Filtro.IdCliente" /></div>
     <div class="col-sm"><label for="factura" class="form-label">Factura</label><input id="factura" class="form-control" name="idFactura" type="number" min="1" value="@Model.Filtro.IdFactura" /></div>
+    <div class="col-sm"><label for="orden" class="form-label">Orden</label><input id="orden" class="form-control" name="idOrden" type="number" min="1" value="@Model.Filtro.IdOrden" /></div>
     <div class="col-sm"><label for="producto" class="form-label">Producto</label><input id="producto" class="form-control" name="idProducto" type="number" min="1" value="@Model.Filtro.IdProducto" /></div>
     <div class="col-sm"><label for="serial" class="form-label">Serial</label><input id="serial" class="form-control" name="serial" maxlength="150" value="@Model.Filtro.Serial" /></div>
     <div class="col-sm-auto"><button class="btn btn-primary">Buscar</button></div>
@@ -22,7 +23,7 @@
             var g = fila.Cobertura;
             <tr>
                 <td><a asp-action="Details" asp-route-id="@g.IdGarantiaCliente">#@g.IdGarantiaCliente</a></td>
-                <td>@g.IdCliente / @g.IdFactura</td><td>@g.Descripcion</td><td>@(g.Serial ?? "—")</td>
+                <td>@g.IdCliente / @(g.IdFactura?.ToString() ?? "sin factura")</td><td>@g.Descripcion</td><td>@(g.Serial ?? "—")</td>
                 <td><span class="badge text-bg-secondary">@fila.Vigencia.Estado</span></td>
                 <td>@(fila.Vigencia.Vence?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
             </tr>

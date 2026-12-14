@@ -25,9 +25,29 @@ public sealed record RegistrarSolicitudSinGarantiaDto : RecepcionGarantiaDto
     [Range(1, int.MaxValue)] public int IdFacturaDetalle { get; init; }
 }
 
+// Una orden entregada, con factura o sin ella, que no tiene todas sus garantías.
+public sealed record RegistrarSolicitudDeOrdenDto : RecepcionGarantiaDto
+{
+    [Range(1, int.MaxValue)] public int IdOrden { get; init; }
+}
+
+// La operación no está en SGAT: el cliente la demuestra con un documento.
+public sealed record RegistrarSolicitudConSoporteDto : RecepcionGarantiaDto
+{
+    [Range(1, int.MaxValue)] public int IdCliente { get; init; }
+    [Required, EnumDataType(typeof(TipoSoporteGarantiaEnum))] public TipoSoporteGarantiaEnum? TipoSoporte { get; init; }
+    [Required, StringLength(100, MinimumLength = 3)] public string ReferenciaSoporte { get; init; } = string.Empty;
+}
+
 // La entrega y los días solo se piden si SGAT no los tiene.
 public sealed record ReconocerGarantiaDto : CambioVersionadoGarantiaDto
 {
+    // El repuesto que se reconoce. Null: el servicio general, o lo único que haya.
+    public int? IdLoteProducto { get; init; }
+    // Con un soporte externo, el Administrador la copia del documento que tiene a la vista.
+    [StringLength(100)] public string? ReferenciaSoporte { get; init; }
+    // Qué ampara el documento externo: "SERVICIO" o la condición del producto. De eso depende el plazo mínimo.
+    [StringLength(20)] public string? Ampara { get; init; }
     public DateTime? FechaEntrega { get; init; }
     [Range(1, 3650)] public int? GarantiaDias { get; init; }
     [Required, StringLength(255)] public string Sustento { get; init; } = string.Empty;
@@ -88,9 +108,13 @@ public sealed record SolicitudGarantiaDetalleDto
     public int? IdEquipo { get; init; }
     public int? IdOrdenServicio { get; init; }
     public string? CodigoOrden { get; init; }
-    public int IdFactura { get; init; }
-    public int IdFacturaDetalle { get; init; }
-    public string NumeroFactura { get; init; } = string.Empty;
+    public int? IdFactura { get; init; }
+    public int? IdFacturaDetalle { get; init; }
+    public string? NumeroFactura { get; init; }
+    public int? IdOrdenOrigen { get; init; }
+    public string? CodigoOrdenOrigen { get; init; }
+    public TipoSoporteGarantiaEnum? TipoSoporte { get; init; }
+    public string? ReferenciaSoporte { get; init; }
     public string TipoFacturado { get; init; } = string.Empty;
     public int? IdLoteProducto { get; init; }
     public string? Serial { get; init; }

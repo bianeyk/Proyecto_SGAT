@@ -1,52 +1,84 @@
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Domain.Entities;
+using SGAT.Domain.Enums;
 using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Application.Services.Garantias;
 
-// Una garantía por cada servicio facturado y una por cada repuesto entregado, con su unidad.
+// Al entregar una orden nacen una garantía general del servicio y una por cada repuesto, con factura o sin ella.
 // Los productos de la factura no van aquí: los cubre VentaUnidades cuando se entregan.
-public sealed class CoberturasOrden(IFacturaRepository facturas, IRepuestosOrdenRepository repuestos) : ICoberturasOrden
+public sealed class CoberturasOrden(
+    ICoberturasOrdenRepository ordenes, IFacturaRepository facturas, IRepuestosOrdenRepository repuestos,
+    IPoliticaGarantia politica) : ICoberturasOrden
 {
     private const string Servicio = "SERVICIO";
 
-    public async Task IniciarAsync(int idOrden, DateTime fechaEntrega, CancellationToken cancellationToken)
+    public async Task IniciarAsync(OrdenServicio orden, bool cubiertaPorGarantia, CancellationToken cancellationToken)
     {
-        var vigentes = await facturas.VigentesDeOrdenAsync(idOrden, cancellationToken);
-        if (vigentes.Count == 0) return;
-        if (vigentes.FirstOrDefault(f => f.GarantiaDias <= 0) is { } sinDias)
-            throw new InvalidOperationException(
-                $"La factura {sinDias.NumeroFactura} no tiene días de garantía. Defínelos en la factura antes de entregar.");
-        // Anular y volver a facturar no puede alargar ni acortar lo que el cliente ya recibió.
-        if (await facturas.DiasGarantiaAnuladaAsync(idOrden, cancellationToken) is int dias && vigentes.Any(f => f.GarantiaDias != dias))
-            throw new InvalidOperationException($"La orden ya se entregó con {dias} días de garantía. La factura nueva debe conservarlos.");
-        foreach (var factura in vigentes)
-            foreach (var detalle in factura.Detalles.Where(d => d.Tipo == Servicio && d.GarantiasCliente.All(g => g.NumeroUnidad is null)))
-                Agregar(factura, detalle, idOrden, fechaEntrega, numeroUnidad: 1);
-        await CubrirRepuestosAsync(vigentes, idOrden, fechaEntrega, cancellationToken);
-    }
+        var vigentes = await facturas.VigentesDeOrdenAsync(orden.IdOrdenServicio, cancellationToken);
+        var linea = Linea(vigentes)?.IdFacturaDetalle;
+        // Reparar por garantía no da al servicio un plazo nuevo (RF-GCL-16). Sus repuestos sí tienen el suyo.
+        if (cubiertaPorGarantia || orden.EstadoOrden == EstadoOrden.NoReparable) orden.GarantiaDias = null;
+        else if (orden.EstadoOrden == EstadoOrden.Finalizado) orden.GarantiaDias = politica.Predeterminado(null, orden.GarantiaDias ?? PlazoServicio(vigentes));
+        if (orden.GarantiaDias is int dias) Agregar(orden, dias, linea);
 
-    // El repuesto no tiene línea propia en la factura: se cobra dentro del servicio y se cuelga de él.
-    private async Task CubrirRepuestosAsync(
-        IReadOnlyList<Factura> vigentes, int idOrden, DateTime fechaEntrega, CancellationToken cancellationToken)
-    {
-        var entregados = await repuestos.EnEstadoAsync(idOrden, EstadoOrdenServicioProductoEnum.ENTREGADO, cancellationToken);
-        if (entregados.Count == 0) return;
-        var cubiertas = vigentes.SelectMany(f => f.Detalles).SelectMany(d => d.GarantiasCliente)
-            .Select(g => g.IdLoteProducto).ToHashSet();
-        var linea = vigentes[0].Detalles.OrderByDescending(d => d.Tipo == Servicio).ThenBy(d => d.IdFacturaDetalle).First();
+        var entregados = await EntregadosAsync(orden.IdOrdenServicio, cancellationToken);
+        var plazos = (await repuestos.PlazosAsync(entregados.Select(r => r.IdProducto).Distinct().ToList(), cancellationToken))
+            .ToDictionary(p => p.IdProducto);
         foreach (var repuesto in entregados)
-            if (cubiertas.Add(repuesto.IdLoteProducto))
-                Agregar(vigentes[0], linea, idOrden, fechaEntrega, idLoteProducto: repuesto.IdLoteProducto);
+        {
+            var plazo = plazos[repuesto.IdProducto];
+            // Los reservados antes de guardar el plazo lo toman ahora. Ninguno queda bajo el mínimo de su condición.
+            repuesto.GarantiaDias = politica.Predeterminado(plazo.Condicion, repuesto.GarantiaDias ?? plazo.GarantiaDias);
+            Agregar(orden, repuesto.GarantiaDias.Value, linea, repuesto.IdLoteProducto, plazo.Condicion);
+        }
     }
 
-    private static void Agregar(Factura factura, FacturaDetalle detalle, int idOrden, DateTime fechaEntrega,
-        int? numeroUnidad = null, int? idLoteProducto = null) =>
-        detalle.GarantiasCliente.Add(new GarantiaCliente
+    public async Task VincularFacturaAsync(int idOrden, CancellationToken cancellationToken)
+    {
+        var orden = await ordenes.ObtenerAsync(idOrden, cancellationToken);
+        var vigentes = await facturas.VigentesDeOrdenAsync(idOrden, cancellationToken);
+        if (orden?.FechaEntrega is null || Linea(vigentes) is not { } linea) return;
+        var garantias = await ordenes.OriginalesAsync(idOrden, cancellationToken);
+        if (garantias.Count == 0)
         {
-            IdFacturaDetalle = detalle.IdFacturaDetalle, IdOrdenServicioOrigen = idOrden, NumeroUnidad = numeroUnidad,
-            IdLoteProducto = idLoteProducto, FechaInicio = fechaEntrega, GarantiaDias = factura.GarantiaDias,
-            Estado = EstadoGarantiaEnum.ACTIVA
+            await RestablecerAsync(orden, linea.IdFacturaDetalle, cancellationToken);
+            return;
+        }
+        // Solo cambia la referencia: ni el inicio ni los días dependen de la factura.
+        var numero = 0;
+        foreach (var garantia in garantias.Where(g => vigentes.All(f => f.Detalles.All(d => d.IdFacturaDetalle != g.IdFacturaDetalle))))
+        {
+            garantia.IdFacturaDetalle = linea.IdFacturaDetalle;
+            if (garantia.NumeroUnidad.HasValue) garantia.NumeroUnidad = ++numero;
+        }
+    }
+
+    // Antes, anular la factura anulaba también las garantías. La nueva las devuelve con los mismos días y la misma fecha.
+    private async Task RestablecerAsync(OrdenServicio orden, int idLinea, CancellationToken cancellationToken)
+    {
+        if (await facturas.DiasGarantiaAnuladaAsync(orden.IdOrdenServicio, cancellationToken) is not int dias) return;
+        Agregar(orden, dias, idLinea);
+        foreach (var repuesto in await EntregadosAsync(orden.IdOrdenServicio, cancellationToken))
+            Agregar(orden, dias, idLinea, repuesto.IdLoteProducto);
+    }
+
+    private Task<IReadOnlyList<OrdenServicioDetalleProducto>> EntregadosAsync(int idOrden, CancellationToken cancellationToken) =>
+        repuestos.EnEstadoAsync(idOrden, EstadoOrdenServicioProductoEnum.ENTREGADO, cancellationToken);
+
+    // Una orden terminada antes de guardar su plazo conserva el de su factura, si es mayor.
+    private int PlazoServicio(IReadOnlyList<Factura> vigentes) =>
+        Math.Max(politica.Predeterminado(null, null), vigentes.Select(f => f.GarantiaDias).DefaultIfEmpty().Max());
+
+    private static FacturaDetalle? Linea(IReadOnlyList<Factura> vigentes) =>
+        vigentes.SelectMany(f => f.Detalles).OrderByDescending(d => d.Tipo == Servicio).ThenBy(d => d.IdFacturaDetalle).FirstOrDefault();
+
+    private void Agregar(OrdenServicio orden, int dias, int? idLinea,
+        int? idLoteProducto = null, CondicionProductoEnum? condicion = null) =>
+        ordenes.Agregar(new GarantiaCliente
+        {
+            IdFacturaDetalle = idLinea, IdOrdenServicioOrigen = orden.IdOrdenServicio, IdLoteProducto = idLoteProducto,
+            Condicion = condicion, FechaInicio = orden.FechaEntrega!.Value, GarantiaDias = dias, Estado = EstadoGarantiaEnum.ACTIVA
         });
 }

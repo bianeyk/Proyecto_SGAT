@@ -76,6 +76,7 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_OrdenServicio_Prioridad", "[Prioridad] IN ('BAJA','MEDIA','ALTA')");
+                t.HasCheckConstraint("CK_OrdenServicio_GarantiaDias", "[GarantiaDias] BETWEEN 1 AND 3650");
                 t.HasCheckConstraint("CK_OrdenServicio_TipoAtencion",
                     "[TipoAtencion] IN ('SERVICIO_NORMAL','GARANTIA_PRODUCTO','GARANTIA_SERVICIO')");
                 t.HasCheckConstraint("CK_OrdenServicio_Equipo",

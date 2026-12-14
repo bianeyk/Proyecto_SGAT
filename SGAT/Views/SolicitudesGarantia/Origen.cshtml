@@ -1,0 +1,78 @@
+@model SGAT.Web.ViewModels.Garantias.OrigenReclamacionViewModel
+@{ ViewData["Title"] = "Recibir una garantía"; }
+<a asp-action="Index" class="btn btn-outline-secondary mb-3">Volver a solicitudes</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<p class="text-body-secondary">Busca lo que el cliente reclama. Sirve la orden entregada, la factura, la venta con saldo o el serial. La deuda no impide recibirla.</p>
+<form method="get" role="search" class="row g-2 align-items-end mb-4">
+    <div class="col-md-6">
+        <label for="texto" class="form-label">Cliente, documento, factura, orden o serial</label>
+        <input id="texto" name="texto" type="search" class="form-control" minlength="3" maxlength="100" required value="@Model.Texto" />
+    </div>
+    <div class="col-auto"><button class="btn btn-primary">Buscar</button></div>
+</form>
+@if (Model.Resultado is { } r)
+{
+    @if (r.Garantias.Count + r.Ordenes.Count + r.Facturas.Count + r.Clientes.Count == 0)
+    {
+        <p class="alert alert-info">Nada coincide. Si el cliente no está registrado, <a asp-controller="Clientes" asp-action="Create">créalo primero</a>.</p>
+    }
+    @if (r.Garantias.Count > 0)
+    {
+        <h2 class="h5">Garantías registradas</h2>
+        <ul class="list-group mb-4">
+            @foreach (var g in r.Garantias)
+            {
+                <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+                    <span class="text-break">@g.Descripcion · @g.Serial</span>
+                    <a asp-controller="GarantiasClientes" asp-action="Details" asp-route-id="@g.IdGarantiaCliente">Abrir la garantía #@g.IdGarantiaCliente</a>
+                </li>
+            }
+        </ul>
+    }
+    @if (r.Ordenes.Count > 0)
+    {
+        <h2 class="h5">Órdenes entregadas</h2>
+        <ul class="list-group mb-4">
+            @foreach (var o in r.Ordenes)
+            {
+                <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+                    <span class="text-break">@o.Codigo · @o.Cliente · @o.Equipo · @(o.FechaEntrega?.ToString("dd/MM/yyyy") ?? "sin fecha de entrega")</span>
+                    <span class="d-flex gap-3">
+                        <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idOrden="@o.IdOrden" aria-label="Garantías de la orden @o.Codigo">Sus garantías</a>
+                        <a asp-action="SinGarantiaOrden" asp-route-id="@o.IdOrden" aria-label="Recibir la orden @o.Codigo sin garantía registrada">Sin garantía registrada</a>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+    @if (r.Facturas.Count > 0)
+    {
+        <h2 class="h5">Facturas y deudas</h2>
+        <ul class="list-group mb-4">
+            @foreach (var f in r.Facturas)
+            {
+                <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+                    <span class="text-break">@f.Numero · @f.Cliente · @f.Fecha.ToString("dd/MM/yyyy") @(f.Saldo > 0 ? $"· debe {f.Saldo.Pesos()}" : "· pagada")</span>
+                    <span class="d-flex gap-3">
+                        <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idFactura="@f.IdFactura" aria-label="Garantías de la factura @f.Numero">Sus garantías</a>
+                        <a asp-action="SinGarantia" asp-route-id="@f.IdFactura" aria-label="Recibir la factura @f.Numero sin garantía registrada">Sin garantía registrada</a>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+    @if (r.Clientes.Count > 0)
+    {
+        <h2 class="h5">La venta o el servicio no están en SGAT</h2>
+        <ul class="list-group mb-4">
+            @foreach (var c in r.Clientes)
+            {
+                <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+                    <span class="text-break">@c.Nombre · @c.Documento</span>
+                    <a asp-action="ConSoporte" asp-route-id="@c.IdCliente" aria-label="Recibir de @c.Nombre con un documento externo">Recibir con un documento externo</a>
+                </li>
+            }
+        </ul>
+    }
+}

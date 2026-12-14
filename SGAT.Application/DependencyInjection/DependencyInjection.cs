@@ -17,6 +17,7 @@ namespace SGAT.Application.DependencyInjection
             services.AddScoped<ICategoriaDispositivoService, CategoriaDispositivoService>();
             services.AddScoped<IProductoService, ProductoService>();
             services.AddScoped<IMarcaService, MarcaService>();
+            services.AddScoped<ICatalogoServiciosService, CatalogoServiciosService>();
             services.AddScoped<ICategoriaProductoService, CategoriaProductoService>();
             services.AddScoped<ITecnicoService, TecnicoService>();
             services.AddScoped<IOrdenServicioService, OrdenServicioService>();
@@ -27,6 +28,7 @@ namespace SGAT.Application.DependencyInjection
             services.AddScoped<ICompraService, Services.Inventario.CompraService>();
             services.AddScoped<IVentaUnidades, Services.Inventario.VentaUnidades>();
             services.AddScoped<ICoberturasOrden, CoberturasOrden>();
+            services.AddSingleton<IPoliticaGarantia, PoliticaGarantia>();
             services.AddScoped<IRepuestosOrden, Services.Inventario.RepuestosOrden>();
             services.AddScoped<IExistenciasService, Services.Inventario.ExistenciasService>();
             services.AddScoped<IUnidadesInventarioService, Services.Inventario.UnidadesInventarioService>();

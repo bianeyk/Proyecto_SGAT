@@ -16,7 +16,9 @@ public interface IGestionGarantiasService
 
     Task<int> RegistrarSolicitudAsync(RegistrarSolicitudGarantiaDto solicitud, CancellationToken cancellationToken = default);
     Task<int> RegistrarSolicitudSinGarantiaAsync(RegistrarSolicitudSinGarantiaDto solicitud, CancellationToken cancellationToken = default);
-    // Solo el Administrador: da a la reclamación la garantía que faltaba, con su sustento.
+    Task<int> RegistrarSolicitudDeOrdenAsync(RegistrarSolicitudDeOrdenDto solicitud, CancellationToken cancellationToken = default);
+    Task<int> RegistrarSolicitudConSoporteAsync(RegistrarSolicitudConSoporteDto solicitud, CancellationToken cancellationToken = default);
+    // Da a la reclamación la garantía que faltaba, con su sustento. Si la entrega no está en SGAT, solo el Administrador.
     Task ReconocerGarantiaAsync(int id, ReconocerGarantiaDto reconocimiento, CancellationToken cancellationToken = default);
     Task AsignarTecnicoAsync(int id, AsignarTecnicoGarantiaDto asignacion, CancellationToken cancellationToken = default);
     Task DecidirCoberturaAsync(int id, DecidirCoberturaGarantiaDto decision, CancellationToken cancellationToken = default);

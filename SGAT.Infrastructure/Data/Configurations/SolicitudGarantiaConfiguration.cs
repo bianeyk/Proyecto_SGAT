@@ -13,6 +13,8 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.Property(s => s.Codigo).HasMaxLength(40).IsUnicode(false).IsRequired();
             builder.Property(s => s.Estado).HasConversion<string>().HasMaxLength(15).IsUnicode(false);
             builder.Property(s => s.Decision).HasConversion<string>().HasMaxLength(10).IsUnicode(false);
+            builder.Property(s => s.TipoSoporte).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+            builder.Property(s => s.ReferenciaSoporte).HasMaxLength(100);
             builder.Property(s => s.FallaReportada).HasMaxLength(1000).IsRequired();
             builder.Property(s => s.EstadoFisico).HasMaxLength(500);
             builder.Property(s => s.Accesorios).HasMaxLength(500);
@@ -34,16 +36,23 @@ namespace SGAT.Infrastructure.Data.Configurations
             builder.HasIndex(s => s.IdGarantiaCliente);
             builder.HasIndex(s => s.IdGarantiaCliente, "UX_SolicitudesGarantia_CoberturaAbierta")
                 .IsUnique().HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NOT NULL");
-            // Y una sola abierta por línea facturada mientras no tenga garantía.
+            // Y una sola abierta por línea facturada o por orden mientras no tenga garantía.
             builder.HasIndex(s => s.IdFacturaDetalle);
             builder.HasIndex(s => s.IdFacturaDetalle, "UX_SolicitudesGarantia_LineaSinGarantia")
-                .IsUnique().HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NULL");
+                .IsUnique().HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NULL AND [IdFacturaDetalle] IS NOT NULL");
+            builder.HasIndex(s => s.IdOrdenServicioOrigen);
+            builder.HasIndex(s => s.IdOrdenServicioOrigen, "UX_SolicitudesGarantia_OrdenSinGarantia")
+                .IsUnique().HasFilter("[Estado] <> 'CERRADA' AND [IdGarantiaCliente] IS NULL AND [IdOrdenServicioOrigen] IS NOT NULL");
             builder.HasIndex(s => s.IdOrdenServicio).IsUnique()
                 .HasFilter("[IdOrdenServicio] IS NOT NULL");
             builder.HasIndex(s => new { s.IdTecnico, s.Estado });
 
             builder.HasOne(s => s.FacturaDetalle).WithMany()
                 .HasForeignKey(s => s.IdFacturaDetalle).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(s => s.Cliente).WithMany()
+                .HasForeignKey(s => s.IdCliente).OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(s => s.OrdenServicioOrigen).WithMany()
+                .HasForeignKey(s => s.IdOrdenServicioOrigen).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(s => s.GarantiaCliente).WithMany()
                 .HasForeignKey(s => s.IdGarantiaCliente).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(s => s.Equipo).WithMany()
@@ -65,6 +74,11 @@ namespace SGAT.Infrastructure.Data.Configurations
                     "[Estado] IN ('RECIBIDA','EN_EVALUACION','EN_GESTION','LISTA_ENTREGA','CERRADA')");
                 t.HasCheckConstraint("CK_SolicitudGarantia_Decision",
                     "[Decision] IN ('PENDIENTE','APROBADA','RECHAZADA')");
+                t.HasCheckConstraint("CK_SolicitudGarantia_Origen",
+                    "[IdGarantiaCliente] IS NOT NULL OR [IdFacturaDetalle] IS NOT NULL OR [IdOrdenServicioOrigen] IS NOT NULL " +
+                    "OR ([IdCliente] IS NOT NULL AND [TipoSoporte] IS NOT NULL AND [ReferenciaSoporte] IS NOT NULL)");
+                t.HasCheckConstraint("CK_SolicitudGarantia_TipoSoporte",
+                    "[TipoSoporte] IN ('FACTURA','COMPROBANTE_PAGO','ACTA_ENTREGA','CONTRATO','OTRO_DOCUMENTO')");
                 t.HasCheckConstraint("CK_SolicitudGarantia_AprobadaConGarantia",
                     "[Decision] <> 'APROBADA' OR [IdGarantiaCliente] IS NOT NULL");
                 t.HasCheckConstraint("CK_SolicitudGarantia_DatosDecision",

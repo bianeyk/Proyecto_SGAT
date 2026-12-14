@@ -12,7 +12,7 @@ namespace SGAT.Application.Services.Inventario;
 
 public sealed class RepuestosOrden(
     IRepuestosOrdenRepository repuestos, IInventarioRepository inventario,
-    IEscritorInventario escritor, IAppLockManager bloqueos) : IRepuestosOrden
+    IEscritorInventario escritor, IAppLockManager bloqueos, IPoliticaGarantia politica) : IRepuestosOrden
 {
     private const int MaximoResultados = 20;
     private const int MaximoTermino = 100;
@@ -59,10 +59,12 @@ public sealed class RepuestosOrden(
         var disponibles = await inventario.DisponiblesAsync(dto.IdProducto, cancellationToken);
         var unidad = disponibles.FirstOrDefault(d => dto.IdUnidad is null || d.IdLoteProducto == dto.IdUnidad)
             ?? throw new InvalidOperationException("Ese repuesto ya no está disponible. Búscalo de nuevo.");
+        var plazo = (await repuestos.PlazosAsync([dto.IdProducto], cancellationToken)).Single();
         var repuesto = new OrdenServicioDetalleProducto
         {
             IdOrdenServicio = orden.IdOrdenServicio, IdProducto = dto.IdProducto, IdLoteProducto = unidad.IdLoteProducto,
-            Cantidad = 1, PrecioUnitario = await repuestos.PrecioAsync(dto.IdProducto, cancellationToken)
+            Cantidad = 1, PrecioUnitario = await repuestos.PrecioAsync(dto.IdProducto, cancellationToken),
+            GarantiaDias = politica.Predeterminado(plazo.Condicion, plazo.GarantiaDias)
         };
         repuestos.Agregar(repuesto);
         await MoverAsync(OperacionInventario.Reservar, [repuesto], orden, usuario,
@@ -114,6 +116,25 @@ public sealed class RepuestosOrden(
         return motivo.Length <= MaximoMotivo
             ? motivo
             : throw new ArgumentException($"El motivo no puede superar {MaximoMotivo} caracteres.");
+    }
+
+    public async Task<IReadOnlyList<string>> AjustarGarantiasAsync(
+        int idOrden, IReadOnlyList<PlazoRepuestoDto> plazos, CancellationToken cancellationToken)
+    {
+        var cambios = new List<string>();
+        if (plazos.Count == 0) return cambios;
+        var consultados = (await repuestos.ConsultarAsync(idOrden, cancellationToken)).Where(r => r.Estado is
+            EstadoOrdenServicioProductoEnum.RESERVADO or EstadoOrdenServicioProductoEnum.INSTALADO).ToDictionary(r => r.Id);
+        foreach (var plazo in plazos)
+        {
+            if (!consultados.TryGetValue(plazo.IdRepuesto, out var actual))
+                throw new InvalidOperationException("Un repuesto de la orden cambió. Recarga la página.");
+            if (actual.GarantiaDias == plazo.Dias) continue;
+            politica.Exigir(plazo.Dias, actual.Condicion);
+            (await repuestos.ObtenerAsync(idOrden, plazo.IdRepuesto, cancellationToken))!.GarantiaDias = plazo.Dias;
+            cambios.Add($"{actual.Producto} ({actual.Serial}): de {actual.GarantiaDias?.ToString() ?? "sin plazo"} a {plazo.Dias} días.");
+        }
+        return cambios;
     }
 
     public async Task ExigirSinReservasAsync(int idOrden, CancellationToken cancellationToken)

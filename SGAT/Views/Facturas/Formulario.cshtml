@@ -1,5 +1,6 @@
 @model SGAT.Web.ViewModels.Factura.FacturaFormularioViewModel
-@{ ViewData["Title"] = Model.IdFactura == 0 ? "Crear factura" : "Editar factura"; var editar = Model.IdFactura != 0; }
+@inject SGAT.Application.Interfaces.Services.IPoliticaGarantia Plazos
+@{ Model.GarantiaDias ??= Plazos.Sugerido(null); ViewData["Title"] = Model.IdFactura == 0 ? "Crear factura" : "Editar factura"; var editar = Model.IdFactura != 0; }
 <div class="container py-4">
     <h1>@ViewData["Title"]</h1>
     <form asp-action="@(editar ? "Edit" : "Create")" asp-route-id="@Model.IdFactura" method="post">
@@ -38,7 +39,8 @@
             <div class="col-md-3"><label asp-for="FechaFactura" class="form-label">Fecha de factura</label><input asp-for="FechaFactura" class="form-control" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" /><span asp-validation-for="FechaFactura" class="text-danger"></span></div>
             <div class="col-md-2"><label asp-for="MetodoPago" class="form-label">Medio de pago local</label>
                 <select asp-for="MetodoPago" class="form-select"><option>EFECTIVO</option><option>TRANSFERENCIA</option><option>TARJETA</option><option>OTRO</option></select></div>
-            <div class="col-md-3"><label asp-for="GarantiaDias" class="form-label">Garantía (días)</label><input asp-for="GarantiaDias" class="form-control" aria-describedby="ayudaGarantia" /><small id="ayudaGarantia" class="form-text">Obligatoria. Cubre cada producto, servicio y repuesto desde su entrega.</small><span asp-validation-for="GarantiaDias" class="text-danger"></span></div>
+            <div class="col-md-4" id="garantiaServicios"><label asp-for="GarantiaDias" class="form-label">Garantía de los servicios (días)</label><input asp-for="GarantiaDias" class="form-control" min="@Plazos.Minimo(null)" aria-describedby="ayudaGarantia" /><small id="ayudaGarantia" class="form-text">Mínimo autorizado: @Plazos.Minimo(null). Cada producto lleva la suya en el detalle.</small><span asp-validation-for="GarantiaDias" class="text-danger"></span></div>
+            <p class="col-md-4 small text-muted mb-0 align-self-end d-none" id="garantiaOrden">La garantía del servicio está en la orden. La factura solo la muestra.</p>
         </div>
         <hr /><h4>Detalle</h4>
         <p class="small text-muted">Un producto sale del inventario y se elige del catálogo. Lo que no esté en el catálogo se cobra como servicio.</p>
@@ -51,7 +53,7 @@
                         <option value="">Elige el producto</option>
                         @foreach (var p in Model.Productos)
                         {
-                            <option value="@p.IdProducto" data-nombre="@p.Nombre"
+                            <option value="@p.IdProducto" data-nombre="@p.Nombre" data-garantia="@Plazos.Predeterminado(p.Condicion, p.GarantiaDias)" data-garantia-minima="@Plazos.Minimo(p.Condicion)"
                                     data-precio="@((p.PrecioDescuento ?? p.PrecioVenta).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))" selected="@(p.IdProducto == Model.Detalles[i].IdProducto)">@p.Nombre</option>
                         }
                     </select>
@@ -65,6 +67,10 @@
                         <select name="Detalles[@i].Unidades" multiple size="4" class="form-select form-select-sm"></select>
                     </label>
                     <span class="small text-muted" data-disponibles></span>
+                    <label class="form-label small d-block">Garantía (días)
+                        <input name="Detalles[@i].GarantiaDias" value="@Model.Detalles[i].GarantiaDias" type="number" max="3650" class="form-control form-control-sm" />
+                        <span class="text-muted" data-ayuda-garantia></span>
+                    </label>
                 </div>
                 <input type="hidden" name="Detalles[@i].CodigoUnidadMedida" value="@Model.Detalles[i].CodigoUnidadMedida" />
                 <input type="hidden" name="Detalles[@i].CodigoEstandar" value="@Model.Detalles[i].CodigoEstandar" />
@@ -81,7 +87,8 @@
         </div>
         <div class="row g-3 mt-2">
             <div class="col-md-3"><label asp-for="AbonoInicial" class="form-label">Abono inicial</label><input asp-for="AbonoInicial" class="form-control" type="number" min="0" step=".01" /></div>
-            <div class="col-md-9"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control"></textarea></div>
+            <div class="col-md-3"><label asp-for="FechaVencimiento" class="form-label"></label><input asp-for="FechaVencimiento" type="date" class="form-control" aria-describedby="ayudaVencimiento" /><small id="ayudaVencimiento" class="form-text">Si el cliente queda debiendo. No cambia su garantía.</small></div>
+            <div class="col-md-6"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control"></textarea></div>
         </div>
         <hr />
         <div class="form-check form-switch mb-3"><input asp-for="FacturaElectronica" class="form-check-input" /><label asp-for="FacturaElectronica" class="form-check-label">¿Desea factura electrónica DIAN?</label></div>
@@ -120,7 +127,7 @@
                 <div class="col-md-3"><label asp-for="ResponsabilidadesCliente">Responsabilidades</label><input asp-for="ResponsabilidadesCliente" class="form-control" /></div>
             <div class="col-md-3"><label asp-for="FormaPagoFactus">Forma pago</label><select asp-for="FormaPagoFactus" class="form-select"><option value="1">Contado</option><option value="2">Crédito</option></select></div>
                 <div class="col-md-3"><label asp-for="MetodoPagoFactus">Código método Factus</label><input asp-for="MetodoPagoFactus" class="form-control" /></div>
-                <div class="col-md-3"><label asp-for="FechaVencimiento">Vencimiento si crédito</label><input asp-for="FechaVencimiento" type="date" class="form-control" /></div>
+                <p class="col-md-3 small text-muted">A crédito se envía el vencimiento del saldo que indicas en la factura.</p>
             </div>
             <hr /><small class="text-muted">Los códigos tributarios de Factus se aplican al documento electrónico. La factura normal de SGAT no liquida IVA.</small>
               </div>

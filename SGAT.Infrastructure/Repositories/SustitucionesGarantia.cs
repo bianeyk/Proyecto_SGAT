@@ -24,7 +24,7 @@ internal static class SustitucionesGarantia
             {
                 Garantia = g, Unidad = g.GarantiaClienteAnterior!.IdLoteProducto
                     ?? (g.GarantiaClienteAnterior.IdGarantiaClienteAnterior == null
-                        ? g.GarantiaClienteAnterior.FacturaDetalle.IdLoteProducto : null)
+                        ? g.GarantiaClienteAnterior.FacturaDetalle!.IdLoteProducto : null)
             })
             .Select(x => new SustitucionGarantiaDto
             {

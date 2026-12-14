@@ -56,6 +56,10 @@ namespace SGAT.Web.ViewModels.Producto
         [Display(Name = "Stock mínimo")]
         public int StockMinimo { get; set; }
 
+        [Range(1, 3650, ErrorMessage = "La garantía debe estar entre {1} y {2} días.")]
+        [Display(Name = "Garantía (días)")]
+        public int? GarantiaDias { get; set; }
+
         [Display(Name = "Activo")]
         public bool Activo { get; set; } = true;
 

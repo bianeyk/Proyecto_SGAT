@@ -90,7 +90,8 @@ public sealed class FacturasController(IFacturaService facturas, IFactusService?
         var vm = new FacturaFormularioViewModel
         {
             // Lo abonado al crearla no queda como pago: se propone de nuevo para no perderlo.
-            AbonoInicial = factura.Total - factura.SaldoPendiente, GarantiaDias = factura.GarantiaDias,
+            AbonoInicial = factura.Total - factura.SaldoPendiente, GarantiaDias = factura.GarantiaDias > 0 ? factura.GarantiaDias : null,
+            FechaVencimiento = factura.FechaVencimiento?.ToString("yyyy-MM-dd"),
             IdFactura = id, IdCliente = factura.IdCliente, IdOrdenServicio = factura.IdOrdenServicio, MetodoPago = factura.MetodoPago,
             FechaFactura = factura.FechaFactura,
             Observaciones = factura.Observaciones, FacturaElectronica = factura.FacturaElectronicaEstado is not null,

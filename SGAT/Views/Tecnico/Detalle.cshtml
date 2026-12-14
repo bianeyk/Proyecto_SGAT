@@ -732,6 +732,7 @@
             </div>
 
             @{ ViewData["RepuestosEditables"] = puedeRegistrarDiagnostico && !esGarantia; }
+            <partial name="_Servicios" model="Model" />
             <partial name="_Repuestos" model="Model" />
 
             @if (User.IsInRole(SGAT.Domain.Constants.RolesSistema.Tecnico)

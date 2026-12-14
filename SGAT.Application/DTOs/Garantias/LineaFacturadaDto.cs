@@ -1,3 +1,5 @@
+using SGAT.SGAT.Domain.Enums;
+
 namespace SGAT.Application.DTOs.Garantias;
 
 // Una línea de factura vista desde Garantías: qué se sabe de ella y si se puede reclamar sin garantía registrada.
@@ -13,6 +15,7 @@ public sealed record LineaFacturadaDto
     public string Descripcion { get; init; } = string.Empty;
     public int Cantidad { get; init; }
     public int GarantiaDias { get; init; }
+    public CondicionProductoEnum? Condicion { get; init; }
     public int? IdLoteProducto { get; init; }
     public string? Serial { get; init; }
     public bool UnidadSinEntregar { get; init; }
@@ -30,6 +33,9 @@ public sealed record LineaFacturadaDto
 
     // Un producto puede haberse entregado antes que el equipo de su orden.
     public DateTime? FechaEntrega => FechaVenta ?? FechaEntregaOrden;
+
+    // La de un servicio con orden es la general de esa orden.
+    public bool EsServicioDeOrden => Tipo == "SERVICIO" && IdOrden.HasValue;
 
     // Cada unidad de un producto tiene su garantía. Un servicio tiene una sola.
     public bool ConGarantia => Garantias >= (Tipo == "PRODUCTO" ? Cantidad : 1);

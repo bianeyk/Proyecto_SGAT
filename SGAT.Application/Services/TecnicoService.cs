@@ -33,6 +33,8 @@ namespace SGAT.Application.Services
         private readonly ITransactionManager _transacciones;
         private readonly IAppLockManager _bloqueos;
         private readonly IRepuestosOrden _repuestos;
+        private readonly IServicioRepository _servicios;
+        private readonly IPoliticaGarantia _politica;
         private readonly ILogger<TecnicoService> _logger;
 
         public TecnicoService(
@@ -41,6 +43,8 @@ namespace SGAT.Application.Services
             ITransactionManager transacciones,
             IAppLockManager bloqueos,
             IRepuestosOrden repuestos,
+            IServicioRepository servicios,
+            IPoliticaGarantia politica,
             ILogger<TecnicoService> logger)
         {
             _tecnicoRepo = tecnicoRepo;
@@ -48,6 +52,8 @@ namespace SGAT.Application.Services
             _transacciones = transacciones;
             _bloqueos = bloqueos;
             _repuestos = repuestos;
+            _servicios = servicios;
+            _politica = politica;
             _logger = logger;
         }
 
@@ -115,7 +121,7 @@ namespace SGAT.Application.Services
             }
 
             var cliente = orden.GarantiaCliente?
-                .FacturaDetalle.Factura.Cliente
+                .FacturaDetalle?.Factura.Cliente
                 ?? orden.Equipo?.Cliente;
 
             var producto = EsGarantiaSinEquipo(orden)
@@ -198,6 +204,13 @@ namespace SGAT.Application.Services
 
                 Repuestos = await _repuestos.ConsultarAsync(
                     id, cancellationToken),
+
+                GarantiaDias = orden.GarantiaDias,
+                Servicios = await _servicios.DeOrdenAsync(
+                    id, cancellationToken),
+                ServiciosDisponibles = !EsGarantia(orden) && EsOrdenEditable(orden)
+                    ? await _servicios.ActivosAsync(cancellationToken)
+                    : [],
 
                 DiagnosticoActual =
                     MapearDiagnostico(orden.DiagnosticoTecnico),
@@ -566,6 +579,11 @@ namespace SGAT.Application.Services
                     dto.CostoFinal;
             }
 
+            await FijarPlazoGarantiaAsync(
+                orden,
+                dto.Resultado,
+                cancellationToken);
+
             await AplicarProgresoAsync(
                 orden,
                 dto.Resultado,
@@ -781,8 +799,8 @@ namespace SGAT.Application.Services
 
             return garantia.LoteProducto?.Producto
                 ?? (garantia.IdGarantiaClienteAnterior is null
-                    ? garantia.FacturaDetalle.LoteProducto?.Producto
-                        ?? garantia.FacturaDetalle.Producto
+                    ? garantia.FacturaDetalle?.LoteProducto?.Producto
+                        ?? garantia.FacturaDetalle?.Producto
                     : null);
         }
 

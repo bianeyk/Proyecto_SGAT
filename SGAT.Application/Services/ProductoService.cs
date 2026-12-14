@@ -23,8 +23,11 @@ namespace SGAT.Application.Services
         private static readonly Regex DescripcionValida =
             new(@"^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ\s\-.,()/&'+]+$", RegexOptions.Compiled);
 
-        public ProductoService(IProductoRepository productoRepo)
+        private readonly IPoliticaGarantia _politica;
+
+        public ProductoService(IProductoRepository productoRepo, IPoliticaGarantia politica)
         {
+            _politica = politica;
             _productoRepo = productoRepo;
         }
 
@@ -89,6 +92,7 @@ namespace SGAT.Application.Services
                 PrecioVenta = dto.PrecioVenta,
                 PrecioDescuento = dto.PrecioDescuento,
                 StockMinimo = dto.StockMinimo,
+                GarantiaDias = dto.GarantiaDias,
                 Activo = dto.Activo
             };
 
@@ -131,6 +135,7 @@ namespace SGAT.Application.Services
             producto.PrecioVenta = dto.PrecioVenta;
             producto.PrecioDescuento = dto.PrecioDescuento;
             producto.StockMinimo = dto.StockMinimo;
+            producto.GarantiaDias = dto.GarantiaDias;
             producto.Activo = dto.Activo;
 
             // Ya está rastreado: solo se guarda lo que cambió. Update escribiría también las existencias.
@@ -157,7 +162,7 @@ namespace SGAT.Application.Services
             return await _productoRepo.SaveChangesAsync();
         }
 
-        private static void Validar(CrearProductoDto dto)
+        private void Validar(CrearProductoDto dto)
         {
             if (dto.IdCategoriaProducto <= 0)
                 throw new ArgumentException("Selecciona una categoría válida.");
@@ -217,7 +222,8 @@ namespace SGAT.Application.Services
             if (dto.StockMinimo < 0)
                 throw new ArgumentException("El stock mínimo no puede ser negativo.");
 
-            ParseCondicion(dto.Condicion);
+            var condicion = ParseCondicion(dto.Condicion);
+            if (dto.GarantiaDias is int dias) _politica.Exigir(dias, condicion);
         }
 
         private async Task ValidarCatalogosAsync(CrearProductoDto dto)
@@ -261,6 +267,7 @@ namespace SGAT.Application.Services
             PrecioDescuento = p.PrecioDescuento,
             StockActual = p.StockActual,
             StockMinimo = p.StockMinimo,
+            GarantiaDias = p.GarantiaDias,
             StockReservado = p.StockReservado,
             Activo = p.Activo,
             CreatedAt = p.CreatedAt

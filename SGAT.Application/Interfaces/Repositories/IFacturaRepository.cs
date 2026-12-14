@@ -1,4 +1,5 @@
-﻿using SGAT.Domain.Entities;
+﻿using SGAT.Application.DTOs.Garantias;
+using SGAT.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -14,6 +15,7 @@ namespace SGAT.Application.Interfaces.Repositories
         Task<int> GarantiaDiasGuardadaAsync(int id, CancellationToken cancellationToken);
         // El plazo con que se entregó la orden, si la factura que lo fijó se anuló.
         Task<int?> DiasGarantiaAnuladaAsync(int idOrden, CancellationToken cancellationToken);
+        Task<IReadOnlyList<PlazoProductoDto>> PlazosAsync(IReadOnlyCollection<int> productos, CancellationToken cancellationToken);
         Task<bool> TieneReclamacionesAsync(int id, CancellationToken cancellationToken);
         Task<IEnumerable<Factura>> GetByClienteAsync(int idCliente);
         Task<IEnumerable<Factura>> GetPendientesAsync();

@@ -2,14 +2,18 @@ using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Domain.Entities
 {
-    // Reclamación de algo facturado, con su diagnóstico incluido.
+    // Reclamación del cliente, con su diagnóstico incluido. Puede no tener factura.
     public class SolicitudGarantia
     {
         public int IdSolicitudGarantia { get; set; }
         public string Codigo { get; set; } = string.Empty;
 
-        public int IdFacturaDetalle { get; set; }
+        public int? IdCliente { get; set; } // null en las anteriores: se lee de su factura
         public int? IdGarantiaCliente { get; set; } // null: se recibió sin garantía registrada
+        public int? IdFacturaDetalle { get; set; }
+        public int? IdOrdenServicioOrigen { get; set; } // la orden entregada que se reclama
+        public TipoSoporteGarantiaEnum? TipoSoporte { get; set; } // cuando la operación no está en SGAT
+        public string? ReferenciaSoporte { get; set; }
         public int? IdEquipo { get; set; } // null en venta directa
         public int? IdOrdenServicio { get; set; } // solo si la intervención necesita una orden real
 
@@ -52,7 +56,9 @@ namespace SGAT.Domain.Entities
         public byte[] Version { get; set; } = [];
 
         // Navegacion
-        public FacturaDetalle FacturaDetalle { get; set; } = null!;
+        public Cliente? Cliente { get; set; }
+        public FacturaDetalle? FacturaDetalle { get; set; }
+        public OrdenServicio? OrdenServicioOrigen { get; set; }
         public GarantiaCliente? GarantiaCliente { get; set; }
         public Equipo? Equipo { get; set; }
         public OrdenServicio? OrdenServicio { get; set; }

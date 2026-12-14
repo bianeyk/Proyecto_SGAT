@@ -1,0 +1,34 @@
+@using SGAT.Application.Services.Garantias
+@using SGAT.SGAT.Domain.Enums
+@model SGAT.Application.DTOs.Garantias.ClienteReclamanteDto
+@{ ViewData["Title"] = "Recibir con un documento externo"; }
+<a asp-action="Origen" asp-route-texto="@Model.Nombre" class="btn btn-outline-secondary mb-3">Volver a la búsqueda</a>
+<h1 class="h3">@ViewData["Title"]</h1>
+<partial name="_GarantiasMensajes" />
+<p>Cliente: @Model.Nombre</p>
+<p class="text-body-secondary">Úsalo solo si la venta o el servicio no están en SGAT. Pide el documento original. La garantía la reconoce el Administrador, que vuelve a comprobar su referencia. SGAT no guarda una copia: consérvala.</p>
+<form asp-action="RecibirConSoporte" asp-route-id="" method="post" class="card card-body">
+    <input name="Operacion" type="hidden" value="@Guid.NewGuid()" />
+    <input name="IdCliente" type="hidden" value="@Model.IdCliente" />
+    <label for="tipoSoporte" class="form-label">Documento que presenta</label>
+    <select id="tipoSoporte" name="TipoSoporte" class="form-select mb-3" required>
+        <option value="">Selecciona</option>
+        @foreach (var tipo in Enum.GetValues<TipoSoporteGarantiaEnum>())
+        {
+            <option value="@tipo">@tipo.Texto()</option>
+        }
+    </select>
+    <label for="referencia" class="form-label">Número o referencia del documento</label>
+    <input id="referencia" name="ReferenciaSoporte" class="form-control" minlength="3" maxlength="100" required />
+    <p class="form-text mb-3">Escríbela como aparece. Si el documento cubre varios artículos, agrega el ítem.</p>
+    <label for="equipo" class="form-label">Equipo que se recibe</label>
+    <select id="equipo" name="IdEquipo" class="form-select">
+        <option value="">Ninguno: se recibe el producto suelto</option>
+        @foreach (var equipo in Model.Equipos)
+        {
+            <option value="@equipo.IdEquipo">@equipo.Nombre</option>
+        }
+    </select>
+    <p class="form-text mb-3">Si es un producto suelto, describe en la falla cuál es y su serial.</p>
+    <partial name="_CamposRecepcion" model='""' />
+</form>

@@ -10,6 +10,8 @@ using SGAT.Infrastructure.Settings;
 using SGAT.Application.Interfaces.Transactions;
 using SGAT.Infrastructure.Data.Transactions;
 
+using SGAT.Application.Services.Garantias;
+
 namespace SGAT.Infrastructure.DependencyInjection
 {
     public static class ServiceCollectionExtensions
@@ -36,6 +38,11 @@ namespace SGAT.Infrastructure.DependencyInjection
                     "La opción de seguridad SMTP no es válida.")
                 .ValidateOnStart();
 
+            // Plazos de garantía autorizados por el negocio (garantias.json).
+            services.AddOptions<PlazosGarantiaOptions>().Bind(configuration.GetSection(PlazosGarantiaOptions.Seccion))
+                .Validate(plazos => plazos.EsValida(), "Los plazos de garantías no son válidos: revisa la sección Garantias.")
+                .ValidateOnStart();
+
             // Servicio de envío de correos.
             services.AddScoped<IEmailService, EmailService>();
             services.AddSingleton<FactusTokenCache>();
@@ -49,6 +56,7 @@ namespace SGAT.Infrastructure.DependencyInjection
             services.AddScoped<ICategoriaDispositivoRepository, CategoriaDispositivoRepository>();
             services.AddScoped<IProductoRepository, ProductoRepository>();
             services.AddScoped<IMarcaRepository, MarcaRepository>();
+            services.AddScoped<IServicioRepository, ServicioRepository>();
             services.AddScoped<IUsuarioRepository, UsuarioRepository>();
             services.AddScoped<ICategoriaProductoRepository, CategoriaProductoRepository>();
             services.AddScoped<IOrdenServicioRepository, OrdenServicioRepository>();
@@ -59,6 +67,7 @@ namespace SGAT.Infrastructure.DependencyInjection
             services.AddScoped<ICompraRepository, CompraRepository>();
             services.AddScoped<IExistenciasRepository, ExistenciasRepository>();
             services.AddScoped<IRepuestosOrdenRepository, RepuestosOrdenRepository>();
+            services.AddScoped<ICoberturasOrdenRepository, CoberturasOrdenRepository>();
             services.AddScoped<ITecnicoRepository, TecnicoRepository>();
             services.AddScoped<IProveedorRepository, ProveedorRepository>();
             services.AddScoped<IGarantiasRepository, GarantiasRepository>();

@@ -1,3 +1,4 @@
+@using SGAT.Application.Services.Garantias
 @model SGAT.Application.DTOs.Garantias.SolicitudGarantiaDetalleDto
 @{
     var r = Model.Resumen;
@@ -12,7 +13,18 @@
     <dt class="col-4">Código</dt><dd class="col-8">@r.Codigo</dd>
     <dt class="col-4">Fecha de recepción</dt><dd class="col-8">@r.FechaRecepcion.ToString("dd/MM/yyyy HH:mm")</dd>
     <dt class="col-4">Cliente</dt><dd class="col-8">@r.Cliente</dd>
-    <dt class="col-4">Factura</dt><dd class="col-8">@Model.NumeroFactura</dd>
+    @if (Model.NumeroFactura is not null)
+    {
+        <dt class="col-4">Factura</dt><dd class="col-8">@Model.NumeroFactura</dd>
+    }
+    @if (Model.CodigoOrdenOrigen is not null)
+    {
+        <dt class="col-4">Orden</dt><dd class="col-8">@Model.CodigoOrdenOrigen</dd>
+    }
+    @if (Model.TipoSoporte is { } soporte)
+    {
+        <dt class="col-4">@soporte.Texto()</dt><dd class="col-8 text-break">@Model.ReferenciaSoporte</dd>
+    }
     <dt class="col-4">Producto o servicio</dt><dd class="col-8">@r.Concepto @(Model.Serial is null ? "" : $"· Serial {Model.Serial}")</dd>
     @if (r.Equipo is not null)
     {

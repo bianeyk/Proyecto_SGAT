@@ -18,7 +18,7 @@ public sealed partial class GestionGarantiasService(
     IGarantiasRepository consultas, ICambiosGarantiasRepository cambios,
     IInventarioGarantiasRepository inventario, ITransactionManager transacciones,
     IAppLockManager bloqueos, IGarantiasContexto contexto,
-    IEscritorInventario escritor,
+    IEscritorInventario escritor, IPoliticaGarantia politica,
     ILogger<GestionGarantiasService> logger) : IGestionGarantiasService
 {
     private static readonly TimeZoneInfo ZonaColombia = TimeZoneInfo.FindSystemTimeZoneById("SA Pacific Standard Time");

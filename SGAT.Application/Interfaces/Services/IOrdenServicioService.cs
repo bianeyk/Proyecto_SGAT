@@ -19,6 +19,7 @@ namespace SGAT.Application.Interfaces.Services
         Task<IEnumerable<OrdenServicioDto>> GetByTecnicoAsync(string idUsuario);
         Task<OrdenServicioDto> CrearAsync(CrearOrdenServicioDto dto, string idUsuarioCrea);
         Task<bool> CambiarEstadoAsync(int id, CambiarEstadoDto dto, string idUsuario);
+        Task DefinirGarantiaAsync(int id, DefinirGarantiaOrdenDto dto, string idUsuario);
         Task CerrarAsync(int id, string version, string idUsuario);
         Task ReasignarTecnicoAsync(int id, ReasignarTecnicoDto dto, string idUsuario);
         Task<IReadOnlyList<OpcionTecnicoDto>> TecnicosAsync(CancellationToken cancellationToken = default);

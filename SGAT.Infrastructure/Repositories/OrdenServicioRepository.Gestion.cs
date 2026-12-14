@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SGAT.Application.DTOs.OrdenServicio;
 using SGAT.Application.DTOs.Paginacion;
 using SGAT.Domain.Entities;
+using SGAT.Domain.Enums;
 using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Infrastructure.Repositories;
@@ -20,16 +21,16 @@ public partial class OrdenServicioRepository
         Codigo = o.Codigo,
         Cliente = o.Equipo != null
             ? o.Equipo.Cliente.Nombre
-            : o.GarantiaCliente == null ? "Cliente no disponible" : o.GarantiaCliente.FacturaDetalle.Factura.Cliente.Nombre,
+            : o.GarantiaCliente == null ? "Cliente no disponible" : o.GarantiaCliente.FacturaDetalle!.Factura.Cliente.Nombre,
         Equipo = o.Equipo != null
             ? o.Equipo.Marca.Nombre + " " + o.Equipo.Modelo + " / " + o.Equipo.Serial
-            : o.GarantiaCliente == null ? "Garantía de producto" : o.GarantiaCliente.FacturaDetalle.Descripcion,
+            : o.GarantiaCliente == null ? "Garantía de producto" : o.GarantiaCliente.FacturaDetalle!.Descripcion,
         Estado = o.EstadoServicio.Nombre,
         Prioridad = o.Prioridad.ToString(),
         CostoTotal = o.CostoTotal, Abono = o.Abono, FechaIngreso = o.FechaIngreso,
         FechaPrometida = o.FechaPrometida, FechaCierre = o.FechaCierre, FechaEntrega = o.FechaEntrega,
         FechaCierreAdministrativo = o.FechaCierreAdministrativo,
-        Diagnostico = o.Diagnostico, Observaciones = o.Observaciones,
+        GarantiaDias = o.GarantiaDias, Diagnostico = o.Diagnostico, Observaciones = o.Observaciones,
         TecnicoAsignado = o.DiagnosticoTecnico == null ? "" : o.DiagnosticoTecnico.Tecnico.NombreCompleto,
         IdTecnico = o.DiagnosticoTecnico == null ? null : o.DiagnosticoTecnico.TecnicoId,
         Version = Convert.ToBase64String(o.Version)
@@ -133,8 +134,17 @@ public partial class OrdenServicioRepository
         return new(reservas, garantia, facturas);
     }
 
+    public Task<bool> TieneCobrablesAsync(int id, CancellationToken cancellationToken) =>
+        _dbSet.AnyAsync(o => o.IdOrdenServicio == id && (o.Detalles.Any(d => d.Servicio.PrecioBase > 0)
+            || (o.EstadoOrden == EstadoOrden.Finalizado && !o.Detalles.Any())
+            || o.DetallesProducto.Any(p => p.PrecioUnitario > 0 && p.Estado == EstadoOrdenServicioProductoEnum.INSTALADO)), cancellationToken);
+
     public Task<bool> TieneRegistroTallerAsync(int id, string evento, CancellationToken cancellationToken) =>
         _context.Auditorias.AsNoTracking().DelTaller(id, evento).AnyAsync(cancellationToken);
+
+    public Task<string?> UltimoRegistroTallerAsync(int id, string evento, CancellationToken cancellationToken) =>
+        _context.Auditorias.AsNoTracking().DelTaller(id, evento).OrderByDescending(a => a.IdAuditoria)
+            .Select(a => a.ValoresNuevos).FirstOrDefaultAsync(cancellationToken);
 
     public Task<bool> EsAtencionVigenteAsync(OrdenServicio orden, CancellationToken cancellationToken) =>
         _dbSet.EsVigenteAsync(orden, cancellationToken);

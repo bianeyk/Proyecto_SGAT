@@ -5,6 +5,7 @@ using SGAT.Application.DTOs.Factura;
 using SGAT.Application.DTOs.Inventario;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Application.Interfaces.Services;
+using SGAT.Application.Services.Garantias;
 using SGAT.Domain.Entities;
 using SGAT.SGAT.Domain.Enums;
 
@@ -12,9 +13,9 @@ namespace SGAT.Application.Services;
 
 public sealed class FacturaService(
     IFacturaRepository facturas, IFactusService factus, IVinculoOrdenFactura? vinculos = null,
-    IVentaUnidades? ventas = null) : IFacturaService
+    IVentaUnidades? ventas = null, IPoliticaGarantia? politica = null) : IFacturaService
 {
-    public const int MaximoGarantiaDias = 3650;
+    private readonly IPoliticaGarantia plazos = politica ?? PoliticaGarantia.Predeterminada;
 
     public async Task<IEnumerable<FacturaDto>> GetTodasAsync() =>
         (await facturas.GetTodasConDetallesAsync(default)).Select(Mapear);
@@ -51,6 +52,7 @@ public sealed class FacturaService(
     public async Task<FacturaDto> CrearAsync(CrearFacturaDto dto, string idUsuarioCrea)
     {
         Validar(dto, idUsuarioCrea);
+        await CompletarPlazosAsync(dto);
         AgruparProductos(dto);
         if (VendeProductos(dto) && await Ventas.FacturaDeOperacionAsync(dto.Operacion, default) is int existente)
             return Repetida(await ObtenerEditableAsync(existente), ConstruirFactura(dto, idUsuarioCrea));
@@ -81,12 +83,13 @@ public sealed class FacturaService(
         // Factus la eliminaría antes de saber si hay unidades, y quedaría viva solo en SGAT.
         if (factura.ReferenciaFactus is not null && VendeProductos(dto))
             throw new InvalidOperationException("No se agregan productos a una factura electrónica ya enviada. Anúlala y registra otra.");
-        AgruparProductos(dto);
 
         // La orden se comprueba antes de tocar la factura electrónica pendiente.
         dto.IdOrdenServicio = ConservarOrden(factura, dto.IdOrdenServicio);
         if (dto.IdOrdenServicio is int idOrden)
             await Vinculos.ComprobarAsync(idOrden, dto.IdCliente, id, default);
+        await CompletarPlazosAsync(dto);
+        AgruparProductos(dto);
 
         if (factura.ReferenciaFactus is not null)
         {
@@ -156,8 +159,7 @@ public sealed class FacturaService(
                 throw new InvalidOperationException("Factus rechazó la eliminación de la factura pendiente.");
         }
         factura.Estado = EstadoFacturaEnum.ANULADA;
-        // Se conservan, anuladas. La factura que la reemplace crea las suyas, desde la misma entrega.
-        foreach (var garantia in Garantias(factura)) garantia.Estado = EstadoGarantiaEnum.ANULADA;
+        // Las garantías de una orden entregada siguen vigentes: no dependen de la factura.
         await RetirarDeOrdenAsync(factura, idUsuario, $"Factura {factura.NumeroFactura} anulada.",
             async () =>
             {
@@ -237,10 +239,10 @@ public sealed class FacturaService(
     public async Task DefinirGarantiaAsync(int id, int dias, string idUsuario)
     {
         if (string.IsNullOrWhiteSpace(idUsuario)) throw new ArgumentException("Usuario no válido.");
-        ValidarGarantia(dias);
         var factura = await ObtenerEditableAsync(id);
         if (!FaltaGarantia(factura))
             throw new InvalidOperationException(GarantiaDefinida);
+        foreach (var linea in factura.Detalles.Where(d => d.GarantiaDias is null)) plazos.Exigir(dias, linea.Producto?.Condicion);
         await ExigirSinReclamacionesAsync(id);
         factura.GarantiaDias = dias;
         await RetirarDeOrdenAsync(factura, idUsuario, $"Factura {factura.NumeroFactura}: garantía de {dias} días.",
@@ -253,8 +255,9 @@ public sealed class FacturaService(
     }
 
     private static bool FaltaGarantia(Factura factura) =>
-        factura.GarantiaDias <= 0 && factura.Estado != EstadoFacturaEnum.ANULADA
-        && (!TieneUnidades(factura) || PorEntregar(factura)) && factura.OrdenServicio?.FechaEntrega is null;
+        factura.GarantiaDias <= 0 && factura.Estado != EstadoFacturaEnum.ANULADA && (PorEntregar(factura)
+            ? factura.Detalles.Any(d => d.IdLoteProducto.HasValue && d.GarantiaDias is null)
+            : !TieneUnidades(factura) && factura.IdOrdenServicio is null);
 
     // Una factura vinculada no cambia de orden: se anula y se registra otra.
     private static int? ConservarOrden(Factura factura, int? solicitada) =>
@@ -289,8 +292,8 @@ public sealed class FacturaService(
             : throw new InvalidOperationException(
                 $"Este formulario ya registró la factura {guardada.NumeroFactura} con otros datos. Consúltala antes de crear otra.");
 
-    private static IEnumerable<(string, int, decimal, int)> Contenido(Factura factura) =>
-        factura.Detalles.Select(d => (d.Tipo, d.IdProducto ?? 0, d.PrecioUnitario, d.Cantidad)).Order();
+    private static IEnumerable<(string, int, decimal, int, int)> Contenido(Factura factura) =>
+        factura.Detalles.Select(d => (d.Tipo, d.IdProducto ?? 0, d.PrecioUnitario, d.Cantidad, d.GarantiaDias ?? 0)).Order();
 
     private async Task NumerarYPersistirAsync(Factura factura)
     {
@@ -335,8 +338,8 @@ public sealed class FacturaService(
         dto.Detalles = agrupadas;
     }
 
-    private static (int?, decimal, decimal, string?, string?, string?) Referencia(CrearFacturaDetalleDto d) =>
-        (d.IdProducto, d.PrecioUnitario, d.TarifaImpuesto, d.CodigoImpuesto, d.CodigoUnidadMedida, d.CodigoEstandar);
+    private static (int?, decimal, decimal, string?, string?, string?, int?) Referencia(CrearFacturaDetalleDto d) =>
+        (d.IdProducto, d.PrecioUnitario, d.TarifaImpuesto, d.CodigoImpuesto, d.CodigoUnidadMedida, d.CodigoEstandar, d.GarantiaDias);
 
     private Task GuardarSinOrdenAsync(Factura factura, Func<Task> guardar) =>
         vinculos is null
@@ -457,7 +460,8 @@ public sealed class FacturaService(
         factura.IdOrdenServicio = dto.IdOrdenServicio;
         factura.MetodoPago = MetodoLocal(dto.MetodoPago);
         factura.Observaciones = dto.Observaciones;
-        factura.GarantiaDias = dto.GarantiaDias;
+        // Con orden, el plazo del servicio está en ella. Se conserva el de las facturas anteriores.
+        if (dto.IdOrdenServicio is null) factura.GarantiaDias = dto.GarantiaDias;
         factura.FechaFactura = dto.FechaFactura.Date;
         factura.FacturaElectronicaSolicitada = dto.FacturaElectronica;
         factura.Detalles.Clear();
@@ -482,7 +486,8 @@ public sealed class FacturaService(
                 {
                     Tipo = detalle.Tipo.ToUpperInvariant(), IdProducto = detalle.IdProducto,
                     Descripcion = detalle.Descripcion.Trim(), Cantidad = detalle.Cantidad / lineas,
-                    PrecioUnitario = detalle.PrecioUnitario, TarifaImpuesto = detalle.TarifaImpuesto
+                    PrecioUnitario = detalle.PrecioUnitario, TarifaImpuesto = detalle.TarifaImpuesto,
+                    GarantiaDias = detalle.GarantiaDias
                 });
         }
         factura.Subtotal = subtotal;
@@ -492,6 +497,8 @@ public sealed class FacturaService(
         factura.Total = subtotal + impuestos;
         factura.SaldoPendiente = factura.Total - Math.Clamp(dto.AbonoInicial, 0, factura.Total);
         factura.Estado = factura.SaldoPendiente == 0 ? EstadoFacturaEnum.PAGADA : EstadoFacturaEnum.PENDIENTE;
+        // Sin saldo no hay nada por vencer.
+        factura.FechaVencimiento = factura.SaldoPendiente > 0 ? Vencimiento(dto) : null;
     }
 
     private static MetodoPagoEnum MetodoLocal(string metodo) =>
@@ -504,7 +511,6 @@ public sealed class FacturaService(
         if (string.IsNullOrWhiteSpace(usuario)) throw new ArgumentException("Usuario no válido.");
         if (dto.IdCliente <= 0 || dto.Detalles.Count == 0)
             throw new ArgumentException("Selecciona cliente y detalles.");
-        ValidarGarantia(dto.GarantiaDias);
         if (dto.FechaFactura == default || dto.FechaFactura.Date > DateTime.Today)
             throw new ArgumentException("La fecha de factura debe ser válida y no puede estar en el futuro.");
         if (dto.Detalles.Any(d => d.Cantidad <= 0 || d.PrecioUnitario < 0 ||
@@ -518,6 +524,7 @@ public sealed class FacturaService(
         if (dto.Detalles.Any(d => !ImporteAttribute.EsImporte(d.PrecioUnitario)) || decimal.Round(dto.AbonoInicial, 2) != dto.AbonoInicial)
             throw new ArgumentException("Los precios y el abono admiten máximo dos decimales.");
         if (dto.AbonoInicial < 0) throw new ArgumentException("El abono inicial no puede ser negativo.");
+        if (Vencimiento(dto) is null && dto is { FacturaElectronica: true, FormaPagoFactus: "2" }) throw new ArgumentException(VencimientoInvalido);
         if (!dto.FacturaElectronica) return;
         if (string.IsNullOrWhiteSpace(dto.CodigoMunicipioCliente) ||
             dto.Detalles.Any(d => string.IsNullOrWhiteSpace(d.CodigoUnidadMedida) ||
@@ -527,17 +534,34 @@ public sealed class FacturaService(
             throw new ArgumentException("El código de tributo debe ser ZZ (no aplica) o 01 (IVA).");
         if (!System.Text.RegularExpressions.Regex.IsMatch(dto.CodigoMunicipioCliente.Trim(), @"^\d{5}$"))
             throw new ArgumentException("El código de municipio debe ser un código DIVIPOLA válido de 5 dígitos.");
-        if (dto.FormaPagoFactus == "2" &&
-            (!DateOnly.TryParse(dto.FechaVencimiento, out var vencimiento) ||
-             vencimiento < DateOnly.FromDateTime(dto.FechaFactura)))
-            throw new ArgumentException("La fecha de vencimiento del crédito debe ser válida y no anterior a la fecha de factura.");
     }
 
-    // No hay excepciones definidas para vender sin garantía, ni un mínimo: los plazos legales están por definir (RF-GCL-23).
-    private static void ValidarGarantia(int dias)
+    private const string VencimientoInvalido = "La fecha de vencimiento del crédito debe ser válida y no anterior a la fecha de factura.";
+
+    private static DateTime? Vencimiento(CrearFacturaDto dto)
     {
-        if (dias is < 1 or > MaximoGarantiaDias)
-            throw new ArgumentException($"Indica los días de garantía, entre 1 y {MaximoGarantiaDias}. Vender sin garantía no está autorizado.");
+        if (string.IsNullOrWhiteSpace(dto.FechaVencimiento)) return null;
+        return DateOnly.TryParse(dto.FechaVencimiento, out var fecha) && fecha >= DateOnly.FromDateTime(dto.FechaFactura)
+            ? fecha.ToDateTime(TimeOnly.MinValue)
+            : throw new ArgumentException(VencimientoInvalido);
+    }
+
+    // Cada producto lleva su plazo: el de la línea, el del catálogo o el sugerido para su condición.
+    // El servicio de una orden usa el de la orden. Solo una venta directa lo toma de la factura.
+    private async Task CompletarPlazosAsync(CrearFacturaDto dto)
+    {
+        if (dto.IdOrdenServicio is null && dto.Detalles.Any(d => !EsProducto(d))) plazos.Exigir(dto.GarantiaDias, null);
+        else dto.GarantiaDias = 0;
+        foreach (var servicio in dto.Detalles.Where(d => !EsProducto(d))) servicio.GarantiaDias = null;
+        if (!VendeProductos(dto)) return;
+        var productos = (await facturas.PlazosAsync(dto.Detalles.Where(EsProducto).Select(d => d.IdProducto!.Value).Distinct().ToList(), default))
+            .ToDictionary(p => p.IdProducto);
+        foreach (var detalle in dto.Detalles.Where(EsProducto))
+        {
+            if (!productos.TryGetValue(detalle.IdProducto!.Value, out var producto)) throw new ArgumentException("Elige un producto del catálogo.");
+            if (detalle.GarantiaDias is int dias) plazos.Exigir(dias, producto.Condicion);
+            else detalle.GarantiaDias = plazos.Predeterminado(producto.Condicion, producto.GarantiaDias);
+        }
     }
 
     private static void ValidarTipo(CrearFacturaDetalleDto detalle)
@@ -560,7 +584,7 @@ public sealed class FacturaService(
     // Las unidades iguales se muestran como una línea con sus seriales.
     private static List<CrearFacturaDetalleDto> Lineas(Factura factura) =>
         factura.Detalles.GroupBy(d => d.IdLoteProducto.HasValue
-            ? (object)(d.IdProducto, d.Descripcion, d.PrecioUnitario, d.TarifaImpuesto) : d)
+            ? (object)(d.IdProducto, d.Descripcion, d.PrecioUnitario, d.TarifaImpuesto, d.GarantiaDias) : d)
         .Select(g =>
         {
             var d = g.First();
@@ -568,7 +592,7 @@ public sealed class FacturaService(
             return new CrearFacturaDetalleDto
             {
                 Tipo = d.Tipo, IdProducto = d.IdProducto, Descripcion = d.Descripcion, Cantidad = cantidad,
-                PrecioUnitario = d.PrecioUnitario, TarifaImpuesto = d.TarifaImpuesto,
+                PrecioUnitario = d.PrecioUnitario, TarifaImpuesto = d.TarifaImpuesto, GarantiaDias = d.GarantiaDias,
                 ValorImpuesto = Math.Round(cantidad * d.PrecioUnitario * d.TarifaImpuesto / 100m, 2),
                 Seriales = g.Where(x => x.LoteProducto?.Serial is not null).Select(x => x.LoteProducto!.Serial!).ToList()
             };
@@ -580,6 +604,7 @@ public sealed class FacturaService(
         PorEntregar = PorEntregar(factura),
         EsperaValidacion = factura.FacturaElectronicaSolicitada && !EsValidada(factura),
         IdFactura = factura.IdFactura, NumeroFactura = factura.NumeroFactura, GarantiaDias = factura.GarantiaDias,
+        GarantiaDiasOrden = factura.OrdenServicio?.GarantiaDias, FechaVencimiento = factura.FechaVencimiento,
         TienePagos = factura.PagosCartera.Count > 0,
         AdmiteEdicion = factura.Estado == EstadoFacturaEnum.PENDIENTE && factura.PagosCartera.Count == 0 && !EsValidada(factura)
             && !TieneUnidades(factura) && !TieneGarantias(factura),

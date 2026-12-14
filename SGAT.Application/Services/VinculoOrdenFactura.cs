@@ -39,9 +39,8 @@ public sealed class VinculoOrdenFactura(
         EnTransaccionAsync(idOrden, nota, usuario, async () =>
         {
             await guardar();
-            // Si el equipo ya se entregó, la garantía cuenta desde esa fecha y no desde la factura.
-            if ((await ObtenerAsync(idOrden, cancellationToken)).FechaEntrega is { } entrega)
-                await coberturas.IniciarAsync(idOrden, entrega, cancellationToken);
+            // Si el equipo ya se entregó, sus garantías existen: solo se enlazan con la factura.
+            await coberturas.VincularFacturaAsync(idOrden, cancellationToken);
         }, async () =>
         {
             await ComprobarAsync(idOrden, leida.IdCliente, leida.IdFactura, cancellationToken);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SGAT.Domain.Entities;
@@ -40,6 +41,9 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     ContentRootPath = contentRoot,
     WebRootPath = "wwwroot"
 });
+// Plazos de garantía. Va antes que las demás fuentes para que cada instalación pueda ajustarlos.
+builder.Configuration.Sources.Insert(0, new JsonConfigurationSource
+{ Path = "garantias.json", Optional = true, FileProvider = builder.Environment.ContentRootFileProvider });
 // Cargar configuración privada únicamente en desarrollo.
 if (builder.Environment.IsDevelopment())
 {

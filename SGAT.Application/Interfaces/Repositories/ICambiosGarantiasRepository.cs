@@ -1,5 +1,6 @@
 using SGAT.Application.DTOs.Garantias;
 using SGAT.Domain.Entities;
+using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Application.Interfaces.Repositories;
 
@@ -14,6 +15,10 @@ public interface ICambiosGarantiasRepository
     Task<Equipo?> CargarEquipoAsync(int id, CancellationToken cancellationToken = default);
     Task<SolicitudGarantia?> CargarSolicitudAsync(int id, CancellationToken cancellationToken = default);
     Task<bool> TieneSolicitudAbiertaAsync(int idGarantia, CancellationToken cancellationToken = default);
+    // Otra reclamación ya usa ese documento, o ya dio una garantía con él. La referencia va sin separadores.
+    Task<bool> SoporteUsadoAsync(SolicitudGarantia solicitud, string referencia, CancellationToken cancellationToken = default);
+    // El documento es una factura o una orden que SGAT ya tiene. La referencia va sin separadores.
+    Task<bool> DocumentoDeSgatAsync(string referencia, CancellationToken cancellationToken = default);
     Task<bool> EsTecnicoActivoAsync(string idUsuario, CancellationToken cancellationToken = default);
     Task<string?> NombreUsuarioAsync(string idUsuario, CancellationToken cancellationToken = default);
     // Falso si el equipo está en una orden sin entregar o en otra reclamación sin entregar.

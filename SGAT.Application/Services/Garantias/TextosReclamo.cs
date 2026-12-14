@@ -2,7 +2,7 @@ using SGAT.SGAT.Domain.Enums;
 
 namespace SGAT.Application.Services.Garantias;
 
-// Los mismos nombres en la historia del reclamo y en las pantallas.
+// Los mismos nombres en la historia y en las pantallas.
 public static class TextosReclamo
 {
     public static string Texto(this TipoResolucionGarantiaProveedorEnum respuesta) => respuesta switch
@@ -22,5 +22,14 @@ public static class TextosReclamo
         DestinoFisicoGarantiaProveedorEnum.RETENCION_PROVEEDOR => "Se la quedó el proveedor",
         DestinoFisicoGarantiaProveedorEnum.BAJA_DEFINITIVA => "Se da de baja",
         _ => destino.ToString()
+    };
+
+    public static string Texto(this TipoSoporteGarantiaEnum tipo) => tipo switch
+    {
+        TipoSoporteGarantiaEnum.FACTURA => "Factura externa",
+        TipoSoporteGarantiaEnum.COMPROBANTE_PAGO => "Comprobante de pago",
+        TipoSoporteGarantiaEnum.ACTA_ENTREGA => "Acta de entrega",
+        TipoSoporteGarantiaEnum.CONTRATO => "Contrato",
+        _ => "Otro documento"
     };
 }

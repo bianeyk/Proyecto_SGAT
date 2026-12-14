@@ -46,6 +46,7 @@ namespace SGAT.Infrastructure.Data.Configurations
 
             builder.ToTable(t =>
             {
+                t.HasCheckConstraint("CK_FacturaDetalle_GarantiaDias", "[GarantiaDias] BETWEEN 1 AND 3650");
                 t.HasCheckConstraint("CK_FacturaDetalle_Cantidad", "[Cantidad] > 0");
                 t.HasCheckConstraint("CK_FacturaDetalle_PrecioUnitario", "[PrecioUnitario] >= 0");
                 t.HasCheckConstraint("CK_FacturaDetalle_Tipo", "[Tipo] IN ('PRODUCTO','SERVICIO')");

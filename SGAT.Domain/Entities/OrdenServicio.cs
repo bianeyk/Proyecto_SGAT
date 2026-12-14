@@ -21,6 +21,9 @@ namespace SGAT.Domain.Entities
         public decimal CostoTotal { get; set; } = 0;
         public decimal Abono { get; set; } = 0;
 
+        // Garantía general del servicio. Los repuestos tienen cada uno la suya.
+        public int? GarantiaDias { get; set; }
+
         public decimal? CostoManoObraInterna { get; set; }
         public decimal? CostoServicioExterno { get; set; }
         public decimal? OtrosCostosGarantia { get; set; }

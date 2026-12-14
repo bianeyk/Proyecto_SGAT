@@ -1,4 +1,5 @@
 @using SGAT.Application.DTOs.OrdenServicio
+@using SGAT.Application.Services.Garantias
 @using SGAT.Web.ViewModels.Garantias
 @model SGAT.Application.Services.Garantias.FichaSolicitudDto
 @{
@@ -9,7 +10,15 @@
 <p><span class="badge text-bg-secondary">@r.EstadoTexto()</span> <span class="badge text-bg-info">Cobertura: @r.Decision.Texto()</span></p>
 <dl class="row">
     <dt class="col-sm-4">Cliente</dt><dd class="col-sm-8">@r.Cliente</dd>
-    <dt class="col-sm-4">Factura</dt><dd class="col-sm-8">@s.NumeroFactura</dd>
+    <dt class="col-sm-4">Factura</dt><dd class="col-sm-8">@(s.NumeroFactura ?? "Sin factura")</dd>
+    @if (s.CodigoOrdenOrigen is not null)
+    {
+        <dt class="col-sm-4">Orden que se reclama</dt><dd class="col-sm-8">@s.CodigoOrdenOrigen</dd>
+    }
+    @if (s.TipoSoporte is { } soporte)
+    {
+        <dt class="col-sm-4">@soporte.Texto()</dt><dd class="col-sm-8 text-break">@s.ReferenciaSoporte</dd>
+    }
     <dt class="col-sm-4">Producto o servicio cubierto</dt><dd class="col-sm-8">@r.Concepto @(s.Serial is null ? "" : $"· Serial {s.Serial}")</dd>
     <dt class="col-sm-4">Se recibe</dt><dd class="col-sm-8">@(r.Equipo ?? "La unidad vendida, sin equipo")</dd>
     <dt class="col-sm-4">Recibida</dt><dd class="col-sm-8">@Fecha(r.FechaRecepcion) por @s.RecibidaPor</dd>

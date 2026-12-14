@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SGAT.Application.DTOs.Garantias;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Domain.Entities;
 using SGAT.SGAT.Domain.Enums;
@@ -65,10 +66,16 @@ namespace SGAT.Infrastructure.Repositories
                 .Include(f => f.Detalles).ThenInclude(d => d.GarantiasCliente)
                 .OrderBy(f => f.IdFactura).ToListAsync(cancellationToken);
 
+        public Task<IReadOnlyList<PlazoProductoDto>> PlazosAsync(
+            IReadOnlyCollection<int> productos, CancellationToken cancellationToken) =>
+            _context.PlazosDeProductosAsync(productos, cancellationToken);
+
         public Task<bool> TieneReclamacionesAsync(int id, CancellationToken cancellationToken) =>
             _dbSet.AnyAsync(f => f.IdFactura == id
-                && (_context.SolicitudesGarantia.Any(s => s.FacturaDetalle.IdFactura == id)
-                    || _context.GarantiasCliente.Any(g => g.FacturaDetalle.IdFactura == id
+                && (_context.SolicitudesGarantia.Any(s => s.FacturaDetalle!.IdFactura == id
+                        || s.GarantiaCliente!.FacturaDetalle!.IdFactura == id
+                        || (f.IdOrdenServicio != null && s.IdOrdenServicioOrigen == f.IdOrdenServicio))
+                    || _context.GarantiasCliente.Any(g => g.FacturaDetalle!.IdFactura == id
                         && _context.OrdenesServicio.Any(o => o.IdGarantiaCliente == g.IdGarantiaCliente))), cancellationToken);
 
         public Task<int> GarantiaDiasGuardadaAsync(int id, CancellationToken cancellationToken) =>
@@ -76,7 +83,8 @@ namespace SGAT.Infrastructure.Repositories
 
         public Task<int?> DiasGarantiaAnuladaAsync(int idOrden, CancellationToken cancellationToken) =>
             _context.GarantiasCliente.AsNoTracking()
-                .Where(g => g.IdOrdenServicioOrigen == idOrden && g.Estado == EstadoGarantiaEnum.ANULADA)
+                .Where(g => g.IdOrdenServicioOrigen == idOrden && g.Estado == EstadoGarantiaEnum.ANULADA
+                    && g.FacturaDetalle!.Factura.Estado == EstadoFacturaEnum.ANULADA)
                 .OrderByDescending(g => g.IdGarantiaCliente).Select(g => (int?)g.GarantiaDias).FirstOrDefaultAsync(cancellationToken);
 
         public async Task<string> GenerarNumeroFacturaAsync()

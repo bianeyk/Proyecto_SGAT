@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using SGAT.Application.DTOs.OrdenServicio;
+using SGAT.Application.DTOs.Tecnico;
 
 namespace SGAT.Web.ViewModels.OrdenServicio;
 
@@ -30,4 +31,24 @@ public sealed class EstadoOrdenViewModel
     public string Version { get; set; } = "";
     [StringLength(1000)]
     public string? Comentario { get; set; }
+    [StringLength(500)]
+    public string? MotivoSinCobro { get; set; }
+}
+
+public sealed class GarantiaOrdenViewModel
+{
+    [Range(1, 3650)]
+    public int? Dias { get; set; }
+    [Required, StringLength(24)]
+    public string Version { get; set; } = "";
+    public List<PlazoRepuestoViewModel> Repuestos { get; set; } = [];
+
+    public DefinirGarantiaOrdenDto ADto() => new(Dias, Repuestos.Select(r => new PlazoRepuestoDto(r.IdRepuesto, r.Dias)).ToList(), Version);
+}
+
+public sealed class PlazoRepuestoViewModel
+{
+    public int IdRepuesto { get; set; }
+    [Range(1, 3650)]
+    public int Dias { get; set; }
 }

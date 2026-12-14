@@ -109,6 +109,24 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
     public Task<IReadOnlyList<LineaFacturadaDto>> ConsultarLineasFacturaAsync(int idFactura, CancellationToken cancellationToken = default)
         => LineasFacturadas.ConsultarAsync(context, idFactura, cancellationToken);
 
+    public Task<OrdenReclamableDto?> ConsultarOrdenReclamableAsync(int idOrden, CancellationToken cancellationToken = default)
+        => OrigenesReclamacion.OrdenAsync(context, idOrden, cancellationToken);
+
+    public async Task<OrigenReclamacionDto> BuscarOrigenAsync(string texto, CancellationToken cancellationToken = default)
+        => new(await ProyectarCliente(context.GarantiasCliente.AsNoTracking().Where(g => g.Estado != EstadoGarantiaEnum.ANULADA
+                && g.LoteProducto != null && (g.LoteProducto.Serial == texto || g.LoteProducto.SerialFabricante == texto))
+                .OrderByDescending(g => g.IdGarantiaCliente).Take(OrigenesReclamacion.Maximo)).ToListAsync(cancellationToken),
+            await OrigenesReclamacion.OrdenesAsync(context, texto, cancellationToken),
+            await OrigenesReclamacion.FacturasAsync(context, texto, cancellationToken),
+            await OrigenesReclamacion.ClientesAsync(context, texto, cancellationToken));
+
+    public Task<ClienteReclamanteDto?> ConsultarReclamanteAsync(int idCliente, CancellationToken cancellationToken = default)
+        => OrigenesReclamacion.ReclamanteAsync(context, idCliente, cancellationToken);
+
+    public Task<IReadOnlyList<DeudaGarantiaDto>> ConsultarDeudaAsync(
+        int? idFactura, int? idOrden, CancellationToken cancellationToken = default)
+        => OrigenesReclamacion.DeudaAsync(context, idFactura, idOrden, cancellationToken);
+
     public Task<AvanceOrdenGarantiaDto?> ConsultarAvanceOrdenAsync(int idOrden, CancellationToken cancellationToken = default)
         => SolicitudesGarantiaConsultas.AvanceOrdenAsync(context, idOrden, cancellationToken);
 
@@ -148,7 +166,9 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
             .GroupBy(p => p.IdLoteProducto).Select(p => new UnidadCostoGarantiaDto(p.Key, p.Sum(x => (long)x.Cantidad)))
             .ToListAsync(ct);
         var reemplazos = await context.GarantiasCliente.AsNoTracking()
-            .Where(g => g.IdOrdenServicioOrigen == idOrdenServicio && g.IdGarantiaClienteAnterior != null)
+            // Las que ya venían de esta orden se reemplazaron en otra atención: no son un costo de ella.
+            .Where(g => g.IdOrdenServicioOrigen == idOrdenServicio && g.IdGarantiaClienteAnterior != null
+                && g.GarantiaClienteAnterior!.IdOrdenServicioOrigen != idOrdenServicio)
             .Select(g => g.IdLoteProducto).ToListAsync(ct);
         var movimientos = await context.MovimientosInventario.AsNoTracking().Where(m => m.IdOrdenServicio == idOrdenServicio
             && (m.Tipo == TipoMovimientoEnum.CONSUMO_SERVICIO || m.Tipo == TipoMovimientoEnum.SALIDA_REEMPLAZO_CLIENTE))
@@ -193,11 +213,14 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
         if (filtro.IdLoteProducto is int lote)
             consulta = consulta.Where(g => g.IdLoteProducto == lote);
         if (filtro.IdCliente is int cliente)
-            consulta = consulta.Where(g => g.GarantiaCliente != null
-                && g.GarantiaCliente.FacturaDetalle.Factura.IdCliente == cliente);
+            consulta = consulta.Where(g => g.GarantiaCliente != null && (g.GarantiaCliente.FacturaDetalle != null
+                ? g.GarantiaCliente.FacturaDetalle.Factura.IdCliente == cliente
+                : g.GarantiaCliente.OrdenServicioOrigen != null
+                    ? g.GarantiaCliente.OrdenServicioOrigen.Equipo!.IdCliente == cliente
+                    : g.GarantiaCliente.SolicitudOrigen!.IdCliente == cliente));
         if (filtro.IdFactura is int factura)
             consulta = consulta.Where(g => g.GarantiaCliente != null
-                && g.GarantiaCliente.FacturaDetalle.IdFactura == factura);
+                && g.GarantiaCliente.FacturaDetalle!.IdFactura == factura);
         return FiltrarEnvioProveedor(consulta, filtro).OrderByDescending(g => g.IdGarantiaProveedor);
     }
 
@@ -219,20 +242,24 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
     {
         var consulta = context.GarantiasCliente.AsNoTracking().AsQueryable();
         if (filtro.IdCliente is int cliente)
-            consulta = consulta.Where(g => g.FacturaDetalle.Factura.IdCliente == cliente);
+            consulta = consulta.Where(g => g.FacturaDetalle != null ? g.FacturaDetalle.Factura.IdCliente == cliente
+                : g.OrdenServicioOrigen != null ? g.OrdenServicioOrigen.Equipo!.IdCliente == cliente
+                : g.SolicitudOrigen!.IdCliente == cliente);
         if (filtro.IdFactura is int factura)
-            consulta = consulta.Where(g => g.FacturaDetalle.IdFactura == factura);
+            consulta = consulta.Where(g => g.FacturaDetalle!.IdFactura == factura);
+        if (filtro.IdOrden is int orden)
+            consulta = consulta.Where(g => g.IdOrdenServicioOrigen == orden);
         if (filtro.IdProducto is int producto)
             consulta = consulta.Where(g => g.LoteProducto != null
                 ? g.LoteProducto.IdProducto == producto
-                : g.IdGarantiaClienteAnterior == null && (g.FacturaDetalle.IdProducto == producto ||
+                : g.IdGarantiaClienteAnterior == null && (g.FacturaDetalle!.IdProducto == producto ||
                     (g.FacturaDetalle.LoteProducto != null && g.FacturaDetalle.LoteProducto.IdProducto == producto)));
         if (filtro.Estado is { } estado)
             consulta = consulta.Where(g => g.Estado == estado);
         if (!string.IsNullOrWhiteSpace(filtro.Serial))
             consulta = consulta.Where(g => g.LoteProducto != null
                 ? g.LoteProducto.Serial == filtro.Serial || g.LoteProducto.SerialFabricante == filtro.Serial
-                : g.IdGarantiaClienteAnterior == null && g.FacturaDetalle.LoteProducto != null
+                : g.IdGarantiaClienteAnterior == null && g.FacturaDetalle!.LoteProducto != null
                     && (g.FacturaDetalle.LoteProducto.Serial == filtro.Serial
                         || g.FacturaDetalle.LoteProducto.SerialFabricante == filtro.Serial));
         return consulta;
@@ -244,24 +271,39 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
     private static IQueryable<GarantiaClienteDetalleDto> ProyectarDetalleCliente(IQueryable<GarantiaCliente> consulta)
         => ProyectarClienteConOrigen(consulta).Select(g => new GarantiaClienteDetalleDto(
             g.Garantia, g.Origen.IdGarantiaClienteAnterior, g.Origen.IdOrdenServicioOrigen,
-            g.Origen.FacturaDetalle.OrdenServicioDetalle != null
-                ? g.Origen.FacturaDetalle.OrdenServicioDetalle.IdOrdenServicio : g.Origen.FacturaDetalle.Factura.IdOrdenServicio,
-            g.Origen.Observaciones, g.Origen.IdLoteProducto != null ? "PRODUCTO" : g.Origen.FacturaDetalle.Tipo));
+            g.Origen.FacturaDetalle == null ? g.Origen.IdOrdenServicioOrigen
+                : g.Origen.FacturaDetalle.OrdenServicioDetalle != null
+                    ? g.Origen.FacturaDetalle.OrdenServicioDetalle.IdOrdenServicio : g.Origen.FacturaDetalle.Factura.IdOrdenServicio,
+            g.Origen.Observaciones,
+            g.Origen.IdLoteProducto != null ? "PRODUCTO"
+                : g.General ? "SERVICIO"
+                : g.Origen.FacturaDetalle != null ? g.Origen.FacturaDetalle.Tipo
+                : g.Origen.SolicitudOrigen!.IdEquipo != null ? "SERVICIO" : "PRODUCTO",
+            g.Origen.FacturaDetalle == null && g.Origen.IdOrdenServicioOrigen == null ? g.Origen.SolicitudOrigen!.ReferenciaSoporte : null,
+            g.Origen.FacturaDetalle == null && g.Origen.IdOrdenServicioOrigen == null ? g.Origen.SolicitudOrigen!.IdEquipo : null));
 
     private static IQueryable<ProyeccionCliente> ProyectarClienteConOrigen(IQueryable<GarantiaCliente> consulta)
         => consulta.Select(g => new ProyeccionCliente
         {
             Origen = g,
+            // La del servicio de una orden. No describe una línea de la factura, aunque esté enlazada con ella.
+            General = g.IdOrdenServicioOrigen != null && g.IdLoteProducto == null && g.NumeroUnidad == null && g.IdGarantiaClienteAnterior == null,
             Garantia = new GarantiaClienteResumenDto(g.IdGarantiaCliente,
-                g.FacturaDetalle.Factura.IdCliente, g.FacturaDetalle.IdFactura, g.IdFacturaDetalle,
-                g.LoteProducto != null && g.FacturaDetalle.IdLoteProducto != g.IdLoteProducto
-                    ? g.LoteProducto.Producto.Nombre : g.FacturaDetalle.Descripcion,
-                g.IdLoteProducto ?? (g.IdGarantiaClienteAnterior == null ? g.FacturaDetalle.IdLoteProducto : null),
+                (g.FacturaDetalle != null ? (int?)g.FacturaDetalle.Factura.IdCliente
+                    : g.OrdenServicioOrigen != null ? (int?)g.OrdenServicioOrigen.Equipo!.IdCliente
+                    : g.SolicitudOrigen!.IdCliente) ?? 0,
+                (int?)g.FacturaDetalle!.IdFactura, g.IdFacturaDetalle,
+                g.LoteProducto != null && g.FacturaDetalle!.IdLoteProducto != g.IdLoteProducto ? g.LoteProducto.Producto.Nombre
+                    : g.IdOrdenServicioOrigen != null && g.IdLoteProducto == null && g.NumeroUnidad == null && g.IdGarantiaClienteAnterior == null
+                        ? "Servicio general de la orden " + g.OrdenServicioOrigen!.Codigo
+                    : g.FacturaDetalle != null ? g.FacturaDetalle.Descripcion
+                    : "Según el documento " + g.SolicitudOrigen!.ReferenciaSoporte,
+                g.IdLoteProducto ?? (g.IdGarantiaClienteAnterior == null ? g.FacturaDetalle!.IdLoteProducto : null),
                 g.LoteProducto != null ? g.LoteProducto.Serial :
-                    g.IdGarantiaClienteAnterior == null && g.FacturaDetalle.LoteProducto != null
+                    g.IdGarantiaClienteAnterior == null && g.FacturaDetalle!.LoteProducto != null
                         ? g.FacturaDetalle.LoteProducto.Serial : null,
                 g.LoteProducto != null ? g.LoteProducto.EsIndividualizado :
-                    g.IdGarantiaClienteAnterior == null && g.FacturaDetalle.Cantidad == 1
+                    g.IdGarantiaClienteAnterior == null && g.FacturaDetalle != null && g.FacturaDetalle.Cantidad == 1
                     && g.FacturaDetalle.LoteProducto != null && g.FacturaDetalle.LoteProducto.EsIndividualizado,
                 g.FechaInicio, g.GarantiaDias, g.FechaFinGarantia, g.Estado)
         });
@@ -269,6 +311,7 @@ public sealed class GarantiasRepository(ApplicationDbContext context) : IGaranti
     private sealed class ProyeccionCliente
     {
         public required GarantiaCliente Origen { get; init; }
+        public required bool General { get; init; }
         public required GarantiaClienteResumenDto Garantia { get; init; }
     }
 }

@@ -40,17 +40,18 @@ public partial class TecnicoService
             await RegistrarRepuestoAsync(orden, detalle, actorId, cancellationToken);
         }, IsolationLevel.ReadCommitted);
 
+    // Sirve también para los servicios.
     private static void ExigirRepuestosEditables(OrdenServicio orden, string version)
     {
         ExigirVersion(orden, version);
         if (EsGarantia(orden) || !EsOrdenEditable(orden))
-            throw new InvalidOperationException("La orden ya no admite cambios en sus repuestos.");
+            throw new InvalidOperationException("La orden ya no admite cambios en sus repuestos ni en sus servicios.");
     }
 
     private async Task RegistrarRepuestoAsync(
-        OrdenServicio orden, string detalle, string actorId, CancellationToken cancellationToken)
+        OrdenServicio orden, string detalle, string actorId, CancellationToken cancellationToken, string evento = "Repuestos")
     {
         var ahora = await _fechaServidor.ObtenerFechaHoraActualAsync(cancellationToken);
-        await GuardarCambioAsync(orden, RegistroTaller.Crear(orden, "Repuestos", detalle, actorId, ahora), detalle, cancellationToken);
+        await GuardarCambioAsync(orden, RegistroTaller.Crear(orden, evento, detalle, actorId, ahora), detalle, cancellationToken);
     }
 }

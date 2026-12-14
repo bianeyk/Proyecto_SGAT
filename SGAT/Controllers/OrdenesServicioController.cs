@@ -146,7 +146,7 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
         try
         {
             await ordenes.CambiarEstadoAsync(id, new CambiarEstadoDto
-            { IdEstadoServicio = vm.IdEstadoServicio, Comentario = vm.Comentario, Version = vm.Version }, usuario);
+            { IdEstadoServicio = vm.IdEstadoServicio, Comentario = vm.Comentario, MotivoSinCobro = vm.MotivoSinCobro, Version = vm.Version }, usuario);
             var actual = await ordenes.DetalleAsync(id, HttpContext.RequestAborted);
             TempData["Success"] = actual switch
             {
@@ -154,6 +154,28 @@ public sealed class OrdenesServicioController(IOrdenServicioService ordenes, IEq
                 { FechaEntrega: not null } => "Entrega registrada. Falta el cierre administrativo.",
                 _ => "Estado actualizado. El historial se conserva."
             };
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        { TempData["Error"] = ex.Message; }
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Roles = "Administrador,Gerente")]
+    public async Task<IActionResult> DefinirGarantia(int id, GarantiaOrdenViewModel vm)
+    {
+        var usuario = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(usuario)) return Forbid();
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Los plazos de garantía van de 1 a 3650 días.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        try
+        {
+            await ordenes.DefinirGarantiaAsync(id, vm.ADto(), usuario);
+            TempData["Success"] = "Plazos de garantía guardados. Empiezan con la entrega.";
         }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)

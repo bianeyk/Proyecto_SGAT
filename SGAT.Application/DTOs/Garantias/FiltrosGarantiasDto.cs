@@ -19,7 +19,7 @@ public sealed record FiltroGarantiasProveedorDto(
 
 public sealed record FiltroGarantiasClienteDto(
     int? IdCliente = null, int? IdFactura = null, int? IdProducto = null,
-    EstadoGarantiaEnum? Estado = null, PaginaGarantiasDto? Pagina = null, string? Serial = null);
+    EstadoGarantiaEnum? Estado = null, PaginaGarantiasDto? Pagina = null, string? Serial = null, int? IdOrden = null);
 
 public sealed record FiltroLotesGarantiasDto(
     int? IdProducto = null, int? IdProveedor = null, string? Serial = null,

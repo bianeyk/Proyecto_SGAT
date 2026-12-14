@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using SGAT.Application.DTOs.Factura;
-using SGAT.Application.Services;
+using SGAT.Application.Services.Garantias;
 using SGAT.Domain.Entities;
 
 namespace SGAT.Web.ViewModels.Factura;
@@ -33,8 +33,8 @@ public sealed class FacturaFormularioViewModel
     [DataType(DataType.Date)] public DateTime FechaFactura { get; set; } = DateTime.Today;
     [Required] public string MetodoPago { get; set; } = "EFECTIVO";
     public string? Observaciones { get; set; }
-    [Required(ErrorMessage = "Indica los días de garantía.")]
-    [Range(1, FacturaService.MaximoGarantiaDias, ErrorMessage = "Entre 1 y {2} días. Vender sin garantía no está autorizado.")]
+    // Solo para servicios sin orden. Los productos llevan la suya en su línea y las órdenes la definen ellas.
+    [Range(1, PlazosGarantiaOptions.Maximo, ErrorMessage = "La garantía debe estar entre {1} y {2} días.")]
     public int? GarantiaDias { get; set; }
     [Range(0, double.MaxValue)] public decimal AbonoInicial { get; set; }
     public bool FacturaElectronica { get; set; }
@@ -48,7 +48,7 @@ public sealed class FacturaFormularioViewModel
     public string? ApellidosCliente { get; set; }
     public string FormaPagoFactus { get; set; } = "1";
     public string MetodoPagoFactus { get; set; } = "10";
-    public string? FechaVencimiento { get; set; }
+    [Display(Name = "Vencimiento del saldo")] public string? FechaVencimiento { get; set; }
     public List<CrearFacturaDetalleDto> Detalles { get; set; } = [new()];
     public IReadOnlyList<global::SGAT.Domain.Entities.Cliente> Clientes { get; set; } = [];
     public IReadOnlyList<global::SGAT.Domain.Entities.Producto> Productos { get; set; } = [];

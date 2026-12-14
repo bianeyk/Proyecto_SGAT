@@ -1,6 +1,6 @@
 "use strict";
 
-// Al elegir un producto propone su nombre y precio, y muestra sus unidades disponibles. El servidor decide.
+// Al elegir un producto propone su nombre, precio y garantía, y muestra sus unidades disponibles. El servidor decide.
 (() => {
     const lineas = document.getElementById("lineas");
     const entregar = document.getElementById("opcionEntregar");
@@ -11,6 +11,24 @@
     function actualizarEntrega() {
         const hay = [...lineas.querySelectorAll(".linea")].some(l => campo(l, "Tipo").value === "PRODUCTO");
         entregar?.classList.toggle("d-none", !hay);
+    }
+
+    // Con orden, la garantía del servicio la define ella. Sin servicios no hay nada general que cubrir.
+    function actualizarGarantia() {
+        const conOrden = Boolean(document.getElementById("IdOrdenServicio")?.value);
+        const servicios = [...lineas.querySelectorAll(".linea")].some(l => campo(l, "Tipo").value === "SERVICIO");
+        document.getElementById("garantiaServicios").classList.toggle("d-none", conOrden || !servicios);
+        document.getElementById("GarantiaDias").disabled = conOrden || !servicios;
+        document.getElementById("garantiaOrden").classList.toggle("d-none", !conOrden || !servicios);
+    }
+
+    function mostrarGarantia(linea) {
+        const { garantia, garantiaMinima } = campo(linea, "IdProducto").selectedOptions[0]?.dataset ?? {};
+        const dias = campo(linea, "GarantiaDias");
+        dias.min = garantiaMinima ?? "1";
+        dias.placeholder = garantia ?? "";
+        linea.querySelector("[data-ayuda-garantia]").textContent = garantia
+            ? `Vacío usa ${garantia}. Mínimo autorizado: ${garantiaMinima}.` : "";
     }
 
     function mostrarTipo(linea) {
@@ -24,8 +42,11 @@
         if (!producto.value) {
             campo(linea, "Unidades").replaceChildren();
             linea.querySelector(".unidades").classList.add("d-none");
+            campo(linea, "GarantiaDias").value = "";
         }
+        mostrarGarantia(linea);
         actualizarEntrega();
+        actualizarGarantia();
     }
 
     async function cargarUnidades(linea, elegidas = []) {
@@ -75,6 +96,7 @@
             mostrarTipo(linea);
         } else if (evento.target.name.endsWith(".IdProducto")) {
             proponer(linea);
+            campo(linea, "GarantiaDias").value = "";
             mostrarTipo(linea);
             cargarUnidades(linea);
         } else if (evento.target.name.endsWith(".Unidades")) {
@@ -95,6 +117,7 @@
             }
         }
         actualizarEntrega();
+        actualizarGarantia();
     }).observe(lineas, { childList: true });
     document.getElementById("IdOrdenServicio")?.addEventListener("change", () => lineas.querySelectorAll(".linea").forEach(mostrarTipo));
 

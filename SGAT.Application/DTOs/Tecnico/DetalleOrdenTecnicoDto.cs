@@ -33,6 +33,9 @@ namespace SGAT.Application.DTOs.Tecnico
         public ClienteTecnicoDto Cliente { get; set; } = new();
         public EquipoTecnicoDto Equipo { get; set; } = new();
         public IReadOnlyList<RepuestoOrdenDto> Repuestos { get; set; } = [];
+        public IReadOnlyList<Servicio.ServicioOrdenDto> Servicios { get; set; } = [];
+        public IReadOnlyList<Servicio.ServicioDto> ServiciosDisponibles { get; set; } = [];
+        public int? GarantiaDias { get; set; }
         public DiagnosticoTecnicoDetalleDto? DiagnosticoActual { get; set; }
         public IReadOnlyList<VersionDiagnosticoDto> VersionesAnteriores { get; set; } = [];
         public IReadOnlyList<ResultadoAnteriorDto> ResultadosAnteriores { get; set; } = [];

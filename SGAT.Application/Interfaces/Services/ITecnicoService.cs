@@ -1,4 +1,5 @@
 using SGAT.Application.DTOs.Inventario;
+using SGAT.Application.DTOs.Servicio;
 using SGAT.Application.DTOs.Tecnico;
 using System.Collections.Generic;
 using System.Threading;
@@ -65,6 +66,16 @@ namespace SGAT.Application.Interfaces.Services
 
         Task CambiarRepuestoAsync(
             CambiarRepuestoDto dto,
+            string actorId,
+            CancellationToken cancellationToken = default);
+
+        Task AgregarServicioAsync(
+            AgregarServicioOrdenDto dto,
+            string actorId,
+            CancellationToken cancellationToken = default);
+
+        Task QuitarServicioAsync(
+            QuitarServicioOrdenDto dto,
             string actorId,
             CancellationToken cancellationToken = default);
     }

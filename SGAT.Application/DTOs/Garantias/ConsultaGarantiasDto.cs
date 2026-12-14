@@ -22,13 +22,15 @@ public sealed record GarantiaProveedorDetalleDto(
     CostosGarantiaProveedorDto Costos, byte[] Version, int? IdSolicitudGarantia = null);
 
 public sealed record GarantiaClienteResumenDto(
-    int IdGarantiaCliente, int IdCliente, int IdFactura, int IdFacturaDetalle, string Descripcion,
+    int IdGarantiaCliente, int IdCliente, int? IdFactura, int? IdFacturaDetalle, string Descripcion,
     int? IdLoteProducto, string? Serial, bool UnidadVerificada, DateTime FechaInicio, int GarantiaDias,
     DateTime FechaFinOriginal, EstadoGarantiaEnum Estado);
 
 public sealed record GarantiaClienteDetalleDto(
     GarantiaClienteResumenDto Garantia, int? IdGarantiaClienteAnterior,
-    int? IdOrdenServicioOrigen, int? IdOrdenServicioFacturada, string? Observaciones, string TipoFacturado);
+    int? IdOrdenServicioOrigen, int? IdOrdenServicioFacturada, string? Observaciones, string TipoFacturado,
+    // Solo en las reconocidas con un documento externo, que no tienen factura ni orden.
+    string? ReferenciaSoporte, int? IdEquipoSoporte);
 
 public sealed record CostosAtencionGarantiaDto(
     decimal? CostoManoObraInterna, decimal? CostoServicioExterno, decimal? OtrosCostosGarantia);

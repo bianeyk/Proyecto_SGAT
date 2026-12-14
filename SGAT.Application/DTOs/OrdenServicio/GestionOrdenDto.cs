@@ -14,4 +14,7 @@ public sealed record OpcionOrdenDto(int Id, string Nombre);
 
 public sealed record OpcionTecnicoDto(string Id, string Nombre);
 
+// Días null: la orden queda sin garantía general. Solo se admite si no tiene una reparación finalizada.
+public sealed record DefinirGarantiaOrdenDto(int? Dias, IReadOnlyList<Tecnico.PlazoRepuestoDto> Repuestos, string Version);
+
 public sealed record ReasignarTecnicoDto(string IdTecnico, string? Motivo, string Version);

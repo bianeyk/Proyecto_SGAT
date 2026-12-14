@@ -27,7 +27,10 @@
         <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">@Model.Estado</dd>
         <dt class="col-sm-3">Garantía</dt>
         <dd class="col-sm-9">
-            @(Model.GarantiaDias > 0 ? $"{Model.GarantiaDias} días desde la entrega" : "Sin días definidos")
+            @(Model.GarantiaDiasOrden is int deOrden ? $"Servicio: {deOrden} días desde la entrega, según la orden"
+                : Model.GarantiaDias > 0 ? $"{Model.GarantiaDias} días desde la entrega"
+                : Model.IdOrdenServicio is not null ? "La del servicio la define la orden"
+                : "La de cada producto")
             @if (Model.TieneGarantias)
             {
                 <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idFactura="@Model.IdFactura">Ver sus garantías</a>
@@ -35,11 +38,11 @@
         </dd>
         <dt class="col-sm-3">Subtotal</dt><dd class="col-sm-9">@Model.Subtotal.Pesos()</dd>
         <dt class="col-sm-3">Total</dt><dd class="col-sm-9">@Model.Total.Pesos()</dd>
-        <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@Model.SaldoPendiente.Pesos()</dd>
+        <dt class="col-sm-3">Saldo</dt><dd class="col-sm-9">@Model.SaldoPendiente.Pesos() @(Model is { SaldoPendiente: > 0, FechaVencimiento: DateTime vence } ? $"· vence {vence:dd/MM/yyyy}" : "")</dd>
         <dt class="col-sm-3">Estado Factus</dt><dd class="col-sm-9">@(Model.FacturaElectronicaEstado ?? "No solicitada")</dd>
         <dt class="col-sm-3">Número Factus / CUFE</dt><dd class="col-sm-9">@Model.NumeroFacturaFactus / @Model.CufeFactus</dd>
     </dl>
-    <table class="table"><thead><tr><th>Tipo</th><th>Descripción</th><th>Cantidad</th><th>Precio unitario</th><th>Total línea</th></tr></thead><tbody>
+    <table class="table"><thead><tr><th>Tipo</th><th>Descripción</th><th>Cantidad</th><th>Garantía</th><th>Precio unitario</th><th>Total línea</th></tr></thead><tbody>
     @foreach (var d in Model.Detalles)
     {
         var subtotalLinea = d.Cantidad * d.PrecioUnitario;
@@ -56,6 +59,7 @@
                 }
             </td>
             <td>@(d.Cantidad)</td>
+            <td>@(d.GarantiaDias is int dias ? $"{dias} días" : "Ver arriba")</td>
             <td>@(d.PrecioUnitario.Pesos())</td>
             <td>@(totalLinea.Pesos())</td>
         </tr>
@@ -101,7 +105,7 @@
     else if (Model.PorEntregar && !Model.FaltaGarantia)
     {
         <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <span>Los productos están reservados. Registra la entrega cuando el cliente se los lleve: después la factura no se puede anular. Con la entrega empiezan los @Model.GarantiaDias días de garantía.</span>
+            <span>Los productos están reservados. Registra la entrega cuando el cliente se los lleve: después la factura no se puede anular. Con la entrega empieza la garantía de cada uno.</span>
             <form asp-action="Entregar" asp-route-id="@Model.IdFactura" method="post"
                   data-confirmacion="¿Confirmas la entrega de los productos? Salen del inventario y la factura ya no se puede anular.">
                 <button type="submit" class="btn btn-primary">Registrar entrega</button>

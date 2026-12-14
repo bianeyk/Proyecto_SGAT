@@ -1,0 +1,76 @@
+@model SGAT.Application.DTOs.OrdenServicio.OrdenServicioDto
+@inject SGAT.Application.Interfaces.Services.IPoliticaGarantia Plazos
+@using SGAT.SGAT.Domain.Enums
+@{
+    var porEntregar = Model.Repuestos
+        .Where(r => r.Estado is EstadoOrdenServicioProductoEnum.RESERVADO or EstadoOrdenServicioProductoEnum.INSTALADO).ToList();
+}
+<div class="sg-detail-panel mb-4" id="garantia">
+    <div class="sg-panel-header">
+        <div class="sg-panel-header-left">
+            <div class="sg-panel-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></div>
+            <div>
+                <h2 class="sg-panel-title">Servicios y garantía</h2>
+                <p class="sg-panel-subtitle">Una garantía general por el servicio y una por cada repuesto. Empiezan con la entrega, aunque la factura o el pago lleguen después.</p>
+            </div>
+        </div>
+    </div>
+    <div class="p-3 p-sm-4 text-break">
+        @foreach (var servicio in Model.Servicios)
+        {
+            <p class="mb-2">@servicio.Nombre@(servicio.Observacion is null ? "" : $" · {servicio.Observacion}")</p>
+        }
+        @if (Model.Servicios.Count == 0)
+        {
+            <p class="small text-muted">El técnico no ha registrado servicios del catálogo en esta orden.</p>
+        }
+        @if (Model.AdmiteEdicion)
+        {
+            <form asp-action="DefinirGarantia" asp-route-id="@Model.IdOrdenServicio" method="post">
+                <input name="Version" type="hidden" value="@Model.Version" />
+                <div class="row g-3 mb-3">
+                    @if (Model.CubiertaPorGarantia)
+                    {
+                        <p class="col-12 mb-0">La cubre una garantía aprobada: el servicio conserva el plazo de esa garantía.</p>
+                        <input type="hidden" name="Dias" value="@Model.GarantiaDias" />
+                    }
+                    else
+                    {
+                        <div class="col-12 col-md-6">
+                            <label for="Dias" class="form-label fw-semibold">Servicio general (días)</label>
+                            <input id="Dias" name="Dias" type="number" min="@Plazos.Minimo(null)" max="3650" value="@Model.GarantiaDias" class="form-control" aria-describedby="ayudaDias" />
+                            <small id="ayudaDias" class="form-text">
+                                @(Model.GarantiaDias is null ? "Vacío: lo fija el resultado Finalizado, con el mayor plazo de sus servicios. " : "")Mínimo autorizado: @Plazos.Minimo(null).
+                            </small>
+                        </div>
+                    }
+                    @for (var i = 0; i < porEntregar.Count; i++)
+                    {
+                        var repuesto = porEntregar[i];
+                        <div class="col-12 col-md-6">
+                            <input type="hidden" name="Repuestos[@i].IdRepuesto" value="@repuesto.Id" />
+                            <label for="garantiaRepuesto@(repuesto.Id)" class="form-label fw-semibold">@repuesto.Producto (@repuesto.Serial)</label>
+                            <input id="garantiaRepuesto@(repuesto.Id)" name="Repuestos[@i].Dias" type="number" min="@Plazos.Minimo(repuesto.Condicion)" max="3650" required
+                                   value="@(repuesto.GarantiaDias ?? Plazos.Sugerido(repuesto.Condicion))" class="form-control" />
+                            <small class="form-text">Condición: @repuesto.Condicion.ToString().ToLowerInvariant(). Mínimo autorizado: @Plazos.Minimo(repuesto.Condicion).</small>
+                        </div>
+                    }
+                </div>
+                <button type="submit" class="btn sg-btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> Guardar plazos</button>
+            </form>
+        }
+        else
+        {
+            <p class="mb-2">Servicio general: @(Model.GarantiaDias is int dias ? $"{dias} días desde la entrega" : "sin plazo propio en esta orden").</p>
+            @if (Model.EntregaSinCobro is not null)
+            {
+                <p class="mb-2">Se entregó sin cobro. Motivo: @Model.EntregaSinCobro</p>
+            }
+            <a asp-controller="GarantiasClientes" asp-action="Index" asp-route-idOrden="@Model.IdOrdenServicio">Ver sus garantías</a>
+            @if (Model.FechaEntrega is not null)
+            {
+                <a asp-controller="SolicitudesGarantia" asp-action="SinGarantiaOrden" asp-route-id="@Model.IdOrdenServicio" class="ms-3">Reclamo sin garantía registrada</a>
+            }
+        }
+    </div>
+</div>

@@ -7,7 +7,7 @@
 <h1 class="h3">@ViewData["Title"]</h1>
 <partial name="_GarantiasMensajes" />
 <p>Factura @factura.NumeroFactura · @factura.Cliente</p>
-<p class="text-body-secondary">Úsalo cuando el cliente reclama algo que no tiene su garantía en SGAT. Recibir no significa aprobar: se evalúa, y el Administrador reconoce la garantía si hay con qué sustentarla.</p>
+<p class="text-body-secondary">Úsalo cuando el cliente reclama algo que no tiene su garantía en SGAT. Recibir no significa aprobar: se evalúa, y el Administrador o el Gerente reconocen la garantía si hay con qué sustentarla.</p>
 @foreach (var linea in Model)
 {
     var n = linea.IdFacturaDetalle;
@@ -36,13 +36,7 @@
                     <input name="Operacion" type="hidden" value="@Guid.NewGuid()" />
                     <input name="IdFactura" type="hidden" value="@linea.IdFactura" />
                     <input name="IdFacturaDetalle" type="hidden" value="@n" />
-                    <label for="falla@(n)" class="form-label">Falla reportada</label>
-                    <textarea class="form-control mb-3" id="falla@(n)" name="FallaReportada" maxlength="1000" required></textarea>
-                    <label for="fisico@(n)" class="form-label">Estado físico</label>
-                    <input class="form-control mb-3" id="fisico@(n)" name="EstadoFisico" maxlength="500" required />
-                    <label for="accesorios@(n)" class="form-label">Accesorios que entrega</label>
-                    <input class="form-control mb-3" id="accesorios@(n)" name="Accesorios" maxlength="500" />
-                    <button class="btn btn-primary">Registrar solicitud</button>
+                    <partial name="_CamposRecepcion" model="@n.ToString()" />
                 </form>
             </details>
         }

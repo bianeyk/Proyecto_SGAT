@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SGAT.Application.DTOs.Garantias;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Repositories;
 using SGAT.Domain.Entities;
@@ -13,7 +14,8 @@ public sealed class RepuestosOrdenRepository(ApplicationDbContext context) : IRe
         await context.OrdenServicioDetalleProductos.AsNoTracking().Where(d => d.IdOrdenServicio == idOrden)
             .OrderBy(d => d.IdOrdenServicioDetalleProducto)
             .Select(d => new RepuestoOrdenDto(d.IdOrdenServicioDetalleProducto, d.Producto.Nombre,
-                d.LoteProducto.Serial ?? d.LoteProducto.NumeroLote, d.LoteProducto.SerialFabricante, d.PrecioUnitario, d.Estado))
+                d.LoteProducto.Serial ?? d.LoteProducto.NumeroLote, d.LoteProducto.SerialFabricante, d.PrecioUnitario, d.Estado,
+                d.Producto.Condicion, d.GarantiaDias))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<RepuestoDisponibleDto>> BuscarAsync(
@@ -42,6 +44,10 @@ public sealed class RepuestosOrdenRepository(ApplicationDbContext context) : IRe
     public Task<decimal> PrecioAsync(int idProducto, CancellationToken cancellationToken) =>
         context.Productos.AsNoTracking().Where(p => p.IdProducto == idProducto)
             .Select(p => p.PrecioDescuento ?? p.PrecioVenta).SingleAsync(cancellationToken);
+
+    public Task<IReadOnlyList<PlazoProductoDto>> PlazosAsync(
+        IReadOnlyCollection<int> productos, CancellationToken cancellationToken) =>
+        context.PlazosDeProductosAsync(productos, cancellationToken);
 
     public void Agregar(OrdenServicioDetalleProducto repuesto) => context.OrdenServicioDetalleProductos.Add(repuesto);
 }

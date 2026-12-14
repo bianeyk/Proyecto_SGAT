@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using SGAT.Application.DTOs.Servicio;
 using SGAT.Application.DTOs.Tecnico;
 using SGAT.Application.Interfaces.Services;
 using SGAT.Domain.Constants;
@@ -179,12 +180,34 @@ namespace SGAT.Web.Controllers
                     ObtenerUsuarioId()!,
                     HttpContext.RequestAborted));
 
+        [HttpPost("/Tecnico/AgregarServicio/{id:int}")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
+        [ApiExplorerSettings(IgnoreApi = true)]
+        public Task<IActionResult> AgregarServicio(
+            int id, string version, int idServicio, string? observacion) =>
+            CambiarRepuestosAsync(id, "Servicio agregado a la orden.", () =>
+                _tecnicoService.AgregarServicioAsync(
+                    new AgregarServicioOrdenDto(id, version, idServicio, observacion),
+                    ObtenerUsuarioId()!,
+                    HttpContext.RequestAborted));
+
+        [HttpPost("/Tecnico/QuitarServicio/{id:int}")]
+        [Authorize(Roles = RolesSistema.Tecnico)]
+        [ApiExplorerSettings(IgnoreApi = true)]
+        public Task<IActionResult> QuitarServicio(
+            int id, string version, int idDetalle) =>
+            CambiarRepuestosAsync(id, "Servicio retirado de la orden.", () =>
+                _tecnicoService.QuitarServicioAsync(
+                    new QuitarServicioOrdenDto(id, version, idDetalle),
+                    ObtenerUsuarioId()!,
+                    HttpContext.RequestAborted));
+
         private async Task<IActionResult> CambiarRepuestosAsync(
             int id, string mensaje, Func<Task> accion)
         {
             if (!ModelState.IsValid)
             {
-                TempData["Error"] = "Los datos del repuesto no son válidos. Recarga la página.";
+                TempData["Error"] = "Los datos no son válidos. Recarga la página.";
                 return RedirectToAction(nameof(Detalle), new { id });
             }
 

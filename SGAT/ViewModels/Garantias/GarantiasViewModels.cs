@@ -10,6 +10,7 @@ public sealed class FiltroGarantiasViewModel
 {
     [Range(1, int.MaxValue)] public int? IdCliente { get; set; }
     [Range(1, int.MaxValue)] public int? IdFactura { get; set; }
+    [Range(1, int.MaxValue)] public int? IdOrden { get; set; }
     [Range(1, int.MaxValue)] public int? IdProducto { get; set; }
     [Range(1, int.MaxValue)] public int? IdProveedor { get; set; }
     [StringLength(150)] public string? Serial { get; set; }
@@ -20,7 +21,7 @@ public sealed class FiltroGarantiasViewModel
     public int Pagina { get; set; } = PaginaGarantiasDto.Minima;
     public PaginacionGarantiasViewModel Paginacion(int total) => new(Pagina, total, new()
     {
-        ["idCliente"] = IdCliente?.ToString(), ["idFactura"] = IdFactura?.ToString(), ["idProducto"] = IdProducto?.ToString(),
+        ["idCliente"] = IdCliente?.ToString(), ["idFactura"] = IdFactura?.ToString(), ["idOrden"] = IdOrden?.ToString(), ["idProducto"] = IdProducto?.ToString(),
         ["idProveedor"] = IdProveedor?.ToString(), ["serial"] = Serial, ["serialFabricante"] = SerialFabricante,
         ["estado"] = Estado?.ToString(), ["estadoUnidad"] = EstadoUnidad?.ToString()
     });

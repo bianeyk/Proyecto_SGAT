@@ -32,6 +32,23 @@ public sealed class CambiosGarantiasRepository(ApplicationDbContext context) : I
         => context.SolicitudesGarantia.AsNoTracking().AnyAsync(s => s.IdGarantiaCliente == idGarantia
             && s.Estado != EstadoSolicitudGarantiaEnum.CERRADA, cancellationToken);
 
+    // Dos clientes pueden traer documentos distintos con el mismo número, si no son del mismo tipo.
+    public Task<bool> SoporteUsadoAsync(
+        SolicitudGarantia solicitud, string referencia, CancellationToken cancellationToken = default)
+        => context.SolicitudesGarantia.AsNoTracking().AnyAsync(s => s.ReferenciaSoporte != null
+            && s.ReferenciaSoporte.ToUpper().Replace(" ", "").Replace("-", "").Replace(".", "").Replace("/", "").Replace("_", "").Replace("#", "") == referencia
+            && (s.TipoSoporte == solicitud.TipoSoporte || s.IdCliente == solicitud.IdCliente)
+            && s.IdSolicitudGarantia != solicitud.IdSolicitudGarantia
+            && (s.Decision != CoberturaGarantiaEnum.RECHAZADA || s.IdGarantiaCliente != null), cancellationToken);
+
+    public async Task<bool> DocumentoDeSgatAsync(string referencia, CancellationToken cancellationToken = default)
+        => await context.Facturas.AsNoTracking().AnyAsync(f =>
+                f.NumeroFactura.Replace("-", "").Replace(" ", "") == referencia
+                || f.NumeroFacturaFactus!.Replace("-", "").Replace(" ", "") == referencia
+                || f.CufeFactus == referencia, cancellationToken)
+            || await context.OrdenesServicio.AsNoTracking().AnyAsync(o =>
+                o.Codigo.Replace("-", "").Replace(" ", "") == referencia, cancellationToken);
+
     public Task<bool> EsTecnicoActivoAsync(string idUsuario, CancellationToken cancellationToken = default)
         => context.TecnicosActivos().AnyAsync(u => u.Id == idUsuario, cancellationToken);
 

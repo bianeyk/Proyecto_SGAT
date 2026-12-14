@@ -12,13 +12,15 @@ using System.Text.Json;
 
 namespace SGAT.Application.Services;
 
-public sealed class OrdenServicioService(
+public sealed partial class OrdenServicioService(
     IOrdenServicioRepository repository,
     ITransactionManager transactions,
     IAppLockManager bloqueos,
     IFechaServidorService fechaServidor,
     IRepuestosOrden repuestos,
-    ICoberturasOrden coberturas) : IOrdenServicioService
+    ICoberturasOrden coberturas,
+    IServicioRepository servicios,
+    IPoliticaGarantia politica) : IOrdenServicioService
 {
     private const string OrdenCerrada = "Una orden entregada o cancelada conserva su historial y no se puede modificar.";
 
@@ -43,22 +45,29 @@ public sealed class OrdenServicioService(
         orden.Facturas = await repository.FacturasAsync(id, cancellationToken);
         orden.Repuestos = (await repuestos.ConsultarAsync(id, cancellationToken)).Where(r => r.Estado is not
             (EstadoOrdenServicioProductoEnum.CANCELADO or EstadoOrdenServicioProductoEnum.DEVUELTO)).ToList();
-        orden.AdmiteFactura = await AdmiteFacturaAsync(orden, cancellationToken);
+        orden.Servicios = await servicios.DeOrdenAsync(id, cancellationToken);
+        var datos = await repository.DatosCierreAsync(id, cancellationToken);
+        orden.CubiertaPorGarantia = datos.CubiertaPorGarantia;
+        orden.AdmiteFactura = AdmiteFactura(orden);
+        orden.ExigeMotivoSinCobro = orden.AdmiteEdicion && SinCobro(orden.CostoTotal, datos)
+            && await repository.TieneCobrablesAsync(id, cancellationToken);
+        if (orden.FechaEntrega.HasValue)
+            orden.EntregaSinCobro = RegistroTaller.Detalle(
+                await repository.UltimoRegistroTallerAsync(id, RegistroTaller.EntregaSinCobro, cancellationToken));
         if (orden is { FechaEntrega: not null, FechaCierreAdministrativo: null })
             orden.PendientesCierre = CierreAdministrativo.Pendientes(entregada: true,
-                orden.IdEstadoServicio == EstadosServicioSistema.Cancelado, orden.EstadoOrden, orden.CostoTotal,
-                await repository.DatosCierreAsync(id, cancellationToken));
+                orden.IdEstadoServicio == EstadosServicioSistema.Cancelado, orden.EstadoOrden, orden.CostoTotal, datos);
         var destinos = EstadoAtencion.DestinosCustodia(
             orden.IdEstadoServicio, orden.EstadoOrden, orden.IdEstadoEquipo, orden.FechaEntrega.HasValue);
         orden.Destinos = (await EstadosAsync(cancellationToken)).Where(e => destinos.Contains(e.Id)).ToList();
         return orden;
     }
 
-    private async Task<bool> AdmiteFacturaAsync(OrdenServicioDto orden, CancellationToken cancellationToken) =>
+    private static bool AdmiteFactura(OrdenServicioDto orden) =>
         orden is { CostoTotal: > 0, FechaCierreAdministrativo: null }
         && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado
         && EstadoAtencion.TieneResultado(orden.EstadoOrden) && !orden.Facturas.Any(f => f.Vigente)
-        && !(await repository.DatosCierreAsync(orden.IdOrdenServicio, cancellationToken)).CubiertaPorGarantia;
+        && !orden.CubiertaPorGarantia;
 
     // Un técnico ve los importes solo de las órdenes que tiene a su cargo.
     public async Task<OrdenServicioDto?> DetalleParaTecnicoAsync(
@@ -69,6 +78,9 @@ public sealed class OrdenServicioService(
         // Ni el responsable ve facturas o saldos: al bajar el saldo se deduciría cada pago.
         orden.Facturas = [];
         orden.Repuestos = [];
+        orden.Servicios = [];
+        orden.ExigeMotivoSinCobro = false;
+        orden.EntregaSinCobro = null;
         orden.AdmiteFactura = false;
         if (orden.PendientesCierre.Count > 0)
             orden.PendientesCierre = ["Quedan obligaciones por resolver. Las revisa el Administrador o el Gerente."];
@@ -191,24 +203,27 @@ public sealed class OrdenServicioService(
         var orden = await ObtenerVersionadaAsync(id, dto.Version, default);
         ValidarCustodia(orden, dto.IdEstadoServicio);
         var comentario = ComentarioCustodia(dto);
-        if (dto.IdEstadoServicio == EstadosServicioSistema.Entregado) await ExigirFacturaAsync(orden);
+        var entrega = dto.IdEstadoServicio == EstadosServicioSistema.Entregado;
+        // Una orden cancelada devuelve el equipo sin nada que cobrar ni que cubrir.
+        var datos = entrega && orden.IdEstadoServicio != EstadosServicioSistema.Cancelado
+            ? await repository.DatosCierreAsync(id, default) : null;
+        var motivoSinCobro = datos is null ? null : await ExigirCobroAsync(orden, datos, dto.MotivoSinCobro);
         if (dto.IdEstadoServicio == EstadosServicioSistema.Cancelado && await repository.TieneMovimientosAsync(id, default))
             throw new InvalidOperationException("No se puede cancelar una orden con facturas, pagos o repuestos. Los repuestos los libera antes el técnico responsable; si la orden ya tiene resultado, primero la reevalúa.");
         // Antes de cambiar la orden, porque el inventario guarda sus propios cambios.
-        if (dto.IdEstadoServicio == EstadosServicioSistema.Entregado) await repuestos.EntregarAsync(orden, idUsuario, default);
+        if (entrega) await repuestos.EntregarAsync(orden, idUsuario, default);
         var ahoraServidor = await fechaServidor.ObtenerFechaHoraActualAsync();
         var esVigente = await repository.EsAtencionVigenteAsync(orden, default);
-        var cancelada = orden.IdEstadoServicio == EstadosServicioSistema.Cancelado;
         EstadoAtencion.AplicarCustodia(orden, dto.IdEstadoServicio, esVigente);
-        if (dto.IdEstadoServicio == EstadosServicioSistema.Entregado)
+        if (entrega)
         {
             orden.FechaEntrega = ahoraServidor < orden.FechaIngreso ? orden.FechaIngreso : ahoraServidor;
-            // Una orden cancelada devuelve el equipo sin nada que cubrir.
-            if (!cancelada) await coberturas.IniciarAsync(id, orden.FechaEntrega.Value, default);
+            if (datos is not null) await coberturas.IniciarAsync(orden, datos.CubiertaPorGarantia, default);
         }
         var destino = (await EstadosAsync()).Single(e => e.Id == dto.IdEstadoServicio).Nombre;
         RegistrarHistorial(orden, dto.IdEstadoServicio, idUsuario,
             comentario ?? $"Cambio a {destino}.", ahoraServidor);
+        if (motivoSinCobro is not null) ConfirmarSinCobro(orden, motivoSinCobro, idUsuario, ahoraServidor);
         if (orden.FechaEntrega.HasValue && (await PendientesCierreAsync(orden)).Count == 0)
             AplicarCierre(orden, idUsuario, ahoraServidor);
         await repository.PersistirAsync(orden, default);
@@ -276,15 +291,6 @@ public sealed class OrdenServicioService(
         ValoresAnteriores = JsonSerializer.Serialize(FotoDiagnostico.De(orden)),
         ValoresNuevos = JsonSerializer.Serialize(new { Evento = "Reasignación", Detalle = detalle, TecnicoId = nuevo.Id })
     };
-
-    // Con cobro, la factura va antes de la entrega. Pagarla se exige al cerrar, no al entregar.
-    private async Task ExigirFacturaAsync(OrdenServicio orden)
-    {
-        if (orden.CostoTotal <= 0 || orden.IdEstadoServicio == EstadosServicioSistema.Cancelado) return;
-        var datos = await repository.DatosCierreAsync(orden.IdOrdenServicio, default);
-        if (!datos.CubiertaPorGarantia && datos.Facturas.Count == 0)
-            throw new InvalidOperationException("La orden tiene costo y falta su factura. Regístrala antes de entregar el equipo.");
-    }
 
     private async Task<IReadOnlyList<string>> PendientesCierreAsync(OrdenServicio orden) =>
         CierreAdministrativo.Pendientes(orden.FechaEntrega.HasValue,
