@@ -74,7 +74,8 @@ namespace SGAT.Web.Controllers
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]public async Task<IActionResult> Activar([FromForm] string id)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Activar([FromForm] string id)
         {
             if (!IdentityIdValidator.EsValido(id))
             {

@@ -13,6 +13,9 @@ namespace SGAT.Web.ViewModels.Account
         public string UserName { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "La contraseña es obligatoria.")]
+        [StringLength(
+            LimitesValidacion.PasswordMaximo,
+            ErrorMessage = "La contraseña no puede superar los {1} caracteres.")]
         [DataType(DataType.Password)]
         [Display(Name = "Contraseña")]
         public string Password { get; set; } = string.Empty;

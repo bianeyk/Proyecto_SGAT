@@ -60,7 +60,7 @@
             <form asp-action="Index" method="get" class="w-100" role="search">
                 <div class="sg-buscador">
                     <i class="bi bi-search" aria-hidden="true"></i>
-                    <input type="search" name="termino" value="@termino" maxlength="100"
+                    <input type="search" name="termino" value="@termino" minlength="2" maxlength="100"
                            aria-label="Buscar equipos"
                            placeholder="Serial, modelo, marca, cliente o documento" />
                     <button type="submit" class="sg-buscar">Buscar</button>

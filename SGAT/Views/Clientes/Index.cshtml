@@ -105,7 +105,8 @@
                 <div class="sg-clientes-search">
                     <form asp-action="Index" method="get" id="busquedaClientes" class="sg-buscador flex-grow-1" role="search">
                         <i class="bi bi-search" aria-hidden="true"></i>
-                        <input type="search" name="termino" value="@termino" maxlength="100"
+                        <input type="search" name="termino" value="@termino"
+                               minlength="2" maxlength="100"
                                placeholder="Buscar por documento, nombre, correo o teléfono"
                                aria-label="Buscar clientes" />
                         @if (hayFiltros)

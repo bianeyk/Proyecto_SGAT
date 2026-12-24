@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SGAT.Application.DTOs.Usuario;
 using SGAT.Application.Interfaces.Services;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using SGAT.Web.Security;
 using SGAT.Application.Validators;
 using SGAT.Domain.Constants;
+using SGAT.Domain.Entities;
 using SGAT.Application.DTOs.Rol;
 
 
@@ -20,10 +22,25 @@ namespace SGAT.Web.Controllers
         //Inyectar dependencias
         private readonly IUsuarioService _usuarioService;
         private readonly IRolService _rolService;
-        public UsuariosController(IUsuarioService usuarioService, IRolService rolService)
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IEmailService _emailService;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<UsuariosController> _logger;
+
+        public UsuariosController(
+            IUsuarioService usuarioService,
+            IRolService rolService,
+            UserManager<ApplicationUser> userManager,
+            IEmailService emailService,
+            IConfiguration configuration,
+            ILogger<UsuariosController> logger)
         {
             _usuarioService = usuarioService;
             _rolService = rolService;
+            _userManager = userManager;
+            _emailService = emailService;
+            _configuration = configuration;
+            _logger = logger;
         }
         //Get Index
         [HttpGet]
@@ -150,8 +167,12 @@ namespace SGAT.Web.Controllers
                 return View(vm);
             }
 
-            // 5. Confirmar la operación.
-            TempData["Success"] = "Usuario creado correctamente.";
+            // 5. Enviar correo de confirmación y confirmar la operación.
+            var correoEnviado = await EnviarCorreoConfirmacionAsync(dto.Email);
+
+            TempData["Success"] = correoEnviado
+                ? "Usuario creado correctamente. Se envió un correo de confirmación."
+                : "Usuario creado correctamente. No se pudo enviar el correo de confirmación; puede solicitarlo desde el inicio de sesión.";
 
             return RedirectToAction(nameof(Index));
         }
@@ -312,6 +333,54 @@ namespace SGAT.Web.Controllers
                 .Where(r => r.Activo &&
                     RolesSistema.EsRolPermitido(r.Nombre))
                 .ToList();
+        }
+
+        private async Task<bool> EnviarCorreoConfirmacionAsync(string email)
+        {
+            try
+            {
+                var usuario = await _userManager.FindByEmailAsync(email.Trim());
+
+                if (usuario is null || string.IsNullOrWhiteSpace(usuario.Email))
+                {
+                    return false;
+                }
+
+                var token = await _userManager.GenerateEmailConfirmationTokenAsync(usuario);
+
+                var enlace = EnlaceCuentaHelper.GenerarEnlaceCuenta(
+                    Url,
+                    _configuration,
+                    _logger,
+                    "ConfirmEmail",
+                    usuario.Email,
+                    token);
+
+                if (string.IsNullOrWhiteSpace(enlace))
+                {
+                    return false;
+                }
+
+                var mensaje = EnlaceCuentaHelper.ConstruirMensajeConfirmacion(
+                    usuario.NombreCompleto,
+                    enlace);
+
+                await _emailService.EnviarCorreoAsync(
+                    usuario.Email,
+                    "Confirmar correo electrónico - SGAT",
+                    mensaje);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error al enviar el correo de confirmación para {Email}.",
+                    email);
+
+                return false;
+            }
         }
     }
 }

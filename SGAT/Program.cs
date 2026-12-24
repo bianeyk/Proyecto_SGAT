@@ -184,6 +184,13 @@ builder.Services.Configure<IdentityOptions>(options =>
 
     // Usuarios únicos
     options.User.RequireUniqueEmail = true;
+
+    // Confirmación de correo (controlada por configuración):
+    // Para permitir iniciar sesión con correos sin confirmar (ej. en desarrollo),
+    // cambia "SGAT:RequireConfirmedEmail" a false en appsettings.Development.json
+    // (o en appsettings.json para producción). En true exige correo confirmado.
+    options.SignIn.RequireConfirmedEmail =
+        builder.Configuration.GetValue<bool>("SGAT:RequireConfirmedEmail");
 });
 
 // Configurar la validación del Security Stamp  autenticada procesada por la cookie correspondiente.

@@ -70,7 +70,7 @@
                 <input type="hidden" name="filtro" value="@Model.Filtro" />
                 <i class="bi bi-search" aria-hidden="true"></i>
                 <input type="search" name="termino" value="@Model.Termino"
-                       maxlength="100"
+                       minlength="2" maxlength="100"
                        placeholder="Buscar por código, nombre, categoría o marca"
                        aria-label="Buscar productos" />
                 @if (Model.HayBusqueda)

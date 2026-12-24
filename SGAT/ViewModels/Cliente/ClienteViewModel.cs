@@ -28,7 +28,6 @@ namespace SGAT.Web.ViewModels.Cliente
         [EmailAddress(ErrorMessage = "Ingresa un correo electrónico válido.")]
         [StringLength(150, ErrorMessage = "El correo no puede superar los 150 caracteres.")]
         [Display(Name = "Correo electrónico")]
-        [RegularExpression(@"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", ErrorMessage = "Ingrese un correo electrónico corporativo o personal válido.")]
         public string? Email { get; set; }
 
         [StringLength(255, ErrorMessage = "La dirección no puede superar los 255 caracteres.")]

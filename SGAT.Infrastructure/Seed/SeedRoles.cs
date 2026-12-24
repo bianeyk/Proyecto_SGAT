@@ -93,6 +93,7 @@ namespace SGAT.Infrastructure.Seed
         {
             UserName = email,
             Email = email,
+            EmailConfirmed = true,
             Activo = true
         };
 
@@ -143,13 +144,29 @@ namespace SGAT.Infrastructure.Seed
     // 7. Comprobar los roles del usuario existente.
     var rolesUsuario = await userManager.GetRolesAsync(usuario);
 
-    // 8. Si tiene exactamente el rol Administrador, no hacer cambios.
+    // 8. Si tiene exactamente el rol Administrador, confirmar correo si aún está pendiente y no hacer otros cambios.
     if (rolesUsuario.Count == 1 &&
         string.Equals(
             rolesUsuario[0],
             nombreRol,
             StringComparison.OrdinalIgnoreCase))
     {
+        if (!usuario.EmailConfirmed)
+        {
+            usuario.EmailConfirmed = true;
+            var resultadoConfirmar = await userManager.UpdateAsync(usuario);
+
+            if (!resultadoConfirmar.Succeeded)
+            {
+                var errores = string.Join(
+                    ", ",
+                    resultadoConfirmar.Errors.Select(e => e.Description));
+
+                throw new InvalidOperationException(
+                    $"No se pudo confirmar el correo del administrador inicial: {errores}");
+            }
+        }
+
         return;
     }
 

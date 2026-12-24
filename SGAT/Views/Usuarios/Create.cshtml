@@ -33,6 +33,7 @@
                         <div class="mb-3">
                             <label asp-for="NombreCompleto" class="form-label fw-semibold"></label>
                             <input asp-for="NombreCompleto"
+                                   maxlength="100"
                                    class="form-control"
                                    placeholder="Ejemplo: Juan Pérez"
                                    autocomplete="name" />
@@ -43,6 +44,7 @@
                             <label asp-for="Email" class="form-label fw-semibold"></label>
                             <input asp-for="Email"
                                    type="email"
+                                   maxlength="256"
                                    class="form-control"
                                    placeholder="ejemplo@correo.com"
                                    autocomplete="email" />
@@ -54,6 +56,7 @@
                                 <label asp-for="Password" class="form-label fw-semibold"></label>
                                 <input asp-for="Password"
                                        type="password"
+                                       maxlength="100"
                                        class="form-control"
                                        placeholder="••••••••"
                                        autocomplete="new-password" />
@@ -64,6 +67,7 @@
                                 <label asp-for="ConfirmPassword" class="form-label fw-semibold"></label>
                                 <input asp-for="ConfirmPassword"
                                        type="password"
+                                       maxlength="100"
                                        class="form-control"
                                        placeholder="••••••••"
                                        autocomplete="new-password" />

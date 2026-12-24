@@ -63,7 +63,15 @@
     }
 
     const lineas = document.getElementById('lineas');
+    const erroresJs = document.getElementById('errores-factura-js');
+    const abonoInput = document.getElementById('AbonoInicial');
+    const formulario = lineas?.closest('form');
     const plantilla = lineas.querySelector('.linea')?.cloneNode(true);
+    const mostrarError = (mensaje) => {
+        if (!erroresJs) return;
+        erroresJs.textContent = mensaje;
+        erroresJs.classList.toggle('d-none', !mensaje);
+    };
     const reindexar = () => {
         lineas.querySelectorAll('.linea').forEach((linea, indice) => {
             linea.querySelectorAll('[name]').forEach(campo => {
@@ -93,6 +101,10 @@
         const vista = document.getElementById('total-vista');
         vista.textContent = formato.format(total);
         vista.dataset.valor = total.toFixed(2);
+        const abonoEl = document.getElementById('AbonoInicial');
+        if (abonoEl) {
+            abonoEl.max = total > 0 ? total.toFixed(2) : '99999999.99';
+        }
         lineas.dispatchEvent(new CustomEvent('total-cambiado'));
     };
     lineas.addEventListener('input', actualizarTotales);
@@ -104,6 +116,33 @@
         reindexar();
         actualizarTotales();
     });
+    if (formulario) {
+        formulario.addEventListener('submit', evento => {
+            mostrarError('');
+            const filas = lineas.querySelectorAll('.linea');
+            if (filas.length === 0) {
+                evento.preventDefault();
+                mostrarError('La factura debe tener al menos una línea de detalle.');
+                return;
+            }
+            let total = 0;
+            for (const fila of filas) {
+                const cantidad = Number(fila.querySelector('.cantidad')?.value);
+                const precio = Number(fila.querySelector('.precio')?.value);
+                if (!Number.isFinite(cantidad) || cantidad < 1 || !Number.isFinite(precio) || precio < 0) {
+                    evento.preventDefault();
+                    mostrarError('Verifica que todas las líneas tengan cantidad mayor o igual a 1 y precio válido.');
+                    return;
+                }
+                total += cantidad * precio;
+            }
+            const abono = Number(abonoInput?.value || 0);
+            if (Number.isFinite(abono) && abono > total + 0.0001) {
+                evento.preventDefault();
+                mostrarError('El abono inicial no puede superar el total de la factura.');
+            }
+        });
+    }
     document.getElementById('agregar').addEventListener('click', () => {
         if (!plantilla) return;
         const linea = plantilla.cloneNode(true);

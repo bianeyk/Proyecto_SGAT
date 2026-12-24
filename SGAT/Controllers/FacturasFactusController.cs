@@ -20,6 +20,7 @@ public sealed class FacturasFactusController(IFactusService factus) : Controller
 
     [HttpPost("validar")]
     [Consumes("application/json")]
+    [RequestSizeLimit(1_048_576)]
     public async Task<IActionResult> CrearYValidarAsync([FromBody] JsonElement factura, CancellationToken cancellationToken)
     {
         if (factura.ValueKind != JsonValueKind.Object ||

@@ -59,6 +59,7 @@ public sealed class FacturaService(
             throw new ArgumentException("El formulario no es válido. Ábrelo de nuevo.");
         if (await FacturaDeOperacionAsync(dto) is int existente)
             return Repetida(await ObtenerEditableAsync(existente), ConstruirFactura(dto, idUsuarioCrea), dto);
+        await ValidarInventarioAsync(dto, default);
         var cliente = await facturas.GetClienteActivoAsync(dto.IdCliente, default)
             ?? throw new ArgumentException("Selecciona un cliente válido.");
         await UsarVencimientoDeOrdenAsync(dto);
@@ -73,6 +74,7 @@ public sealed class FacturaService(
     public async Task<FacturaDto> ActualizarAsync(int id, CrearFacturaDto dto, string idUsuario)
     {
         Validar(dto, idUsuario);
+        await ValidarInventarioAsync(dto, default);
         var factura = await ObtenerEditableAsync(id);
         if (factura.ReferenciaFactus is not null && EsValidada(factura))
             throw new InvalidOperationException("Una factura validada por DIAN no se puede editar; corrígela con una nota crédito o débito.");
@@ -520,6 +522,7 @@ public sealed class FacturaService(
         var impuestos = 0m;
         foreach (var detalle in dto.Detalles)
         {
+            var tipo = detalle.Tipo.Trim().ToUpperInvariant();
             var linea = detalle.Cantidad * detalle.PrecioUnitario;
             subtotal += linea;
             impuestos += dto.FacturaElectronica
@@ -530,7 +533,7 @@ public sealed class FacturaService(
             for (var i = 0; i < lineas; i++)
                 factura.Detalles.Add(new FacturaDetalle
                 {
-                    Tipo = detalle.Tipo.ToUpperInvariant(), IdProducto = detalle.IdProducto,
+                    Tipo = tipo, IdProducto = detalle.IdProducto,
                     Descripcion = detalle.Descripcion.Trim(), Cantidad = detalle.Cantidad / lineas,
                     PrecioUnitario = detalle.PrecioUnitario, TarifaImpuesto = detalle.TarifaImpuesto ?? 0,
                     GarantiaDias = detalle.GarantiaDias
@@ -553,6 +556,75 @@ public sealed class FacturaService(
         Enum.TryParse<MetodoPagoEnum>(metodo, true, out var resultado) && (ReglasPago.Metodos.Contains(resultado) || resultado == anterior)
             ? resultado : throw new ArgumentException("Selecciona un método de pago local válido.");
 
+    private async Task ValidarInventarioAsync(CrearFacturaDto dto, CancellationToken cancellationToken)
+    {
+        var cantidadPorProducto = new Dictionary<int, int>();
+        var cantidadPorLote = new Dictionary<int, int>();
+
+        foreach (var detalle in dto.Detalles)
+        {
+            var tipo = ValidarTipoDetalle(detalle);
+            if (tipo == "SERVICIO" || detalle.IdProducto is null or <= 0)
+            {
+                if (detalle.IdLoteProducto is not null)
+                    throw new ArgumentException("Selecciona un producto para usar un lote.");
+                continue;
+            }
+
+            var idProducto = detalle.IdProducto.Value;
+            cantidadPorProducto[idProducto] = cantidadPorProducto.GetValueOrDefault(idProducto) + detalle.Cantidad;
+
+            if (detalle.IdLoteProducto is int idLote)
+                cantidadPorLote[idLote] = cantidadPorLote.GetValueOrDefault(idLote) + detalle.Cantidad;
+        }
+
+        await ValidarStockProductosAsync(dto.Detalles, cantidadPorProducto, cantidadPorLote, cancellationToken);
+    }
+
+    private static string ValidarTipoDetalle(CrearFacturaDetalleDto detalle)
+    {
+        var tipo = detalle.Tipo?.Trim().ToUpperInvariant();
+        if (tipo is not ("PRODUCTO" or "SERVICIO"))
+            throw new ArgumentException("Cada detalle debe indicar el tipo PRODUCTO o SERVICIO.");
+        if (tipo == "SERVICIO" && (detalle.IdProducto is not null || detalle.IdLoteProducto is not null))
+            throw new ArgumentException("Un detalle de tipo SERVICIO no debe tener un producto o lote asociado.");
+        return tipo;
+    }
+
+    private async Task ValidarStockProductosAsync(
+        List<CrearFacturaDetalleDto> detalles,
+        Dictionary<int, int> cantidadPorProducto,
+        Dictionary<int, int> cantidadPorLote,
+        CancellationToken cancellationToken)
+    {
+        foreach (var (idProducto, totalSolicitado) in cantidadPorProducto)
+        {
+            var producto = await facturas.GetProductoActivoAsync(idProducto, cancellationToken)
+                ?? throw new ArgumentException("El producto seleccionado no existe o está inactivo.");
+
+            var lotesDelProducto = detalles
+                .Where(d => d.IdProducto == idProducto && d.IdLoteProducto.HasValue)
+                .Select(d => d.IdLoteProducto!.Value)
+                .Distinct();
+
+            var cantidadEnLotes = 0;
+            foreach (var idLote in lotesDelProducto)
+            {
+                var lote = await facturas.GetLoteAsync(idLote, cancellationToken)
+                    ?? throw new ArgumentException("El lote seleccionado no existe.");
+                if (lote.IdProducto != producto.IdProducto)
+                    throw new ArgumentException("El lote seleccionado no pertenece al producto.");
+                if (lote.CantidadDisponible < cantidadPorLote[idLote])
+                    throw new ArgumentException($"El lote no tiene stock suficiente de {producto.Nombre}.");
+                cantidadEnLotes += cantidadPorLote[idLote];
+            }
+
+            var cantidadSinLote = totalSolicitado - cantidadEnLotes;
+            if (cantidadSinLote > 0 && producto.StockActual - producto.StockReservado < cantidadSinLote)
+                throw new ArgumentException($"No hay stock suficiente de {producto.Nombre}.");
+        }
+    }
+
     private static void Validar(CrearFacturaDto dto, string usuario)
     {
         ArgumentNullException.ThrowIfNull(dto);
@@ -573,6 +645,12 @@ public sealed class FacturaService(
             throw new ArgumentException("Los precios y el abono admiten máximo dos decimales.");
         if (dto.AbonoInicial < 0) throw new ArgumentException("El abono inicial no puede ser negativo.");
         if (Vencimiento(dto) is null && dto is { FacturaElectronica: true, FormaPagoFactus: "2" }) throw new ArgumentException(VencimientoInvalido);
+        var total = dto.Detalles.Sum(d => d.Cantidad * d.PrecioUnitario) +
+            (dto.FacturaElectronica
+                ? dto.Detalles.Sum(d => Math.Round(d.Cantidad * d.PrecioUnitario * (d.TarifaImpuesto ?? 0m) / 100m, 2))
+                : 0m);
+        if (dto.AbonoInicial > total)
+            throw new ArgumentException("El abono inicial no puede superar el total de la factura.");
         if (!dto.FacturaElectronica) return;
         if (dto.Detalles.Any(d => d.TarifaImpuesto is null))
             throw new ArgumentException("Elige el IVA de cada línea de la factura electrónica.");

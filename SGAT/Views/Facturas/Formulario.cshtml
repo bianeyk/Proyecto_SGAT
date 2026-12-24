@@ -8,6 +8,7 @@
         <input asp-for="IdFactura" type="hidden" />
         <input asp-for="Operacion" type="hidden" />
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div id="errores-factura-js" class="alert alert-danger d-none" role="alert"></div>
         <div class="row g-3">
             <div class="col-md-5"><label asp-for="IdCliente" class="form-label">Cliente</label>
                 <select asp-for="IdCliente" class="form-select">
@@ -57,7 +58,7 @@
         <div id="lineas">
         @for (var i = 0; i < Model.Detalles.Count; i++) {
             <div class="row g-2 mb-2 linea" data-elegidas="@string.Join(",", Model.Detalles[i].Unidades)">
-                <div class="col-md-2"><select name="Detalles[@i].Tipo" class="form-select"><option value="PRODUCTO">Producto</option><option value="SERVICIO" selected="@(Model.Detalles[i].Tipo == "SERVICIO")">Servicio</option></select></div>
+                <div class="col-md-2"><select name="Detalles[@i].Tipo" class="form-select" required><option value="PRODUCTO">Producto</option><option value="SERVICIO" selected="@(Model.Detalles[i].Tipo == "SERVICIO")">Servicio</option></select></div>
                 <div class="col-md-3">
                     <select name="Detalles[@i].IdProducto" class="form-select">
                         <option value="">Elige el producto</option>
@@ -68,9 +69,9 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-2"><input name="Detalles[@i].Descripcion" value="@Model.Detalles[i].Descripcion" class="form-control" placeholder="Descripción" required /></div>
-                <div class="col-md-1"><input name="Detalles[@i].Cantidad" value="@Model.Detalles[i].Cantidad" type="number" min="1" class="form-control cantidad" placeholder="Cant." required /></div>
-                <div class="col-md-2"><input name="Detalles[@i].PrecioUnitario" value="@Model.Detalles[i].PrecioUnitario" type="number" min="0" step=".01" class="form-control precio" placeholder="Precio unitario" required /></div>
+                <div class="col-md-2"><input name="Detalles[@i].Descripcion" value="@Model.Detalles[i].Descripcion" maxlength="255" class="form-control" placeholder="Descripción" required /></div>
+                <div class="col-md-1"><input name="Detalles[@i].Cantidad" value="@Model.Detalles[i].Cantidad" type="number" min="1" max="2147483647" class="form-control cantidad" placeholder="Cant." required /></div>
+                <div class="col-md-2"><input name="Detalles[@i].PrecioUnitario" value="@Model.Detalles[i].PrecioUnitario" type="number" min="0" max="99999999.99" step=".01" class="form-control precio" placeholder="Precio unitario" required /></div>
                 <div class="col-md-1"><button type="button" class="btn btn-outline-danger quitar">×</button></div>
                 <div class="col-md-3 d-none linea-iva">
                     <label class="form-label small mb-1">IVA de esta línea
@@ -113,7 +114,7 @@
             {
                 <div class="col-md-3">
                     <label asp-for="AbonoInicial" class="form-label"></label>
-                    <input asp-for="AbonoInicial" class="form-control" type="number" min="0" step=".01" aria-describedby="ayudaAbono" />
+                    <input asp-for="AbonoInicial" class="form-control" type="number" min="0" max="99999999.99" step=".01" aria-describedby="ayudaAbono" />
                     <small id="ayudaAbono" class="form-text">Queda como pago, con la fecha de la factura y el medio elegido.</small>
                     <button type="button" class="btn btn-sm btn-link p-0" id="pago-completo">Recibí el total</button>
                 </div>
@@ -121,7 +122,7 @@
                 <div class="col-md-3"><label asp-for="ObservacionPago" class="form-label"></label><input asp-for="ObservacionPago" class="form-control" maxlength="255" /><span asp-validation-for="ObservacionPago" class="text-danger"></span></div>
             }
             <div class="col-md-3"><label asp-for="FechaVencimiento" class="form-label"></label><input asp-for="FechaVencimiento" type="date" class="form-control" aria-describedby="ayudaVencimiento" /><small id="ayudaVencimiento" class="form-text">Obligatorio si la venta queda con saldo. En una orden se usa el de su crédito.</small></div>
-            <div class="col-md-6"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" class="form-control"></textarea></div>
+            <div class="col-md-6"><label asp-for="Observaciones" class="form-label"></label><textarea asp-for="Observaciones" maxlength="2000" class="form-control"></textarea></div>
         </div>
         <hr />
         <div class="form-check form-switch mb-3"><input asp-for="FacturaElectronica" class="form-check-input" /><label asp-for="FacturaElectronica" class="form-check-label">¿Desea factura electrónica DIAN?</label>

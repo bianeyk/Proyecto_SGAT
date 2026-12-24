@@ -127,6 +127,14 @@ namespace SGAT.Infrastructure.Repositories
         public void RetirarDetalles(Factura factura) =>
             _context.FacturaDetalles.RemoveRange(factura.Detalles);
 
+        public Task<Producto?> GetProductoActivoAsync(int idProducto, CancellationToken cancellationToken) =>
+            _context.Productos.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.IdProducto == idProducto && p.Activo, cancellationToken);
+
+        public Task<LoteProducto?> GetLoteAsync(int idLoteProducto, CancellationToken cancellationToken) =>
+            _context.LotesProducto.AsNoTracking()
+                .FirstOrDefaultAsync(l => l.IdLoteProducto == idLoteProducto, cancellationToken);
+
         public async Task PersistirAsync(Factura factura, CancellationToken cancellationToken)
         {
             if (factura.IdFactura == 0) await _dbSet.AddAsync(factura, cancellationToken);

@@ -14,6 +14,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
         "texto-comercial": /[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ\s.,()\/&'+-]/g,
 
+        "descripcion-producto": /[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ\s.,()\/&'+-]/g,
+
+        "serial-equipo": /[^A-Za-z0-9._\/-]/g,
+
         "correo": /\*/g,
 
         "direccion": /[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ\s#.,\/-]/g

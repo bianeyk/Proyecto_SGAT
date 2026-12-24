@@ -6,6 +6,9 @@ namespace SGAT.Web.ViewModels.Account
     public class CambiarPasswordViewModel
     {
         [Required(ErrorMessage = "La contraseña actual es obligatoria.")]
+        [StringLength(
+            LimitesValidacion.PasswordMaximo,
+            ErrorMessage = "La contraseña no puede superar los {1} caracteres.")]
         [DataType(DataType.Password)]
         [Display(Name = "Contraseña actual")]
         public string PasswordActual { get; set; } = string.Empty;

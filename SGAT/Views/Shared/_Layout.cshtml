@@ -4,6 +4,10 @@
     var esAdmin = autenticado && User.IsInRole(RolesSistema.Administrador);
     var esAdminOGerente = autenticado && (esAdmin || User.IsInRole(RolesSistema.Gerente));
     var controlador = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var accion = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    var esPantallaLogin = controlador.Equals("Account", StringComparison.OrdinalIgnoreCase)
+        && accion.Equals("Login", StringComparison.OrdinalIgnoreCase);
+    var mostrarNavbar = autenticado && !esPantallaLogin;
     var enCatalogo = controlador is "Productos" or "Servicios" or "Existencias" or "Compras" or "Marcas" or "Categorias" or "CategoriasProducto" or "CategoriasDispositivo";
     var enAdmin = controlador is "Usuarios" or "Roles" or "Proveedores" or "Empresa";
 }
@@ -36,9 +40,11 @@
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="d-flex flex-column min-vh-100 bg-body-tertiary">
-    <header>
-        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm mb-3">
-            <div class="page-container page-container--wide">
+    @if (mostrarNavbar)
+    {
+        <header>
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm mb-3">
+                <div class="container-fluid page-container page-container--wide">
                 @if (autenticado)
                 {
                     <a class="navbar-brand fw-bold text-primary d-inline-flex align-items-center gap-1" asp-area="" asp-controller="Home" asp-action="Index">
@@ -288,6 +294,7 @@
             </div>
         </nav>
     </header>
+    }
 
     <div class="container flex-grow-1">
         <main role="main" class="pb-4">

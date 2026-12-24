@@ -27,6 +27,8 @@ namespace SGAT.Application.Interfaces.Repositories
         Task<Cliente?> GetClienteActivoAsync(int idCliente, CancellationToken cancellationToken);
         // La base no borra en cascada: las líneas se retiran antes de reemplazarlas o de eliminar la factura.
         void RetirarDetalles(Factura factura);
+        Task<Producto?> GetProductoActivoAsync(int idProducto, CancellationToken cancellationToken);
+        Task<LoteProducto?> GetLoteAsync(int idLoteProducto, CancellationToken cancellationToken);
         Task PersistirAsync(Factura factura, CancellationToken cancellationToken);
     }
 }

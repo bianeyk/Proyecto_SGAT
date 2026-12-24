@@ -112,16 +112,18 @@ namespace SGAT.Application.Services
 
         private static string NormalizarDocumento(string? documento)
         {
+            const string campo = nameof(CrearClienteDto.NumDocumento);
+
             if (string.IsNullOrWhiteSpace(documento))
-                throw new ArgumentException("El número de documento es obligatorio.");
+                throw new ArgumentException("El número de documento es obligatorio.", campo);
 
             var limpio = documento.Trim();
 
             if (limpio.Length > 15)
-                throw new ArgumentException("El documento no puede superar los 15 caracteres.");
+                throw new ArgumentException("El documento no puede superar los 15 caracteres.", campo);
 
             if (!limpio.All(char.IsDigit))
-                throw new ArgumentException("El documento solo debe contener números.");
+                throw new ArgumentException("El documento solo debe contener números.", campo);
 
             return limpio;
         }
@@ -158,44 +160,49 @@ namespace SGAT.Application.Services
                 string? email,
                 string? direccion)
         {
+            const string campoNombre = nameof(CrearClienteDto.Nombre);
+            const string campoTelefono = nameof(CrearClienteDto.Telefono);
+            const string campoEmail = nameof(CrearClienteDto.Email);
+            const string campoDireccion = nameof(CrearClienteDto.Direccion);
+
             if (string.IsNullOrWhiteSpace(nombre))
-                throw new ArgumentException("El nombre es obligatorio.");
+                throw new ArgumentException("El nombre es obligatorio.", campoNombre);
 
             var nombreLimpio = TextNormalization.CollapseWhitespace(nombre);
             if (nombreLimpio.Length > 250)
-                throw new ArgumentException("El nombre no puede superar los 250 caracteres.");
+                throw new ArgumentException("El nombre no puede superar los 250 caracteres.", campoNombre);
 
             if (!NombreValido.IsMatch(nombreLimpio))
-                throw new ArgumentException("El nombre contiene caracteres no permitidos.");
+                throw new ArgumentException("El nombre contiene caracteres no permitidos.", campoNombre);
 
             if (string.IsNullOrWhiteSpace(telefono))
-                throw new ArgumentException("El teléfono es obligatorio.");
+                throw new ArgumentException("El teléfono es obligatorio.", campoTelefono);
 
             var telefonoLimpio = telefono.Trim();
             if (telefonoLimpio.Length > 20)
-                throw new ArgumentException("El teléfono no puede superar los 20 caracteres.");
+                throw new ArgumentException("El teléfono no puede superar los 20 caracteres.", campoTelefono);
 
             if (!TelefonoValido.IsMatch(telefonoLimpio))
-                throw new ArgumentException("El teléfono solo debe contener números.");
+                throw new ArgumentException("El teléfono solo debe contener números.", campoTelefono);
 
             var emailLimpio = TextNormalization.TrimOptional(email);
             if (emailLimpio is not null)
             {
                 if (emailLimpio.Length > 150)
-                    throw new ArgumentException("El correo no puede superar los 150 caracteres.");
+                    throw new ArgumentException("El correo no puede superar los 150 caracteres.", campoEmail);
 
                 if (!EmailValido.IsMatch(emailLimpio))
-                    throw new ArgumentException("El correo electrónico no tiene un formato válido.");
+                    throw new ArgumentException("El correo electrónico no tiene un formato válido.", campoEmail);
             }
 
             var direccionLimpia = TextNormalization.CollapseOptional(direccion);
             if (direccionLimpia is not null)
             {
                 if (direccionLimpia.Length > 255)
-                    throw new ArgumentException("La dirección no puede superar los 255 caracteres.");
+                    throw new ArgumentException("La dirección no puede superar los 255 caracteres.", campoDireccion);
 
                 if (!DireccionValida.IsMatch(direccionLimpia))
-                    throw new ArgumentException("La dirección contiene caracteres no permitidos.");
+                    throw new ArgumentException("La dirección contiene caracteres no permitidos.", campoDireccion);
             }
 
             return (nombreLimpio, telefonoLimpio, emailLimpio, direccionLimpia);

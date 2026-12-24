@@ -81,7 +81,7 @@
                 <input type="hidden" name="tipo" value="@Model.Tipo" />
                 <i class="bi bi-search" aria-hidden="true"></i>
                 <input type="search" name="termino" value="@Model.Termino"
-                       maxlength="100"
+                       minlength="2" maxlength="100"
                        aria-label="Buscar por inicio del nombre"
                        placeholder="Buscar por inicio del nombre" />
                 @if (hayBusqueda)

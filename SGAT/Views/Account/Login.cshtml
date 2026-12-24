@@ -33,6 +33,17 @@
 
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
 
+                    @if (ViewData["MostrarReenviarConfirmacion"] is true)
+                    {
+                        <div class="mb-3 text-center">
+                            <a asp-controller="Account"
+                               asp-action="ResendEmailConfirmation"
+                               class="text-primary text-decoration-none small fw-semibold">
+                                Reenviar enlace de confirmación de correo
+                            </a>
+                        </div>
+                    }
+
                     <!-- Formulario -->
                     <form asp-controller="Account"
                           asp-action="Login"
@@ -66,6 +77,7 @@
 
                                 <input asp-for="Password"
                                        type="password"
+                                       maxlength="100"
                                        class="form-control bg-light border-start-0 border-end-0 ps-0"
                                        placeholder="••••••••"
                                        autocomplete="current-password" />

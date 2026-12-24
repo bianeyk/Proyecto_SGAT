@@ -116,7 +116,7 @@ namespace SGAT.Web.Controllers
             }
             catch (ArgumentException ex)
             {
-                ModelState.AddModelError(nameof(vm.NumDocumento), ex.Message);
+                AgregarErrorCliente(ex, nameof(vm.NumDocumento));
                 return View(vm);
             }
         }
@@ -188,9 +188,28 @@ namespace SGAT.Web.Controllers
             catch (ArgumentException ex)
             {
                 vm.NumDocumento = clienteActual.NumDocumento;
-                ModelState.AddModelError(string.Empty, ex.Message);
+                AgregarErrorCliente(ex, string.Empty);
                 return View(vm);
             }
+        }
+
+        private void AgregarErrorCliente(ArgumentException ex, string campoPorDefecto)
+        {
+            var mensaje = string.IsNullOrWhiteSpace(ex.ParamName)
+                ? ex.Message
+                : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty).TrimEnd();
+
+            var campo = ex.ParamName switch
+            {
+                nameof(ClienteViewModel.NumDocumento)
+                or nameof(ClienteViewModel.Nombre)
+                or nameof(ClienteViewModel.Telefono)
+                or nameof(ClienteViewModel.Email)
+                or nameof(ClienteViewModel.Direccion) => ex.ParamName,
+                _ => campoPorDefecto
+            };
+
+            ModelState.AddModelError(campo, mensaje);
         }
 
         [HttpGet]

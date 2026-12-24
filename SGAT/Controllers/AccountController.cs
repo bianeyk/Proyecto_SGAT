@@ -89,6 +89,11 @@ namespace SGAT.Web.Controllers
             // 4. Comprobar el resultado de autenticación.
             if (!resultado.Succeeded)
             {
+                if (resultado.IsNotAllowed && !usuario.EmailConfirmed)
+                {
+                    return LoginCorreoNoConfirmado(model);
+                }
+
                 return LoginInvalido(model);
             }
 
@@ -155,6 +160,20 @@ namespace SGAT.Web.Controllers
             ModelState.AddModelError(
                 string.Empty,
                 "Usuario o contraseña incorrectos.");
+
+            return View(nameof(Login), model);
+        }
+
+        private IActionResult LoginCorreoNoConfirmado(LoginViewModel model)
+        {
+            model.Password = string.Empty;
+            ModelState.Remove(nameof(LoginViewModel.Password));
+
+            ModelState.AddModelError(
+                string.Empty,
+                "Debes confirmar tu correo electrónico antes de iniciar sesión.");
+
+            ViewData["MostrarReenviarConfirmacion"] = true;
 
             return View(nameof(Login), model);
         }
@@ -443,37 +462,136 @@ namespace SGAT.Web.Controllers
             return RedirectToAction(nameof(Login));
         }
 
+        // GET: /Account/ConfirmEmail
+        [HttpGet]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public async Task<IActionResult> ConfirmEmail(
+            [FromQuery] string? email,
+            [FromQuery, PreserveString] string? token)
+        {
+            Response.Headers["Referrer-Policy"] = "no-referrer";
+
+            if (string.IsNullOrWhiteSpace(email) ||
+                string.IsNullOrWhiteSpace(token) ||
+                email.Length > LimitesValidacion.EmailMaximo ||
+                token.Length > LimitesValidacion.TokenRecuperacionMaximo ||
+                !new EmailAddressAttribute().IsValid(email))
+            {
+                return VistaConfirmacionCorreo(false, "El enlace de confirmación no es válido o ha expirado.");
+            }
+
+            var usuario = await _userManager.FindByEmailAsync(email.Trim());
+
+            if (usuario is null || !usuario.Activo)
+            {
+                return VistaConfirmacionCorreo(false, "El enlace de confirmación no es válido o ha expirado.");
+            }
+
+            if (usuario.EmailConfirmed)
+            {
+                return VistaConfirmacionCorreo(true, "Tu correo electrónico ya estaba confirmado. Ya puedes iniciar sesión.");
+            }
+
+            var resultado = await _userManager.ConfirmEmailAsync(usuario, token);
+
+            if (!resultado.Succeeded)
+            {
+                return VistaConfirmacionCorreo(false, "El enlace de confirmación no es válido o ha expirado.");
+            }
+
+            return VistaConfirmacionCorreo(true, "¡Tu correo electrónico ha sido confirmado correctamente! Ya puedes iniciar sesión.");
+        }
+
+        // GET: /Account/ResendEmailConfirmation
+        [HttpGet]
+        public IActionResult ResendEmailConfirmation()
+        {
+            return View(new ResendEmailConfirmationViewModel());
+        }
+
+        // POST: /Account/ResendEmailConfirmation
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimitPolicies.ForgotPassword)]
+        public async Task<IActionResult> ResendEmailConfirmation(
+            [FromForm] ResendEmailConfirmationViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var email = model.Email.Trim();
+            var usuario = await _userManager.FindByEmailAsync(email);
+
+            if (usuario is null ||
+                !usuario.Activo ||
+                string.IsNullOrWhiteSpace(usuario.Email) ||
+                usuario.EmailConfirmed)
+            {
+                return RedirectToAction(nameof(ResendEmailConfirmationSent));
+            }
+
+            try
+            {
+                var token = await _userManager.GenerateEmailConfirmationTokenAsync(usuario);
+
+                var enlace = EnlaceCuentaHelper.GenerarEnlaceCuenta(
+                    Url,
+                    _configuration,
+                    _logger,
+                    nameof(ConfirmEmail),
+                    usuario.Email,
+                    token);
+
+                if (string.IsNullOrWhiteSpace(enlace))
+                {
+                    return RedirectToAction(nameof(ResendEmailConfirmationSent));
+                }
+
+                var mensaje = EnlaceCuentaHelper.ConstruirMensajeConfirmacion(
+                    usuario.NombreCompleto,
+                    enlace);
+
+                await _emailService.EnviarCorreoAsync(
+                    usuario.Email,
+                    "Confirmar correo electrónico - SGAT",
+                    mensaje);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Error al reenviar el correo de confirmación.");
+            }
+
+            return RedirectToAction(nameof(ResendEmailConfirmationSent));
+        }
+
+        // GET: /Account/ResendEmailConfirmationSent
+        [HttpGet]
+        public IActionResult ResendEmailConfirmationSent()
+        {
+            return View();
+        }
+
+        private IActionResult VistaConfirmacionCorreo(bool confirmado, string mensaje)
+        {
+            ViewBag.Confirmado = confirmado;
+            ViewBag.Mensaje = mensaje;
+            return View(nameof(ConfirmEmail));
+        }
+
         // Genera un enlace de recuperación de contraseña válido y seguro.
         private string? GenerarEnlaceRecuperacion(string email,string token)
         {
-            var baseUrl = _configuration["AppSettings:BaseUrl"];
-
-            if (!Uri.TryCreate(
-                    baseUrl,
-                    UriKind.Absolute,
-                    out var uri) ||
-                uri.Scheme != Uri.UriSchemeHttps ||
-                !string.IsNullOrEmpty(uri.UserInfo) ||
-                !string.IsNullOrEmpty(uri.Query) ||
-                !string.IsNullOrEmpty(uri.Fragment) ||
-                uri.AbsolutePath != "/")
-            {
-                _logger.LogError(
-                    "La configuración AppSettings:BaseUrl no es válida.");
-
-                return null;
-            }
-
-            return Url.Action(
-                action: nameof(ResetPassword),
-                controller: "Account",
-                values: new
-                {
-                    email,
-                    token
-                },
-                protocol: uri.Scheme,
-                host: uri.Authority);
+            return EnlaceCuentaHelper.GenerarEnlaceCuenta(
+                Url,
+                _configuration,
+                _logger,
+                nameof(ResetPassword),
+                email,
+                token);
         }
 
         // Muestra un mensaje de error cuando el enlace de recuperación no es válido o ha expirado.

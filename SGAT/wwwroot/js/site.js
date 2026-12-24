@@ -9,6 +9,12 @@
         }
     }, { passive: false });
 
+    // Token antiforgery para peticiones fetch de la misma aplicación.
+    window.sgatAntiForgeryToken = function () {
+        const campo = document.querySelector('input[name="__RequestVerificationToken"]');
+        return campo ? campo.value : "";
+    };
+
     // Validación amigable de búsquedas antes de enviar.
     const formulariosBusqueda = document.querySelectorAll(
         'form.sg-buscador, form[data-validar-busqueda="true"]'
@@ -202,6 +208,16 @@
 
         modalEl.addEventListener("hidden.bs.modal", function () {
             formularioPendiente = null;
+        });
+    });
+
+    // Respaldo CSP-compatible: si jQuery Unobtrusive no cargó, habilita validación HTML5 nativa.
+    document.addEventListener("DOMContentLoaded", function () {
+        if (window.jQuery && window.jQuery.validator) {
+            return;
+        }
+        document.querySelectorAll("form[novalidate]").forEach(function (formulario) {
+            formulario.removeAttribute("novalidate");
         });
     });
 })();

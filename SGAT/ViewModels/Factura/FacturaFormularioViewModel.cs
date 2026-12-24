@@ -31,12 +31,12 @@ public sealed class FacturaFormularioViewModel
     public string? CodigoOrden { get; set; }
     public IReadOnlyList<OrdenFacturableDto> Ordenes { get; set; } = [];
     [DataType(DataType.Date)] public DateTime FechaFactura { get; set; } = DateTime.Today;
-    [Required] public string MetodoPago { get; set; } = "EFECTIVO";
-    public string? Observaciones { get; set; }
+    [Required, StringLength(20)] public string MetodoPago { get; set; } = "EFECTIVO";
+    [StringLength(2000)] public string? Observaciones { get; set; }
     // Solo para servicios sin orden. Los productos llevan la suya en su línea y las órdenes la definen ellas.
     [Range(1, PlazosGarantiaOptions.Maximo, ErrorMessage = "La garantía debe estar entre {1} y {2} días.")]
     public int? GarantiaDias { get; set; }
-    [Range(0, double.MaxValue), Display(Name = "Recibido ahora")] public decimal AbonoInicial { get; set; }
+    [Range(typeof(decimal), "0", "99999999.99", ParseLimitsInInvariantCulture = true), Display(Name = "Recibido ahora")] public decimal AbonoInicial { get; set; }
     [StringLength(100), Display(Name = "Referencia del pago")] public string? ReferenciaPago { get; set; }
     [StringLength(255), Display(Name = "Observación del pago")] public string? ObservacionPago { get; set; }
     public bool FacturaElectronica { get; set; }
@@ -51,6 +51,7 @@ public sealed class FacturaFormularioViewModel
     public string FormaPagoFactus { get; set; } = "1";
     public string MetodoPagoFactus { get; set; } = "10";
     [Display(Name = "Vencimiento del saldo")] public string? FechaVencimiento { get; set; }
+    [MinLength(1, ErrorMessage = "La factura debe tener al menos un detalle.")]
     public List<CrearFacturaDetalleDto> Detalles { get; set; } = [new()];
     public IReadOnlyList<global::SGAT.Domain.Entities.Cliente> Clientes { get; set; } = [];
     public IReadOnlyList<global::SGAT.Domain.Entities.Producto> Productos { get; set; } = [];
